@@ -106,12 +106,23 @@ praukron context T-002 --role coordinator  # the coordinator's packet, with its 
 
 When a coordinator runs the work, each packet also carries the task's brief and
 the conventions it rests on from `COORDINATION.md`, filtered to the role
-(ADR-075).
+(ADR-075). The coordinator's own rules — what it records there, and how it
+starts and briefs other agents — are in
+`.praukron/commands/praukron-coordinate.md` (`/praukron-coordinate`);
+`AGENTS.md` keeps a short pointer to them.
 
 Emits the intent, phase, task, dependencies and whether they are met, the
 acceptance criteria and their states, inherited invariants, governing
 decisions, evidence and handoff — and nothing about any other task. Paste it
-into an agent that has never seen the repository and it can start. It also
+into an agent that has never seen the repository and it can start.
+
+The handoff is carried bounded: the newest handoff section in full (the first
+`## ` section of `HANDOFF.md`, which is written newest on top), each older
+section by its heading only, and one line saying how to read an older one.
+`praukron retrieve "handoff"` returns the same; `praukron retrieve "handoff
+<its heading>"` returns one older section in full, and `praukron retrieve
+"whole handoff"` the whole file. A handoff with one section or no `## `
+heading is carried as it is. `HANDOFF.md` itself is never changed. It also
 carries the task's domain, any operations work it waits on, and the trace
 events that name it.
 
@@ -1288,6 +1299,7 @@ These are prompts, not code. Each one is a Markdown file in
 | Record or change a decision | `/praukron-decide [decision]` | `$praukron decide [decision]` | `praukron-decide.md` |
 | Save a handoff | `/praukron-checkpoint` | `$praukron checkpoint` | `praukron-checkpoint.md` |
 | Recover current work | `/praukron-resume` | `$praukron resume` | `praukron-resume.md` |
+| Run other agents on the work | `/praukron-coordinate [task]` | `$praukron coordinate [task]` | `praukron-coordinate.md` |
 | Record decisions an existing codebase already depends on | `/praukron-baseline` | `$praukron baseline` | `praukron-baseline.md` |
 
 **You will not need these most of the time.** The rules installed into

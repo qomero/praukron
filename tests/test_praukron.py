@@ -2766,7 +2766,7 @@ class TestBaselineWorkflow(unittest.TestCase):
                 )
         self.assertIn("baseline", (self.ROOT / ".agents/skills/praukron/SKILL.md").read_text(encoding="utf-8"))
         self.assertIn("/praukron-baseline", (self.ROOT / "AGENTS.md").read_text(encoding="utf-8"))
-        self.assertIn("resume baseline; do", (self.ROOT / "install.sh").read_text(encoding="utf-8"))
+        self.assertIn("resume coordinate baseline; do", (self.ROOT / "install.sh").read_text(encoding="utf-8"))
 
     def test_initialization_does_not_run_it(self) -> None:
         text = " ".join((self.ROOT / ".praukron/commands/praukron-init.md").read_text(encoding="utf-8").split())

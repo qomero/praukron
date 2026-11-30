@@ -358,7 +358,8 @@ class TestUpgradeAndGuidance(unittest.TestCase):
     def test_docs_describe_the_records_and_the_coordinator(self) -> None:
         spec = _flat((ROOT / "docs/SPEC.md").read_text(encoding="utf-8"))
         readme = _flat((ROOT / "templates/chronicle/README.md").read_text(encoding="utf-8"))
-        agents = _flat((ROOT / "AGENTS.md").read_text(encoding="utf-8"))
+        # The coordinator's rules live in their own installed workflow; AGENTS.md points to it.
+        agents = _flat((ROOT / ".praukron/commands/praukron-coordinate.md").read_text(encoding="utf-8"))
         template = _flat((ROOT / "templates/chronicle/COORDINATION.md").read_text(encoding="utf-8"))
         for text in (spec, readme, agents, template):
             for phrase in ("COORDINATION.md" if text is not template else "Coordination", "CV-", "BR-",
@@ -369,12 +370,13 @@ class TestUpgradeAndGuidance(unittest.TestCase):
             self.assertIn(code, spec)
         self.assertIn("never archived", readme)
         self.assertIn("## Coordinator", (ROOT / "AGENTS.md").read_text(encoding="utf-8"))
+        self.assertIn(".praukron/commands/praukron-coordinate.md", (ROOT / "AGENTS.md").read_text(encoding="utf-8"))
         self.assertIn("`brief`", _flat((ROOT / ".praukron/commands/praukron-work.md").read_text(encoding="utf-8")))
 
     def test_product_text_names_no_host_terminal_manager_or_model(self) -> None:
         texts = {name: (ROOT / name).read_text(encoding="utf-8") for name in (
             "templates/chronicle/COORDINATION.md", "templates/chronicle/README.md", "AGENTS.md",
-            ".praukron/commands/praukron-work.md", ".praukron/commands/praukron-resume.md")}
+            ".praukron/commands/praukron-coordinate.md", ".praukron/commands/praukron-work.md", ".praukron/commands/praukron-resume.md")}
         # SPEC names hosts in its install section; the coordination section names none.
         spec = (ROOT / "docs/SPEC.md").read_text(encoding="utf-8")
         texts["docs/SPEC.md §2.8"] = spec.split("### 2.8 ", 1)[1].split("\n## ", 1)[0]

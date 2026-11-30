@@ -75,14 +75,17 @@ class FilesAndSymbolsGuidance(unittest.TestCase):
                 self.assertIn("references", flat(SURFACES[name]()))
 
     def test_coordinator_capture_of_a_merged_task_is_named(self):
-        for name in ("AGENTS.md", "templates/chronicle/README.md"):
+        # The coordinator's rules moved from AGENTS.md to their own workflow (T-PACKET-SLIM-01).
+        surfaces = {"coordinate": lambda: read(".praukron/commands/praukron-coordinate.md"),
+                    "templates/chronicle/README.md": SURFACES["templates/chronicle/README.md"]}
+        for name, text in surfaces.items():
             with self.subTest(surface=name):
-                self.assertIn("scope capture <task> --base <rev> --head <rev>", flat(SURFACES[name]()))
+                self.assertIn("scope capture <task> --base <rev> --head <rev>", flat(text()))
 
     def test_a_named_range_is_said_to_be_trusted(self):
         """AC-T-CIL-SCOPE-06-03: both revisions named, and why that range is trusted."""
-        agents = flat(SURFACES["AGENTS.md"]())
-        self.assertIn("--head <rev>`: naming both revisions vouches for its range", agents)
+        coordinate = flat(read(".praukron/commands/praukron-coordinate.md"))
+        self.assertIn("--head <rev>`: naming both revisions vouches for its range", coordinate)
         readme = flat(SURFACES["templates/chronicle/README.md"]())
         self.assertIn("with both revisions named", readme)
         self.assertIn("vouches that the range is that task's", readme)

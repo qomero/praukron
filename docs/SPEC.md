@@ -1426,6 +1426,7 @@ The portable workflows are:
 - `/praukron-decide`
 - `/praukron-checkpoint`
 - `/praukron-resume`
+- `/praukron-coordinate [task]` (when one agent or person runs others)
 - `/praukron-baseline` (existing repositories, on request)
 
 `praukron retrieve`, `praukron refs` and `praukron scope capture` (§2.9), `praukron codegraph` and the structured writes

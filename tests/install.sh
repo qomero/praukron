@@ -82,7 +82,7 @@ for file in project.json README.md STATE.md TASK_GRAPH.md; do
 done
 rm -rf "$fixture/first-compile"
 
-for command in init work decide checkpoint resume baseline; do
+for command in init work decide checkpoint resume coordinate baseline; do
   test -f "$fixture/.praukron/commands/praukron-$command.md"
   test -f "$fixture/.claude/commands/praukron-$command.md"
   test -f "$fixture/.opencode/commands/praukron-$command.md"
@@ -194,10 +194,10 @@ records_of "$guide" > "$fixture/records-before"
 make_source "$fixture/source-two" two
 "$fixture/source-two/install.sh" "$guide" --no-link > "$guide/output"
 # Unedited guidance is replaced, and named.
-for command in init decide checkpoint resume baseline; do
+for command in init decide checkpoint resume coordinate baseline; do
   cmp "$fixture/source-two/.praukron/commands/praukron-$command.md" "$guide/.praukron/commands/praukron-$command.md"
 done
-for command in init work decide checkpoint resume baseline; do
+for command in init work decide checkpoint resume coordinate baseline; do
   cmp "$fixture/source-two/.claude/commands/praukron-$command.md" "$guide/.claude/commands/praukron-$command.md"
   cmp "$fixture/source-two/.opencode/commands/praukron-$command.md" "$guide/.opencode/commands/praukron-$command.md"
 done
