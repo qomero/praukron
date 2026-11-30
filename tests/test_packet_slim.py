@@ -228,8 +228,9 @@ class TestDocs(unittest.TestCase):
         guide = " ".join((ROOT / "docs/GUIDE.md").read_text(encoding="utf-8").split())
         self.assertIn("newest handoff section", guide)
         self.assertIn("praukron-coordinate.md", guide)
+        # The fragment until a release assembles it, then the changelog itself.
         fragments = " ".join(" ".join(p.read_text(encoding="utf-8").split())
-                             for p in (ROOT / "changelog.d").glob("*.md"))
+                             for p in [*(ROOT / "changelog.d").glob("*.md"), ROOT / "CHANGELOG.md"])
         self.assertIn("newest handoff section", fragments)
         self.assertIn("praukron-coordinate.md", fragments)
 
