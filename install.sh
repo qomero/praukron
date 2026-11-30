@@ -325,7 +325,7 @@ copy_new "$source_dir/templates/chronicle/AUTHORITY.md" "$target/$chronicle/AUTH
 copy_new "$source_dir/templates/chronicle/ADR/README.md" "$target/$chronicle/ADR/README.md"
 install_guidance "$source_dir/templates/chronicle/README.md" "$chronicle/README.md"
 
-for command in init work decide checkpoint resume baseline; do
+for command in init work decide checkpoint resume coordinate baseline; do
   install_guidance "$source_dir/.praukron/commands/praukron-$command.md" \
     "$commands/praukron-$command.md"
   install_guidance "$source_dir/.claude/commands/praukron-$command.md" \

@@ -919,6 +919,69 @@ def _relevant(narrative: str, task_id: str) -> str | None:
     return narrative if narrative and task_id in narrative else None
 
 
+def _bounded(handoff: str | None) -> str | None:
+    return bounded_handoff(handoff) if handoff is not None else None
+
+
+_HANDOFF_HEADING = re.compile(r"(?m)^## (.+)$")
+
+
+def handoff_sections(text: str) -> tuple[str, list[tuple[str, str]]]:
+    """Split HANDOFF.md into its preamble and its `## ` sections, verbatim.
+
+    Each section is its heading and the full text up to the next `## `
+    heading, so joining the preamble and the sections gives back the file.
+    """
+    matches = list(_HANDOFF_HEADING.finditer(text))
+    if not matches:
+        return text, []
+    ends = [m.start() for m in matches[1:]] + [len(text)]
+    return text[: matches[0].start()], [
+        (m.group(1).strip(), text[m.start() : end]) for m, end in zip(matches, ends)
+    ]
+
+
+def handoff_reading_line() -> str:
+    """How an agent reads an older handoff section, or the whole file."""
+    return (
+        'Read an older section in full with `.praukron/praukron retrieve "handoff <its heading>"`, '
+        'or the whole file with `.praukron/praukron retrieve "whole handoff"`.'
+    )
+
+
+def bounded_handoff(text: str) -> str:
+    """The handoff as a packet carries it.
+
+    The newest section, which is the first one because a handoff is written
+    newest on top, is carried in full after the file's preamble; each older
+    section by its heading only, with one line saying how to read it. A file
+    with one section or with no `## ` heading is returned unchanged.
+    `HANDOFF.md` itself is never changed: this only shapes what is carried.
+    """
+    preamble, sections = handoff_sections(text)
+    if len(sections) < 2:
+        return text
+    newest = sections[0][1].rstrip("\n")
+    older = "\n".join(f"- {heading}" for heading, _ in sections[1:])
+    return (
+        f"{preamble}{newest}\n\n"
+        f"Older sections, heading only ({len(sections) - 1}):\n\n{older}\n\n"
+        f"{handoff_reading_line()}\n"
+    )
+
+
+def handoff_section(text: str, wanted: str) -> tuple[str, str] | None:
+    """The first handoff section whose heading contains `wanted`, ignoring
+    case and spacing, as (heading, full section text)."""
+    target = " ".join(wanted.lower().split())
+    if not target:
+        return None
+    for heading, body in handoff_sections(text)[1]:
+        if target in " ".join(heading.lower().split()):
+            return heading, body
+    return None
+
+
 def lineage(project: Project, task) -> dict[str, object]:
     """Thesis -> phase -> module for one task, as authored (ADR-035)."""
     module = project.module(task.module or "")
@@ -1165,7 +1228,8 @@ def context(project: Project, task_id: str | None, role: str = "builder") -> dic
         "events": _event_summary(project, task_id),
         # Debt this task introduced or repays, and debt its decisions created.
         "debt": [d.as_json() for d in debts],
-        "handoff": _relevant(project.handoff, task_id),
+        # The newest handoff section in full, older ones by heading.
+        "handoff": _bounded(_relevant(project.handoff, task_id)),
         # What this agent may assume, and whether it notifies when it may not.
         "policy": project.policy.as_json(),
         # Provisional choices this task rests on. None of them is authority.

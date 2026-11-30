@@ -870,6 +870,7 @@ Use these when you want to invoke a workflow explicitly.
 | Record or supersede a decision | `/praukron-decide [decision]` | `$praukron decide [decision]` |
 | Save a handoff | `/praukron-checkpoint` | `$praukron checkpoint` |
 | Recover current work | `/praukron-resume` | `$praukron resume` |
+| Run other agents on the work | `/praukron-coordinate [task]` | `$praukron coordinate [task]` |
 | Record decisions an existing codebase already depends on | `/praukron-baseline` | `$praukron baseline` |
 
 All workflows also install as portable Markdown prompts in

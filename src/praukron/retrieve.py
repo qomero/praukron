@@ -14,7 +14,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import index, layout
+from . import analytics, index, layout
 from .analytics import Report
 from .model import Project
 from .parse import _sections
@@ -184,6 +184,9 @@ _WORDS = {
     "operations": r"\b(operation\w*|tooling|failure\w*|failed|retry|retries)\b",
     "handoff": r"\b(handoff|next step|next action)\b",
 }
+
+
+_WHOLE = re.compile(r"\b(whole|full|entire|complete)\b")
 
 
 def _markers(root: Path, project: Project, report: Report) -> tuple[dict[str, str], str]:
@@ -383,6 +386,25 @@ def retrieve(project: Project, report: Report, root: Path, query: str,
             if blocking is not None and blocking.phase == p.id or blocker["reason"] == "phase exit":
                 task_neighbourhood(blocker["id"], f"main blocker of {blocker['blocking']}")
 
+    # A named handoff section, or the whole handoff, is returned in full
+    # before anything else the question names.
+    handoff_text = chronicle.file("HANDOFF.md") if "handoff" in wants else None
+    handoff_named = False
+    if handoff_text is not None:
+        asked = re.search(r"\bhandoff\b[\s:\"'`]*(.*)$", query, re.IGNORECASE)
+        wanted = asked.group(1).strip().strip("\"'`").strip() if asked else ""
+        found = analytics.handoff_section(handoff_text, wanted) if len(wanted) >= 3 else None
+        if found is not None:
+            heading, section_text = found
+            pack.routed.append(("HANDOFF.md", "section named"))
+            add("HANDOFF", "HANDOFF", f"HANDOFF.md#{heading}", "handoff section named in the question",
+                section_text)
+            handoff_named = True
+        elif _WHOLE.search(lowered) and "handoff" in lowered:
+            pack.routed.append(("HANDOFF.md", "asked in full"))
+            add("HANDOFF", "HANDOFF", "HANDOFF.md", "asked for the whole handoff", handoff_text)
+            handoff_named = True
+
     # Explicit ids first, in the order the question names them.
     compiled_refs = None
     explicit = list(dict.fromkeys(_ID.findall(query)))
@@ -465,9 +487,11 @@ def retrieve(project: Project, report: Report, root: Path, query: str,
             for o in _listed(markers.get("operations_affecting_execution")) or _listed(markers.get("operations_active")):
                 pack.routed.append((o, "INDEX operations"))
                 task_neighbourhood(o, "operations affecting execution (INDEX.md)")
-        if "handoff" in wants:
+        if "handoff" in wants and not handoff_named:
+            # The newest section in full, older ones by heading.
             pack.routed.append(("HANDOFF.md", "asked"))
-            add("HANDOFF", "HANDOFF", "HANDOFF.md", "asked for the handoff", chronicle.file("HANDOFF.md"))
+            add("HANDOFF", "HANDOFF", "HANDOFF.md", "asked for the handoff",
+                analytics.bounded_handoff(handoff_text) if handoff_text is not None else None)
     if not pack.items:
         fresh = index.render(project, report, root)
         add("INDEX", "INDEX", "INDEX.md", "nothing in the question names a record; start from the index", fresh)
