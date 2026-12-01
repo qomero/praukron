@@ -245,7 +245,7 @@ def debt_findings(project: Project) -> list[Finding]:
             if task_id not in task_ids:
                 error("unknown-debt-reference", f"links {task_id}, which is not a task")
         if debt.status == "RESOLVED":
-            open_tasks = [t for t in debt.linked_tasks if project.task(t) and not project.task(t).done]
+            open_tasks = [t for t in debt.linked_tasks if project.task(t) and not project.task(t).closed]
             if open_tasks:
                 warn("resolved-debt-open-task", f"RESOLVED while {', '.join(open_tasks)} is still open")
         if debt.trigger_state == "REACHED" and debt.status in ("OPEN", "ACCEPTED"):
@@ -300,7 +300,7 @@ def coordination_findings(project: Project) -> list[Finding]:
         task = project.task(record.task)
         if record.task not in task_ids:
             error("unknown-brief-task", f"briefs {record.task}, which is not a task")
-        elif record.status == "ACTIVE" and task is not None and task.done:
+        elif record.status == "ACTIVE" and task is not None and task.closed:
             warn("active-brief-done-task", f"{record.task} is {task.status}; close the brief")
         if record.status == "ACTIVE":
             if record.task in active:
@@ -924,6 +924,26 @@ def check(project: Project, *, snapshot: Snapshot | None = None) -> list[Finding
                     f"governed by {decision}, which has no ADR file",
                     where,
                 )
+        # WITHDRAWN is honest only with the decision that withdrew or
+        # superseded the work; the field means nothing on any other status.
+        if task.withdrawn and not task.withdrawn_by:
+            error("withdrawn-without-decision",
+                  "WITHDRAWN names no decision; add 'Withdrawn by: <ADR id>'", where)
+        for decision in task.withdrawn_by:
+            if decision not in decision_ids:
+                error("unknown-decision",
+                      f"withdrawn by {decision}, which has no ADR file", where)
+        if task.withdrawn_by and not task.withdrawn:
+            warn("withdrawn-by-not-withdrawn",
+                 f"names 'Withdrawn by' but is {task.status}", where)
+        if not task.closed:
+            for dependency in task.dependencies:
+                known = project.task(dependency)
+                if known is not None and known.withdrawn:
+                    warn("withdrawn-dependency",
+                         f"depends on {dependency}, withdrawn by "
+                         f"{', '.join(known.withdrawn_by) or 'no decision'}; it will not be done, "
+                         "so this task waits until the dependency is removed or replaced", where)
 
         if not task.contract:
             error("missing-contract", "task has no AC reference", where)
@@ -954,7 +974,7 @@ def check(project: Project, *, snapshot: Snapshot | None = None) -> list[Finding
                     where,
                 )
 
-        if not task.done and task.evidence:
+        if not task.closed and task.evidence:
             warn("premature-evidence", f"{task.status} task carries evidence", where)
         if task.schedule.start and not (task.schedule.end or task.schedule.estimate):
             warn(
@@ -1016,6 +1036,10 @@ def check(project: Project, *, snapshot: Snapshot | None = None) -> list[Finding
             )
         if not phase.exit_authority and phase.status in {"ACTIVE", "EXIT_PENDING"}:
             warn("no-exit-authority", "active phase has no exit authority", where)
+        authority_task = project.task(phase.exit_authority) if phase.exit_authority else None
+        if authority_task is not None and authority_task.withdrawn and phase.status != "COMPLETE":
+            warn("withdrawn-exit-authority",
+                 f"exit authority {phase.exit_authority} is WITHDRAWN; name another task", where)
 
     for gate in project.gates:
         where = f"{gate.source.file}#{gate.id}"

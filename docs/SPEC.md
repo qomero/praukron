@@ -127,6 +127,35 @@ A few consequences are deliberate:
 - Tool calls and mini-actions may be essential evidence even when they do not
   count toward progress.
 
+**Withdrawn work.** A task has one of five statuses: `TODO`, `WIP`, `DONE`,
+`BLOCKED` and `WITHDRAWN`. `WITHDRAWN` is for work that will not be done
+because a decision withdrew or superseded it. The task names that decision in
+`- Withdrawn by: ADR-…` (one or more existing ADR ids); `validate` refuses
+`WITHDRAWN` without it (`withdrawn-without-decision`) and refuses an id with
+no ADR file (`unknown-decision`). The field on any other status is warned
+(`withdrawn-by-not-withdrawn`).
+
+A withdrawn task is neither open nor done:
+
+- it is never ready, blocked, late, scheduled, on the critical path, a phase
+  blocker, the next action, or an open owner-held task;
+- it leaves every completion, phase, validation and acceptance figure, and
+  `status` names it once on a separate `withdrawn` line; the status breakdown
+  still counts it;
+- it is not `DONE`, so it never satisfies a dependency. A task that depends on
+  it stays blocked, and says why: its blocker reads `T-… (WITHDRAWN by ADR-…;
+  it will not be done)`, and `validate` warns `withdrawn-dependency` until the
+  dependency is removed or replaced. A phase whose exit authority is withdrawn
+  is warned too (`withdrawn-exit-authority`);
+- the compiled task carries `withdrawnBy`, the packet marks it `closed` with a
+  note, and the dashboard draws it as a faint dashed ring in the lanes, force
+  and 3D views and leaves it off the work board; the task registry still lists
+  it;
+- it stays in the working files: archiving moves only `DONE` tasks.
+
+A chronicle without a `WITHDRAWN` task reads, compiles and renders exactly as
+before.
+
 ### 2.2 Technical debt
 
 `TECH_DEBT.md` records `## TD-<id>` liabilities the project knowingly carries
@@ -364,6 +393,12 @@ again.
   mandatory criterion of the task's contract at `PASS` and recorded evidence. An
   `Authority: owner` task is never set `DONE` (`owner-held`), and no command sets
   `HUMAN_VERIFIED`.
+- `task update` sets `WITHDRAWN` (§2.1) only with `set.withdrawnBy`, a list of
+  existing ADR ids written as `- Withdrawn by:`, or on a task that already
+  names them (`withdrawn-without-decision`, `unknown-decision`).
+  `set.withdrawnBy` with any other status is refused (`invalid-value`). An
+  `Authority: owner` task is never withdrawn by a command (`owner-held`), and a
+  write never moves a withdrawn task to another status (`withdrawn-task`).
 - In a Git repository, `task update` (alone or inside `batch apply`) that moves
   a task to `WIP` also writes the optional task field `- Claimed at: <full
   commit id>`, the commit checked out at the claim (ADR-092). A task that

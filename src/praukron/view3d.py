@@ -338,6 +338,8 @@ const V3 = (() => {
     SP.todo = ring('todo', C.todo, 4.5, 16);
     SP.wip = ring('wip', C.wip, 4.5, 16, g => { g.fillStyle = css(C.wip); g.beginPath(); g.arc(0, 0, 6, 0, 7); g.fill(); });
     SP.ready = ring('ready', C.accent, 8.5, 15);
+    // withdrawn by a decision: a thin muted ring, neither open nor done
+    SP.withdrawn = ring('withdrawn', C.muted, 2.5, 14);
     SP.blocked = ring('blocked', C.bad, 4.5, 16, g => {
       g.lineWidth = 4; g.lineCap = 'round'; g.beginPath(); g.moveTo(-8, -8); g.lineTo(8, 8); g.moveTo(8, -8); g.lineTo(-8, 8); g.stroke();
     });
@@ -361,7 +363,7 @@ const V3 = (() => {
     if (n.kind === 'decision') return SP.decision;
     if (n.kind === 'assumption') return n.rec.status === 'OPEN' ? SP.assumptionOpen : SP.assumption;
     const s = n.rec.status;
-    return s === 'DONE' ? SP.done : s === 'BLOCKED' ? SP.blocked : s === 'WIP' ? SP.wip : n.rec.ready ? SP.ready : SP.todo;
+    return s === 'DONE' ? SP.done : s === 'WITHDRAWN' ? SP.withdrawn : s === 'BLOCKED' ? SP.blocked : s === 'WIP' ? SP.wip : n.rec.ready ? SP.ready : SP.todo;
   }
   const verif = n => n.kind === 'task' ? (n.rec.validation === 'HUMAN_VERIFIED' ? 'H' : n.rec.validation === 'DELEGATE_VERIFIED' ? 'D' : '') : '';
 

@@ -186,6 +186,11 @@ def cmd_status(root: Path, args: argparse.Namespace) -> int:
         f"  tasks        {metrics['taskCompletion']['done']} / "
         f"{metrics['taskCompletion']['total']} execution"
     )
+    # Withdrawn work counts neither as done nor as open; say it once, apart.
+    withdrawn = [t for t in project.tasks if t.withdrawn]
+    if withdrawn:
+        print(f"  withdrawn    {len(withdrawn)} task{'' if len(withdrawn) == 1 else 's'}, not counted: "
+              + ", ".join(f"{t.id} ({', '.join(t.withdrawn_by) or 'no decision'})" for t in withdrawn))
     words = analytics.describe(metrics, report)
     print(f"  acceptance   {words['acceptanceStarted']}")
     print(f"               {words['acceptanceLater']}")

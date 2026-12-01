@@ -415,7 +415,18 @@ def without_additions(value):
     return value
 
 
+def without_withdrawn(schema: dict) -> dict:
+    """task update less the WITHDRAWN status and its withdrawnBy field, both additive."""
+    schema = json.loads(json.dumps(schema))
+    fields = schema.get("properties", {}).get("set", {}).get("properties", {})
+    if "withdrawnBy" in fields:
+        fields.pop("withdrawnBy")
+        fields["status"]["enum"] = [s for s in fields["status"]["enum"] if s != "WITHDRAWN"]
+    return schema
+
+
 def digest(schema: dict) -> str:
+    schema = without_withdrawn(schema)
     return hashlib.sha256(json.dumps(without_additions(schema), sort_keys=True).encode()).hexdigest()[:16]
 
 

@@ -183,6 +183,8 @@ NEXT_STEP = {
     "authorization-not-applicable": "remove authorizedBy; only a planned creates, modifies or deletes is authorized",
     "replaced-reference": "act on the reference that replaced it (replacedBy)",
     "withdrawn-reference": "record a new reference with ref add instead",
+    "withdrawn-without-decision": "record the decision as an ADR, then give set.withdrawnBy with its id",
+    "withdrawn-task": "leave it WITHDRAWN; add a new task for the work, or edit the record if the decision is reversed",
     "settle-without-evidence": "give set.evidence: why the task made this change, then retry",
     "unresolved-attribution": "settle it with set.lifecycle and set.evidence, or withdraw it",
     "provenance-kept": "send only recordedBy (and recordedOn) with set; use replace to record a new origin",
@@ -210,8 +212,12 @@ def example(schema: dict, paths: tuple[str, ...] = ()) -> dict:
         if head in properties:
             nested.setdefault(head, []).extend([rest] if rest else [])
     names = set(schema.get("required", [])) | set(nested)
-    return {name: _example_value(spec, tuple(nested.get(name, ())))
-            for name, spec in properties.items() if name in names}
+    built = {name: _example_value(spec, tuple(nested.get(name, ())))
+             for name, spec in properties.items() if name in names}
+    # A field valid only beside certain sibling values says so in `examplesWith`.
+    for name in list(built):
+        built.update(properties[name].get("examplesWith", {}))
+    return built
 
 
 def _example_value(spec: dict, paths: tuple[str, ...]):

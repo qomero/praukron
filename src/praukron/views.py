@@ -145,7 +145,7 @@ def task_graph(project: Project, report: Report) -> str:
         by_status.setdefault(task.status, []).append(task.id)
     lines.append("## Summary")
     lines.append("")
-    for status in ("WIP", "TODO", "BLOCKED", "DONE"):
+    for status in ("WIP", "TODO", "BLOCKED", "DONE", "WITHDRAWN"):
         if status in by_status:
             lines.append(f"- {status}: {', '.join(by_status[status])}")
     lines.append(f"- Eligible now: {', '.join(report.ready) or 'none'}")

@@ -307,6 +307,8 @@ def as_json(project: Project) -> dict[str, object]:
                 "authority": task.authority,
                 "assumptions": [a.id for a in project.assumptions_for(task.id)],
                 "source": task.source.as_json(),
+                # Present only on a WITHDRAWN task, so older output is unchanged.
+                **({"withdrawnBy": task.withdrawn_by} if task.withdrawn or task.withdrawn_by else {}),
             }
             for task in project.tasks
         ],

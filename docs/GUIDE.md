@@ -517,6 +517,15 @@ review; `HUMAN_VERIFIED` is refused, because only a person verifies.
 appends an existing ADR to `Governed by`; an id already listed is skipped and
 named in `alreadyGoverned`, and entries are never removed or reordered.
 
+When a decision withdraws or supersedes a task, so that it will never be done,
+do not leave it `TODO` and do not mark it `DONE`. Record the decision first,
+then `{"id":"T-DOCS-01","expectRevision":"<revision>","set":{"status":"WITHDRAWN","withdrawnBy":["ADR-074"]}}`.
+The task gains `- Withdrawn by: ADR-074`. It no longer counts as open, done,
+ready, blocked or late anywhere; `status` lists it on its own `withdrawn` line.
+A task that depended on it stays blocked and its blocker says the dependency was
+withdrawn and by which decision, until you remove or replace that dependency.
+Without a decision the write is refused, and so is a hand edit at `validate`.
+
 **4. Record a criterion's result.** The revision is the contract's, not the
 criterion's; take each criterion's `revision` from `context`, `explain` or
 `retrieve` first. A stale one returns the current criterion line and revision.

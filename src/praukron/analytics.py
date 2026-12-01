@@ -68,7 +68,10 @@ class Report:
     def metrics(self) -> dict[str, object]:
         # Progress is execution progress (ADR-045). Operations work is counted
         # separately in operations_metrics and never moves these figures.
-        tasks = self.project.execution_tasks
+        # A WITHDRAWN task is neither open nor done: it leaves every figure
+        # but the status breakdown, which still shows it.
+        every = self.project.execution_tasks
+        tasks = [t for t in every if not t.withdrawn]
         # Phase-independent execution still counts: excluding it made a project
         # of nothing but unphased work report 0 / 0.
         counted = tasks
@@ -109,7 +112,7 @@ class Report:
             # Validation coverage counts AI_REVIEWED and HUMAN_VERIFIED only,
             # over every execution task. Said here so no view has to guess.
             "validationCounts": list(validated),
-            "statusBreakdown": _counts(t.status for t in tasks),
+            "statusBreakdown": _counts(t.status for t in every),
             "domainBreakdown": {
                 "execution": len(tasks),
                 "operations": len(self.project.operations_tasks),
@@ -118,7 +121,7 @@ class Report:
 
     def operations_metrics(self) -> dict[str, object]:
         """Operational state and evidence. None of it is project progress."""
-        operations = self.project.operations_tasks
+        operations = [t for t in self.project.operations_tasks if not t.withdrawn]
         events = self.project.events
         blocked = set(self.blocked)
         affecting = sorted({o for blockers in self.external_blockers.values() for o in blockers})
@@ -264,6 +267,19 @@ def _dependency_blockers(project: Project, task: Task) -> list[str]:
     return blockers
 
 
+def _blocker_names(project: Project, blockers: list[str]) -> list[str]:
+    """Blockers as read aloud: a withdrawn one says so, and by which decision."""
+    named = []
+    for blocker in blockers:
+        known = project.task(blocker)
+        if known is not None and known.withdrawn:
+            by = ", ".join(known.withdrawn_by) or "no decision"
+            named.append(f"{blocker} (WITHDRAWN by {by}; it will not be done)")
+        else:
+            named.append(blocker)
+    return named
+
+
 def _critical_path(project: Project) -> list[str]:
     """Longest chain of not-yet-done execution tasks, following dependencies forward.
 
@@ -271,7 +287,7 @@ def _critical_path(project: Project) -> list[str]:
     """
     # The critical path runs through execution only. An operations task that
     # holds up a node is reported as that node's external blocker instead.
-    open_tasks = {t.id: t for t in project.execution_tasks if not t.done}
+    open_tasks = {t.id: t for t in project.execution_tasks if not t.closed}
     memo: dict[str, list[str]] = {}
 
     def chain(task_id: str, seen: frozenset[str]) -> list[str]:
@@ -310,7 +326,7 @@ def report(project: Project) -> Report:
     for task in project.tasks:
         if task.status == "WIP":
             result.wip.append(task.id)
-        if task.done:
+        if task.closed:
             continue
         blockers = _dependency_blockers(project, task)
         if blockers:
@@ -320,7 +336,7 @@ def report(project: Project) -> Report:
                     type="DEPENDENCY_BLOCKER",
                     subject=task.id,
                     blockers=blockers,
-                    detail=f"{task.id} waits on {', '.join(blockers)}",
+                    detail=f"{task.id} waits on {', '.join(_blocker_names(project, blockers))}",
                     domain=task.domain,
                 )
             )
@@ -376,7 +392,7 @@ def report(project: Project) -> Report:
     for phase in project.phases:
         # A phase's progress is its execution work only. Operations tasks that
         # name the phase are associated with it but never counted (ADR-045).
-        tasks = project.execution_in(phase.id)
+        tasks = [t for t in project.execution_in(phase.id) if not t.withdrawn]
         result.phase_progress[phase.id] = Progress(
             sum(1 for task in tasks if task.done), len(tasks)
         )
@@ -409,7 +425,7 @@ def report(project: Project) -> Report:
                 )
 
     for task in project.tasks:
-        if task.done:
+        if task.closed:
             continue
         if task.schedule.known:
             result.scheduled.append(
@@ -589,7 +605,7 @@ def assumption_report(project: Project, result: Report) -> dict[str, object]:
     guidance = [
         {"response": r.id, "task": r.target}
         for r in project.responses
-        if r.action == "GUIDE" and project.task(r.target) is not None and not project.task(r.target).done
+        if r.action == "GUIDE" and project.task(r.target) is not None and not project.task(r.target).closed
     ]
     owner_blocked = [
         {"task": o.subject, "holders": o.holders, "unblock": o.unblock}
@@ -605,7 +621,7 @@ def assumption_report(project: Project, result: Report) -> dict[str, object]:
         "passRestingOnOpen": resting,
         "openOnExits": on_exits,
         "guidanceOnOpenTasks": guidance,
-        "ownerHeld": [t.id for t in project.tasks if t.owner_held and not t.done],
+        "ownerHeld": [t.id for t in project.tasks if t.owner_held and not t.closed],
         "waitingOnOwner": owner_blocked,
     }
 
@@ -667,7 +683,7 @@ def _verifiers(project: Project, gate) -> list:
     refs = set(gate.verified_by)
     found = []
     for task in project.tasks:
-        if task.done or not task.contract:
+        if task.closed or not task.contract:
             continue
         contract = project.contracts.get(task.contract)
         if contract and (contract.id in refs or any(c.id in refs for c in contract.criteria)):
@@ -703,7 +719,7 @@ def _next_gate(project: Project, result: Report) -> dict[str, object] | None:
             known = project.task(dependency)
             if known is not None and not known.execution:
                 external.setdefault(dependency, {"id": dependency, "domain": known.domain, "via": authority.id})
-    unfinished = [t.id for t in project.execution_in(current.id) if not t.done]
+    unfinished = [t.id for t in project.execution_in(current.id) if not t.closed]
     return {
         "phase": current.id,
         "exitAuthority": current.exit_authority,
@@ -738,7 +754,7 @@ def _main_blocker(project: Project, result: Report) -> dict[str, object] | None:
     path = set(result.critical_path)
 
     def obstruction(task, reason: str) -> dict[str, object] | None:
-        if task is None or task.done:
+        if task is None or task.closed:
             return None
         open_dependencies = [
             d for d in task.dependencies
@@ -781,7 +797,7 @@ def _main_blocker(project: Project, result: Report) -> dict[str, object] | None:
         found = obstruction(project.task(task_id), "critical path")
         if found:
             return found
-    candidates = [t for t in project.execution_tasks if not t.done]
+    candidates = [t for t in project.execution_tasks if not t.closed]
     candidates.sort(key=lambda t: (
         not (current and t.phase == current.id),
         phase_rank.get(t.phase, len(phase_rank)),
@@ -1194,7 +1210,8 @@ def context(project: Project, task_id: str | None, role: str = "builder") -> dic
                 {"id": d, "status": project.task(d).status}
                 for d in report_now.downstream.get(task.id, []) if project.task(d) is not None
             ],
-            "closed": task.done,
+            "closed": task.closed,
+            **({"withdrawnBy": task.withdrawn_by} if task.withdrawn else {}),
             # The chronicle's working rule: a task is claimed by marking it
             # WIP with its owner and claim date. Holder and date are as
             # recorded; nothing here assigns or locks anything.
@@ -1272,6 +1289,11 @@ def context(project: Project, task_id: str | None, role: str = "builder") -> dic
         packet["note"] = (
             f"{task.id} is already DONE. This packet is for review or audit, "
             "not for fresh implementation."
+        )
+    elif task.withdrawn:
+        packet["note"] = (
+            f"{task.id} is WITHDRAWN by {', '.join(task.withdrawn_by) or 'no decision'}: "
+            "it will not be done. This packet is for audit, not for implementation."
         )
     if role == "reviewer":
         packet["findingClasses"] = {

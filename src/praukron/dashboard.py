@@ -235,6 +235,7 @@ details.more-rows > summary::-webkit-details-marker { display: none; }
 .c-DONE, .c-HUMAN_VERIFIED { --mark: var(--good); }
 .c-WIP, .c-AI_REVIEWED, .c-DELEGATE_VERIFIED { --mark: var(--wip); }
 .c-BLOCKED { --mark: var(--bad); }
+.c-WITHDRAWN { --mark: var(--muted); }
 .c-TODO, .c-UNTESTED { --mark: var(--todo); }
 .c-SYNTHETIC { --mark: var(--warn); }
 .c-execution { --mark: var(--accent); }
@@ -1153,7 +1154,7 @@ def _count_card(label: str, value: object, note: str = "", alert: bool = False,
 
 
 # Stacks read left to right as progress: finished work first.
-_STATUS_STACK = ("DONE", "WIP", "BLOCKED", "TODO")
+_STATUS_STACK = ("DONE", "WIP", "BLOCKED", "TODO", "WITHDRAWN")
 _VALIDATION_STACK = ("HUMAN_VERIFIED", "DELEGATE_VERIFIED", "AI_REVIEWED", "SYNTHETIC", "UNTESTED")
 _MODULE_ROWS = 8
 
@@ -1209,6 +1210,8 @@ def _breakdown(compiled: dict) -> str:
             track = "".join(
                 f'<i class="c-{s}" data-s="{s}" style="width:{mix[dim][value].get(s, 0) / top * 100:.2f}%"></i>'
                 for s in _STATUS_STACK
+                # WITHDRAWN joins the track only where one exists: older pages are unchanged.
+                if s != "WITHDRAWN" or counts["status"].get(s)
             )
             out.append(key(dim, value, label, track=f'<span class="track" aria-hidden="true">{track}</span>'))
         return out
@@ -1387,6 +1390,7 @@ def _home_progress(compiled: dict, details: str = "") -> tuple[str, str]:
     current = next((p for p in compiled["phases"] if p["id"] == current_id), None)
 
     def completion(label: str, selected: list[dict]) -> tuple[str, int, int]:
+        selected = [t for t in selected if t["status"] != "WITHDRAWN"]  # neither done nor open
         return label, sum(t["status"] == "DONE" for t in selected), len(selected)
 
     module_rows = []
@@ -2183,7 +2187,8 @@ def render(project: Project, report: Report, compiled: dict, interactive: bool =
     later = metrics["acceptanceBreakdown"]["notStarted"]
     # Each figure below also carries the tasks it counts, chosen by the same
     # rules analytics used, so a cross-filter recounts rather than re-derives.
-    exec_tasks = project.execution_tasks
+    # A WITHDRAWN task is neither done nor open: it leaves every progress figure.
+    exec_tasks = [t for t in project.execution_tasks if not t.withdrawn]
     exec_ids = [t.id for t in exec_tasks]
     contracts = {c.id: c for c in project.contracts.values() if not c.is_global}
 
@@ -2235,7 +2240,7 @@ def render(project: Project, report: Report, compiled: dict, interactive: bool =
     phase_cards = "".join(
             f'<article id="phase-{esc(phase["id"])}" class="phase{" current" if phase["id"] == current_id else ""}"'
         + _agg(done=_each(t.id for t in project.execution_in(phase["id"]) if t.done),
-               total=_each(t.id for t in project.execution_in(phase["id"])))
+               total=_each(t.id for t in project.execution_in(phase["id"]) if not t.withdrawn))
         + '>'
         f'<header><strong><code>{esc(phase["id"])}</code> {esc(phase["name"])}</strong> '
         f'{_pill(phase["status"])}'
@@ -2422,7 +2427,7 @@ def render(project: Project, report: Report, compiled: dict, interactive: bool =
             + "</div></details>"
         )
 
-    open_ops = [t for t in operations["tasks"] if tasks[t]["status"] != "DONE"]
+    open_ops = [t for t in operations["tasks"] if tasks[t]["status"] not in ("DONE", "WITHDRAWN")]
     open_ops.sort(key=lambda t: (t not in affects_execution, tasks[t]["status"] != "WIP", operations["tasks"].index(t)))
     done_ops = [t for t in operations["tasks"] if tasks[t]["status"] == "DONE"]
     active_ops = "".join(operation_row(t) for t in open_ops) or '<p class="note">No open operations tasks.</p>'
@@ -2772,7 +2777,7 @@ def render(project: Project, report: Report, compiled: dict, interactive: bool =
             f'<span class="note">{esc(tasks[t]["module"] or "No module")} · '
             + (f'Authority: {esc(tasks[t]["authority"])}' if tasks[t]["authority"] == "owner"
                else f'Responsible: {esc(tasks[t]["owner"] or "unassigned")}') + '</span>'
-            + ('<span class="note">Upcoming: not in current phase</span>' if state == "Upcoming" or (t not in mission["relevant"] and tasks[t]["status"] != "DONE") else '')
+            + ('<span class="note">Upcoming: not in current phase</span>' if state == "Upcoming" or (t not in mission["relevant"] and tasks[t]["status"] not in ("DONE", "WITHDRAWN")) else '')
             + ('<span class="note">Runtime: unknown</span>' if tasks[t]["status"] == "WIP" else '')
             + '</li>' for order, t in enumerate(ids)]
         body = '<ul class="work-cards" data-work-preview>' + ''.join(cards if completed else cards[:preview_limit]) + '</ul>'
