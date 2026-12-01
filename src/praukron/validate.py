@@ -1036,6 +1036,10 @@ def check(project: Project, *, snapshot: Snapshot | None = None) -> list[Finding
             )
         if not phase.exit_authority and phase.status in {"ACTIVE", "EXIT_PENDING"}:
             warn("no-exit-authority", "active phase has no exit authority", where)
+        authority_task = project.task(phase.exit_authority) if phase.exit_authority else None
+        if authority_task is not None and authority_task.withdrawn and phase.status != "COMPLETE":
+            warn("withdrawn-exit-authority",
+                 f"exit authority {phase.exit_authority} is WITHDRAWN; name another task", where)
 
     for gate in project.gates:
         where = f"{gate.source.file}#{gate.id}"
