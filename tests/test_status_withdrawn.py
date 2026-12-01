@@ -133,7 +133,7 @@ class TestWithdrawnStatus(WithdrawnCase):
         data = self.compiled()
         page = dashboard.render(self.project, report, data)
         self.assertIn('data-value="WITHDRAWN"', page)
-        self.assertIn("Withdrawn by a decision", page)
+        self.assertIn('class="lg-withdrawn"', page)
 
     def test_task_update_withdraws_only_with_a_decision(self):
         def run(payload):
@@ -176,7 +176,7 @@ class TestOlderChronicleUnchanged(FixtureCase):
         self.assertNotIn("withdrawn", mermaid.task_graph(self.project, report))
         page = dashboard.render(self.project, report, data)
         self.assertNotIn('data-value="WITHDRAWN"', page)
-        self.assertNotIn("Withdrawn by a decision", page)
+        self.assertNotIn('class="lg-withdrawn"', page)
         self.assertNotIn("WITHDRAWN", views.task_graph(self.project, report))
         self.assertNotIn("withdrawn", "\n".join(f.code for f in validate.check(self.project)))
         out = io.StringIO()
