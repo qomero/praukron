@@ -516,14 +516,15 @@ def parse_assumptions(path: Path, name: str | None = None) -> list[Assumption]:
     return found
 
 
-def parse_coordination(path: Path) -> tuple[list[Convention], list[Brief]]:
+def parse_coordination(path: Path, name: str | None = None) -> tuple[list[Convention], list[Brief]]:
     """COORDINATION.md (ADR-075). Optional: no file, no conventions and no briefs.
 
     Each record is kept verbatim as well as read, because its prose is the
-    instruction; validate checks what the fields refer to."""
+    instruction; validate checks what the fields refer to. `name` is the file
+    as provenance gives it, for an archived phase's file."""
     if not path.is_file():
         return [], []
-    name = path.name
+    name = name or path.name
     conventions: list[Convention] = []
     briefs: list[Brief] = []
     for heading, body in _sections(path.read_text(encoding="utf-8"), "##"):
@@ -559,15 +560,16 @@ _REFERENCE_REQUIRED = ("Task", "Path", "Relation", "Scope", "Verification", "Aut
                        "Source", "Recorded")
 
 
-def parse_references(path: Path) -> list[Reference]:
+def parse_references(path: Path, name: str | None = None) -> list[Reference]:
     """CODE.md (SPEC §2.9). Optional: no file, no references.
 
     Values are kept as written; validate decides whether they are allowed, so
     one wrong value is reported against its record instead of failing the load.
+    `name` is the file as provenance gives it, for an archived phase's file.
     """
     if not path.is_file():
         return []
-    name = path.name
+    name = name or path.name
     found: list[Reference] = []
     for heading, body in _sections(path.read_text(encoding="utf-8"), "##"):
         match = re.match(r"(CR-T-[A-Za-z0-9.\-]+-[0-9]{2,}): (\S.*)$", heading)
@@ -621,11 +623,12 @@ def _quoted(body: str) -> str:
     return "\n".join(line[2:] if line.startswith("> ") else line[1:] for line in lines)
 
 
-def parse_responses(path: Path) -> list[Response]:
-    """RESPONSES.md (ADR-054). Optional, append-only, and read verbatim."""
+def parse_responses(path: Path, name: str | None = None) -> list[Response]:
+    """RESPONSES.md (ADR-054). Optional, append-only, and read verbatim.
+    `name` is the file as provenance gives it, for an archived phase's file."""
     if not path.is_file():
         return []
-    name = path.name
+    name = name or path.name
     found: list[Response] = []
     for heading, body in _sections(path.read_text(encoding="utf-8"), "##"):
         match = re.match(r"(R-[0-9]+): (\S+) (\S+)$", heading)

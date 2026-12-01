@@ -213,26 +213,56 @@ it. No id prefix such as `T-OPS-` means anything to it.
 | Technical debt | `TECH_DEBT.md` | `RESOLVED` or `INVALIDATED`, naming at least one task, all archived or moving | any other status, or a task it names still works; under `P-NONE`, one that names no task is reported as staying |
 | Trace event | `TRACE.md` | its task is archived or moving (an event with no task belongs to `P-NONE`) | it belongs to an unresolved failure or retry chain |
 | Journal entry | `JOURNAL.md` | it names at least one archivable record, and every record it names (each member of a range) is archived or moving | it names nothing, only ADRs, an open or unknown record, or its heading is duplicated |
+| Brief | `COORDINATION.md` | it is `CLOSED` and its task moves, or is already in this phase's archive | its task stays. An `ACTIVE` brief keeps its task in the working files, so it never moves |
+| Code reference | `CODE.md` | its task moves, or is already in this phase's archive | its task stays |
+| Owner response | `RESPONSES.md` | the task or assumption it answers moves, or is already in this phase's archive | that record stays, or the response awaits reconciliation (an assumption has not yet taken the status the owner gave it) |
+| Handoff section | `HANDOFF.md` | on any apply, every `## ` section but the first, which is the newest | it is the newest section |
 
 A record that names tasks of several phases goes to the archive of the latest of
 those phases in `PHASES.md` order, with `P-NONE` last. Each file keeps its line
 endings and UTF-8, and each archive file takes the line endings of the file the
 records came from.
 
-**What is never archived.** `RESPONSES.md` is the owner's words and stays whole:
-a response is evidence that an assumption was answered, and nothing may move it
-out from under the assumption. Decision records in `ADR/` stay too: they are
-the highest-ranked authority an agent reads, and a journal entry that names only
-ADRs names nothing to archive. `COORDINATION.md` stays as well: it is how the
-project runs its agents, and a task with an `ACTIVE` brief stays in the working
-files with it (ADR-075). `CODE.md` stays whole: a file's history across tasks
-is what it records. `INTENT.md`, `HANDOFF.md`, `PHASES.md`,
-`MODULES.md`, `THESIS.md` and the gates are state, not history, and also stay.
+**What follows a record.** A brief, a code reference and an owner response
+belong to one task or assumption, so they move with it and are read where they
+land: the packet's brief and references, `refs`, `engine map`, `retrieve` and
+owner verification answer as they did before the move. A response keeps its
+number, and the next response counts the archived ones, so no number repeats;
+the owner's words are moved, never edited. A response that still awaits
+reconciliation stays in `RESPONSES.md` even when its assumption is archived.
+
+**The handoff.** A handoff is written newest on top and has no phase. Every
+apply keeps the newest `## ` section in `HANDOFF.md` and moves the older ones,
+in their order, to the archive of the phase it names. `archive/HANDOFF.order.json`
+records the newest-first order of every section by a digest of its text, so
+`restore`, in any order of phases, puts each section back where it was. A
+packet carries the newest section in full and the older working ones by
+heading; `retrieve "handoff <heading>"` finds an archived section by its
+heading, and `retrieve "whole handoff"` returns the working file and then each
+archived handoff file.
+
+**What is never archived.** Decision records in `ADR/` stay: they are the
+highest-ranked authority an agent reads, one small file each, and a journal
+entry that names only ADRs names nothing to archive. Conventions in
+`COORDINATION.md` stay: they are how the project runs its agents. `INTENT.md`,
+`PHASES.md`, `MODULES.md`, `THESIS.md`, `AUTHORITY.md` and the gates are state,
+not history, and also stay.
+
+**When archiving is due.** `praukron status` and the generated `INDEX.md` (under
+`## Archive due`) name every record file larger than 262,144 bytes from which a
+plan for a `COMPLETE` phase or `P-NONE` would move at least one record: its
+size, the phases, and the command to run. Size only decides whether the notice
+appears; what moves is still decided by lifecycle. The notice never moves
+anything: run `archive plan`, read it, and `archive apply` on the owner's word.
+Below the threshold it costs one file size check per record file; above it,
+one in-memory plan per phase (about 15 ms on a chronicle of 236 tasks and 2,137
+references, about 100 ms when every record file is over it).
 
 **Destinations.** `archive/<phase>/` receives `TASKS.md`, `ACCEPTANCE.md`,
-`ASSUMPTIONS.md`, `TECH_DEBT.md`, `TRACE.md` and `JOURNAL.md` as the plan needs
-them; the shared `archive/JOURNAL.order.json` is described below. `restore`
-deletes an archive file once nothing is left in it.
+`ASSUMPTIONS.md`, `TECH_DEBT.md`, `TRACE.md`, `JOURNAL.md`, `COORDINATION.md`,
+`CODE.md`, `RESPONSES.md` and `HANDOFF.md` as the plan needs them; the shared
+`archive/JOURNAL.order.json` is described below, and `archive/HANDOFF.order.json`
+above. `restore` deletes an archive file once nothing is left in it.
 
 **Later references never matter.** A dependency, response or journal entry written after
 the archive may point at an archived record. That is allowed and never blocks

@@ -131,17 +131,16 @@ class ArchiveParity(unittest.TestCase):
         self.assertEqual(archive._records(after), records)
         self.assertEqual(facts(after), derived)
         self.assertEqual(packets(self.root, after), reads)
-        # The working files shrank; the open work, the ADRs and the responses stayed.
+        # The working files shrank and the open work and the ADRs stayed;
+        # responses moved with the records they answer.
         self.assertLess((self.authority / "TASKS.md").stat().st_size, sizes["TASKS.md"])
         self.assertLess((self.authority / "ACCEPTANCE.md").stat().st_size, sizes["ACCEPTANCE.md"])
         self.assertTrue(any(t.source.file.startswith("archive/") for t in after.tasks))
         self.assertTrue(any(t.source.file == "TASKS.md" for t in after.tasks))
-        self.assertFalse((self.authority / "archive" / "P1" / "RESPONSES.md").exists())
-        self.assertEqual({p.name for p in (self.authority / "archive" / "P1").iterdir()},
-                         {"TASKS.md", "ACCEPTANCE.md", "ASSUMPTIONS.md", "TECH_DEBT.md", "TRACE.md",
-                          "JOURNAL.md"})
+        self.assertLessEqual({"TASKS.md", "ACCEPTANCE.md", "ASSUMPTIONS.md", "TECH_DEBT.md", "TRACE.md",
+                              "JOURNAL.md"}, {p.name for p in (self.authority / "archive" / "P1").iterdir()})
         self.assertEqual([p.name for p in (self.authority / "ADR").iterdir()], ["ADR-001.md"])
-        self.assertIn("R-1", (self.authority / "RESPONSES.md").read_text(encoding="utf-8"))
+        self.assertIn("R-1", {response.id for response in after.responses})
 
     def test_archive_files_take_the_line_endings_of_their_source(self):
         for phase in [*COMPLETE, "P-NONE"]:

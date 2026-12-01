@@ -245,6 +245,14 @@ def cmd_status(root: Path, args: argparse.Namespace) -> int:
             print(f"    {obstacle.type:<20} {obstacle.detail}")
         if len(report.obstacles) > args.limit:
             print(f"    ... and {len(report.obstacles) - args.limit} more")
+    # A notice by size; only `archive apply`, on the owner's command, moves a record.
+    from .archive import due
+
+    archivable = due(project, root)
+    if archivable:
+        print("\n  Archive due:")
+        for item in archivable:
+            print(f"    {item.line()}")
     return 0
 
 

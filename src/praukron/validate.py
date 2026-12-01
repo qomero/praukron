@@ -283,6 +283,9 @@ def coordination_findings(project: Project) -> list[Finding]:
                  f"{record.id} exceeds {COORDINATION_TOKENS:,} estimated tokens; every packet that "
                  "carries it pays for it, so keep it to what the contract does not say")
         if record.id.startswith("CV-"):
+            if record.source.file.startswith(f"{ARCHIVE_DIR}/"):
+                error("archived-convention",
+                      "conventions never move to an archive; return it to COORDINATION.md")
             if record.status not in CONVENTION_STATUSES:
                 error("invalid-convention-status", f"'{record.status}' is not a convention status")
             for role in record.roles:
@@ -291,6 +294,9 @@ def coordination_findings(project: Project) -> list[Finding]:
             continue
         if record.status not in BRIEF_STATUSES:
             error("invalid-brief-status", f"'{record.status}' is not a brief status")
+        elif record.status == "ACTIVE" and record.source.file.startswith(f"{ARCHIVE_DIR}/"):
+            error("archived-active-brief", "an ACTIVE brief keeps its task in the working files; "
+                  "only a CLOSED brief moves to an archive")
         task = project.task(record.task)
         if record.task not in task_ids:
             error("unknown-brief-task", f"briefs {record.task}, which is not a task")
@@ -590,7 +596,9 @@ def assumption_findings(project: Project) -> list[Finding]:
             error("reserved-assumption",
                   f"assumes a permission choice, which {source} reserves for the owner")
 
-    previous = 0
+    # Order is checked within each file: an archive holds the responses that
+    # moved with their records, so numbers interleave across files.
+    previous: dict[str, int] = {}
     seen_responses: set[str] = set()
     for r in project.responses:
         where = f"{r.source.file}#{r.id}"
@@ -602,10 +610,11 @@ def assumption_findings(project: Project) -> list[Finding]:
             error("duplicate-response", f"response {r.id} is defined more than once")
         seen_responses.add(r.id)
         number = int(r.id.split("-")[1])
-        if number <= previous:
+        last = previous.get(r.source.file, 0)
+        if number <= last:
             findings.append(Finding("warning", "response-order",
-                                    f"{r.id} follows R-{previous}; responses are append-only", where))
-        previous = max(previous, number)
+                                    f"{r.id} follows R-{last}; responses are append-only", where))
+        previous[r.source.file] = max(last, number)
         if r.action not in RESPONSE_ACTIONS:
             error("invalid-response-action", f"'{r.action}' is not CONFIRM, REVISE, REJECT, GUIDE, or VERIFY")
         if r.target.startswith("A-"):

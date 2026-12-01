@@ -150,6 +150,14 @@ def render(project: Project, report: Report, root) -> str:
         f"- assumptions: {analytics.assumption_line(report) or 'none'}",
     ]
 
+    # A notice by size; nothing moves until the owner runs `archive apply`.
+    from .archive import due
+
+    archivable = due(project, root) if root is not None else []
+    if archivable:
+        lines += ["", "## Archive due", ""]
+        lines += [f"- {item.line()}" for item in archivable]
+
     intent = _excerpt(project.intent)
     lines += ["", "## Intent", "", intent or "No intent recorded.", "", "→ INTENT.md"]
 

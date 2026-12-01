@@ -61,7 +61,7 @@ out of date; run `dashboard` only when a person needs the page. The tool writes 
 `respond` (the owner's responses); `archive plan|apply|restore <phase>` (owner
 only: moves a COMPLETE phase's, or P-NONE's, eligible closed records, verbatim,
 into `chronicle/archive/<phase>/`, where they stay authority and the write
-commands cannot change them; `RESPONSES.md`, `COORDINATION.md` and ADRs never move); and six validated, atomic structured writes (ADR-068, amended by ADR-074, ADR-076, ADR-086). Use these
+commands cannot change them; ADRs and conventions never move); and six validated, atomic structured writes (ADR-068, amended by ADR-074, ADR-076, ADR-086). Use these
 instead of editing `TASKS.md`, `ACCEPTANCE.md` or `JOURNAL.md`:
 
 ```sh

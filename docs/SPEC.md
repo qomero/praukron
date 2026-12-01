@@ -49,12 +49,12 @@ one compiled `compiled/` directory. Only the first is authoritative.
 | `ACCEPTANCE.md` | Completion contracts, evidence classes, and change requests |
 | `ADR/` | Append-only decision history and supersession lineage, one file per ADR |
 | `INTENT.md` | Zero or one task currently being attempted |
-| `HANDOFF.md` | Current implementation continuity, overwritten each checkpoint |
+| `HANDOFF.md` | Current implementation continuity, newest section on top; `archive` moves every section but the newest (§2.7) |
 | `JOURNAL.md` | Append-only session diary and handoff history |
 | `TRACE.md` | Append-only operational events: tool calls, commands, mini-actions, mutations, failures, retries, validation runs |
 | `TECH_DEBT.md` | Known technical debt: what each compromise costs, its trigger, its exit condition, and its lineage |
-| `COORDINATION.md` | Optional. A coordinator's standing conventions and per-task briefs (§2.8); never archived |
-| `CODE.md` | Task–code references: the files and symbols each task planned to touch and was observed to touch (§2.9); never archived |
+| `COORDINATION.md` | Optional. A coordinator's standing conventions and per-task briefs (§2.8); a CLOSED brief moves to the archive with its task, conventions never move (§2.7) |
+| `CODE.md` | Task–code references: the files and symbols each task planned to touch and was observed to touch (§2.9); a task's references move to the archive with the task (§2.7) |
 | `AUTHORITY.md` | Optional. What the owner lets agents do on the owner's authority: one grant per capability given, and its revocation (§2.11); written only by `praukron authority`, never archived |
 | `archive/<phase>/` | Closed records moved verbatim by `praukron archive` (§2.7); authority, immutable to the write commands |
 | `INDEX.md` | **Generated.** The routing layer an agent reads first: what matters now and where each record lives |
@@ -175,8 +175,11 @@ changes behaviour reversibly in code; `LOW` is presentation or wording.
 
 `RESPONSES.md` holds the owner's input, `## R-<n>: <target> <ACTION>` with
 `By`, `Date`, `Via`, and the owner's text verbatim as a blockquote. It is
-append-only: no agent edits, reorders, normalizes, or clears an entry.
-`CONFIRM`, `REVISE`, and `REJECT` target assumptions; `GUIDE` targets an
+append-only: no agent edits, reorders, normalizes, or clears an entry. Only
+the owner's `archive apply` moves an entry, verbatim and with its number, to
+`archive/<phase>/RESPONSES.md` with the record it answers, once it no longer
+awaits reconciliation (§2.7); there it is still read and still counts
+when the next number is chosen. `CONFIRM`, `REVISE`, and `REJECT` target assumptions; `GUIDE` targets an
 assumption or a task and never changes a status, a criterion, or an ADR.
 Feedback the owner gives elsewhere is recorded here verbatim, `Via: relayed
 by <agent> from <channel>`, before an agent acts on it.
@@ -473,14 +476,16 @@ proposed results and `wouldWrite`. The CLI exits nonzero on any refusal.
 
 `TASKS.md`, `ACCEPTANCE.md` and the lifecycle files beside them only grow;
 `archive` keeps what an agent reads bounded without losing history. It is the
-owner's command and agents never run it (ADR-067, ADR-070).
+owner's command and agents never run it (ADR-067, ADR-070). Briefs, code
+references, handoff sections and owner responses move too;
+only `ADR/` never moves.
 
 | Command | Effect |
 |---|---|
 | `archive plan <phase>` | Read-only. Per-record `moves`/`stays` with the reason, `changedFiles`, `createdFiles`, `mode`, a `recovery` that is empty until `apply` or `restore` fills it, and a SHA-256 `digest` over every chronicle file, the phase, the mode and the version. |
 | `archive apply <phase> --plan <digest>` | Under the shared write lock, plans again and applies only if the digest matches (`stale-plan`); `missing-plan` without `--plan`. |
 | `archive <phase> [--dry-run]` | The one-step form: plan and apply without a digest. |
-| `archive restore <phase> [--dry-run]` | Returns every record in `archive/<phase>/` to the working files without checking eligibility; `id-collision` if an id already exists there, `unknown-archive` if there is nothing to return. |
+| `archive restore <phase> [--dry-run]` | Returns every record in `archive/<phase>/` to the working files without checking eligibility; `id-collision` if an id already exists there, `unknown-archive` if there is nothing to return. Responses return in number order and handoff sections in their recorded order; other records return to the end of their file. |
 
 `--json` prints one line: the plan fields plus `ok`, `applied`, `written` and
 `refreshed`, or `ok:false` with `error.code` and `error.message`.
@@ -502,6 +507,10 @@ identifier prefix is ever interpreted.
 | Technical debt | `RESOLVED` or `INVALIDATED`; names a task; all its tasks are archived or moving | otherwise |
 | Trace event | its task is archived or moving (no task: `P-NONE`) | part of an unresolved failure or retry chain |
 | Journal entry | names at least one archivable record, and every record it names is archived or moving | names nothing, only ADRs, an open or unknown record, or its heading is not unique |
+| Brief (`COORDINATION.md`) | `CLOSED`, and its task moves or is already in this phase's archive | its task stays; an `ACTIVE` brief keeps its task, so it never moves. Conventions never move |
+| Code reference (`CODE.md`) | its task moves or is already in this phase's archive | its task stays |
+| Owner response (`RESPONSES.md`) | the task or assumption it answers moves or is already in this phase's archive | that record stays; it is the latest response an assumption has not yet reconciled (awaiting reconciliation, §2.5) |
+| Handoff section (`HANDOFF.md`) | on any apply, every `## ` section but the first, which is the newest | it is the newest |
 
 **Journal references.** An entry names an id by writing it (`T-`, `AC-`, `A-`,
 `TD-`, `EV-` or `ADR-` followed by letters, digits, dots and hyphens, ending in a
@@ -517,10 +526,38 @@ Archive eligibility reads the same expansion, so an entry naming a range moves
 only when every member is archived or moving.
 
 A record naming tasks of several phases goes to the latest of them in `PHASES.md`
-order, `P-NONE` last. `RESPONSES.md`, `COORDINATION.md` and `ADR/` are never archived. Records move
+order, `P-NONE` last. `ADR/` is never archived. Records move
 verbatim, journal entries as exact byte spans placed by date and the saved order
 in `archive/JOURNAL.order.json` (ADR-072, ADR-073); each file keeps its line
 endings and UTF-8, and an archive file takes those of its source.
+
+**Responses and handoff sections.** A response keeps its number: archived
+numbers count when the next one is chosen, so no number repeats, and an
+archive file holds its responses in number order. Every reader of a response,
+owner verification included, reads the archive too. A handoff has no phase:
+its older sections go to the archive of the phase the apply names, in the
+order they had, and `archive/HANDOFF.order.json` records the newest-first
+order of every section, working and archived, by the SHA-256 of its text
+(trailing blank lines aside). Restore puts each section back before the first
+working section recorded as older, so restoring phases in any order rebuilds
+the file in its original order; a section written since an apply keeps its
+place beside its working neighbours. Packets carry the newest working section
+in full and the older working ones by heading; `retrieve "handoff <heading>"`
+also searches archived sections, newest first, and `retrieve "whole handoff"`
+returns the working file and then each archived handoff file.
+
+**Notice.** `status` and the generated `INDEX.md` (under `## Archive due`) name
+each record file in the chronicle root that is larger than 262,144 bytes
+(`archive.NOTICE_BYTES`) and from which a plan for a `COMPLETE` phase or
+`P-NONE` would move at least one record: the file, its size, the phases, and
+the command (`praukron archive plan <phase>`, then `archive apply`). The size
+only decides whether the notice appears; what moves is still decided by
+lifecycle. Below the threshold it costs one `stat` per record file; above it,
+one plan per phase from the already loaded project, without a snapshot,
+lock or write (about 15 ms on a chronicle of 236 tasks and 2,137 references
+with two files over it, about 100 ms with every record file over it), and an
+oversized `JOURNAL.md` also reads the journals. No command but `archive
+apply` moves a record.
 
 **Transaction.** The move is written file by file atomically under a durable
 recovery record, then read back: authored records must equal their originals
@@ -544,7 +581,8 @@ result carries the command that restores it.
 **Permanent invariants (`validate`).** Archives are checked for what must always
 hold, never for eligibility, and there is no separate `archive verify`. Across the
 working files and every archive: Markdown files directly in `archive/<phase>/` are
-known record files (`invalid-archive-file`, `invalid-archive-input` errors;
+known record files, `COORDINATION.md`, `CODE.md`, `RESPONSES.md` and `HANDOFF.md`
+among them (`invalid-archive-file`, `invalid-archive-input` errors;
 `case-mismatched-archive-filename` warning); any other path there (another extension,
 a nested path, a directory) is an `unsupported-archive-path` warning because restore
 refuses it, found from directory listings alone; records parse; ids are unique (`duplicate-task`, `duplicate-event`,
@@ -555,7 +593,10 @@ task or affected record is a warning); archived journal headings are well formed
 (`invalid-journal-heading` error), unique (`duplicate-journal-heading` warning) and
 name existing ids (`unknown-journal-reference` warning, see journal references below); no recovery record is left
 (`interrupted-archive` error); a task in the wrong phase directory is a warning
-(`wrong-archive-phase`). Later references to archived records are never findings.
+(`wrong-archive-phase`); a convention or an `ACTIVE` brief in an archive is an
+error (`archived-convention`, `archived-active-brief`); response order is
+checked within each file (`response-order` warning). Later references to
+archived records are never findings.
 A successful `apply` or `restore` refreshes `INDEX.md` and the compiled data
 (`compile`), then the graphs, then the dashboard. If only that refresh fails the
 result is `ok:false`, `error.code` `refresh-failed`, `written:true`, `refreshed:false`
@@ -609,9 +650,10 @@ load fails, as for every record file); `duplicate-coordination-record`,
 (an `ACTIVE` brief resting on a convention that is not `ACTIVE`) and
 `multiple-active-briefs` errors; and `active-brief-done-task`,
 `long-coordination-record` (over 2,000 estimated tokens) and `possible-secret`
-(text that looks like a credential) warnings. `archive` never moves `COORDINATION.md`, and keeps a task in
-the working files while an `ACTIVE` brief names it; a `CLOSED` brief keeps
-resolving to its archived task.
+(text that looks like a credential) warnings. `archive` keeps a task in
+the working files while an `ACTIVE` brief names it, moves a task's `CLOSED`
+briefs with it to `archive/<phase>/COORDINATION.md`, where they keep resolving,
+and never moves a convention (§2.7).
 
 ### 2.9 Task–code references
 
@@ -761,7 +803,9 @@ praukron ref history CR-T-PAY-03-02   # the reference and every record it replac
 ```
 
 Both writes are also `batch apply` operations. No write sets `Authorization:
-authorized` without `Authorized by`. `archive` never moves `CODE.md`.
+authorized` without `Authorized by`. `archive` moves a task's references with it to
+`archive/<phase>/CODE.md`; `refs`, packets and the code map read them there, and
+the next identifier counts archived ones.
 
 **`ref add`** takes `task`, `title`, `path`, `relation`, `scope`, `source` and
 `recordedBy`, and optionally the other fields of the table in camel case

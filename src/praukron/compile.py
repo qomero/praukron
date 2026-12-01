@@ -124,6 +124,28 @@ def _archived_records(authority: Path | SnapshotPath, phases: list) -> tuple[lis
     return assumptions, debts, _chronological(events)
 
 
+def _followers(authority: Path | SnapshotPath, phases: list) -> tuple[list, list, list, list]:
+    """Conventions, briefs, code references and owner responses from every
+    archived phase and the working files, archives first.
+
+    A brief, a reference and a response move with the record they belong to,
+    so each is read where it lives. Conventions never move; one found in an
+    archive is read so that validate can report it. A repeated id is left for
+    validate to report against both records."""
+    conventions: list = []
+    briefs: list = []
+    references: list = []
+    responses: list = []
+    for prefix in [f"{layout.ARCHIVE_DIR}/{d}/" for d in archived(authority, phases)] + [""]:
+        found_conventions, found_briefs = parse_coordination(
+            authority / f"{prefix}COORDINATION.md", f"{prefix}COORDINATION.md")
+        conventions += found_conventions
+        briefs += found_briefs
+        references += parse_references(authority / f"{prefix}CODE.md", f"{prefix}CODE.md")
+        responses += parse_responses(authority / f"{prefix}RESPONSES.md", f"{prefix}RESPONSES.md")
+    return conventions, briefs, references, responses
+
+
 def _chronological(events: list) -> list:
     """Order events by their own time, then the number in their id, then the id.
 
@@ -144,8 +166,8 @@ def load(root: Path, *, authority: Path | SnapshotPath | None = None) -> Project
     modules = parse_modules(authority / "MODULES.md")
     tasks, contracts, record_bytes = _tasks_and_contracts(authority, phases, modules)
     assumptions, debts, events = _archived_records(authority, phases)
-    # Coordination records never move to an archive (ADR-075).
-    conventions, briefs = parse_coordination(authority / "COORDINATION.md")
+    # Briefs, references and responses move with their records.
+    conventions, briefs, references, responses = _followers(authority, phases)
     # A project that names itself compiles the same in every checkout. One that
     # does not falls back to its directory, which is where the name used to
     # come from always.
@@ -171,13 +193,13 @@ def load(root: Path, *, authority: Path | SnapshotPath | None = None) -> Project
         events=events,
         debts=debts,
         assumptions=assumptions,
-        responses=parse_responses(authority / "RESPONSES.md"),
+        responses=responses,
         conventions=conventions,
         briefs=briefs,
         change_requests=_change_requests(authority, phases),
-        # CODE.md never moves to an archive, so a reference keeps resolving (SPEC §2.9).
-        references=parse_references(authority / "CODE.md"),
-        # Grants never move to an archive, like responses (AUTHORITY.md).
+        # A reference read from its archive still resolves (SPEC §2.9).
+        references=references,
+        # Grants never move to an archive (AUTHORITY.md).
         grants=parse_authority(authority / "AUTHORITY.md"),
     )
     # Only authored record files, including archives; never generated INDEX.md.
