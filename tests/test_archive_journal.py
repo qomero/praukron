@@ -380,7 +380,7 @@ class TestJournalApply(JournalCase):
 
 
 class TestJournalOrder(JournalCase):
-    def round_trips_in_every_order(self, count):
+    def round_trips_in_every_order(self, count, dates=None):
         phases = [f"P{i}" for i in range(1, count + 1)]
         actions = [(operation, phase) for phase in phases for operation in ("archive", "restore")]
         schedules = [schedule for schedule in itertools.permutations(actions)
@@ -394,7 +394,7 @@ class TestJournalOrder(JournalCase):
                     self.add_task(f"T-{phase}", f"M-{phase}")
                 task_ids = ["T-ONE", *(f"T-{p}" for p in phases[1:])]
                 titles = ("Zulu", "Alpha", "Mike", "Beta", "Yankee", "Delta")[:count * 2]
-                sections = [f"## 2026-01-01 — {title}\n{task_ids[i % count]} — Tiếng Việt.\n"
+                sections = [f"## {(dates or ['2026-01-01'] * len(titles))[i]} — {title}\n{task_ids[i % count]} — Tiếng Việt.\n"
                             + "\n" * (i % 3) for i, title in enumerate(titles)]
                 sections[-1] = sections[-1].rstrip("\n") + ("\n" if terminated else "")
                 original = self.write_journal("# Journal\n\n" + "".join(sections), newline).read_bytes()
@@ -419,6 +419,11 @@ class TestJournalOrder(JournalCase):
 
     def test_three_phase_round_trips_in_all_archive_restore_orders(self):
         self.round_trips_in_every_order(3)
+
+    def test_phases_round_trip_a_journal_out_of_date_order_in_every_order(self):
+        self.round_trips_in_every_order(2, ["2026-01-02", "2026-01-01", "2026-01-02", "2026-01-01"])
+        self.round_trips_in_every_order(
+            3, ["2026-01-03", "2026-01-01", "2026-01-02", "2026-01-03", "2026-01-01", "2026-01-02"])
 
     def test_new_same_date_entry_and_repeated_cycles_use_saved_order(self):
         for newline in (b"\n", b"\r\n"):
@@ -895,7 +900,7 @@ class TestJournalDiagnostics(JournalCase):
         self.assertEqual(validate.journal_findings(captured, snapshot), [])
         self.assertTrue(validate.journal_findings(compiler.load(self.root)))
 
-    def test_nonchronological_journal_follows_documented_date_first_placement(self):
+    def test_nonchronological_journal_returns_in_its_original_order(self):
         for newline in (b"\n", b"\r\n"):
             with self.subTest(newline=newline):
                 self.setUp()
@@ -906,7 +911,7 @@ class TestJournalDiagnostics(JournalCase):
                 archive.archive(self.root, "P1")
                 archive.restore(self.root, "P1")
                 self.assertEqual((self.authority / "JOURNAL.md").read_bytes(),
-                                 ("# Journal\n\n" + earlier + later).encode().replace(b"\n", newline))
+                                 ("# Journal\n\n" + later + earlier).encode().replace(b"\n", newline))
                 self.assertEqual(archive._journal_entries(archive.Snapshot.capture(self.authority)), before)
 
 
