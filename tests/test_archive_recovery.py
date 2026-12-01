@@ -316,7 +316,8 @@ class TestGitRecovery(RecoveryCase):
         info = result.as_json()["recovery"]
         self.assertEqual(set(info["createdFiles"]), {
             f"{layout.AUTHORITY_DIR}/archive/P1/TASKS.md",
-            f"{layout.AUTHORITY_DIR}/archive/P1/ACCEPTANCE.md"})
+            f"{layout.AUTHORITY_DIR}/archive/P1/ACCEPTANCE.md",
+            f"{layout.AUTHORITY_DIR}/archive/RECORDS.order.json"})
         self.assertEqual(set(info["changedTrackedFiles"]), {
             f"{layout.AUTHORITY_DIR}/TASKS.md", f"{layout.AUTHORITY_DIR}/ACCEPTANCE.md"})
         self.assertIn("Suggested commit", result.render(True))
@@ -427,7 +428,8 @@ class TestBackupRecovery(RecoveryCase):
 
         with mock.patch.object(archive, "_replace", checked):
             result = archive.archive(self.root, "P1")
-        self.assertEqual(len(paths), 4)
+        # Two working files, two archives, and the record order file.
+        self.assertEqual(len(paths), 5)
         saved = self.snapshot(Path(result.recovery["backup"]))
         self.run_commands(result.recovery["commands"]["backup"])
         self.assertEqual(self.snapshot(), before)
@@ -585,8 +587,12 @@ class TestArchiveRestore(RecoveryCase):
         self.assertEqual(code, 0, result)
         self.assertTrue(result["written"])
         self.assertTrue(result["refreshed"])
-        self.assertTrue(path.read_bytes().startswith(later))
-        self.assertIn(archived[archived.index(b"## T-ONE"):], path.read_bytes())
+        # T-ONE returns where it stood, ahead of T-TWO; the later edits stay intact.
+        restored = path.read_bytes()
+        section = archived[archived.index(b"## T-ONE"):].rstrip(b"\r\n")
+        self.assertIn(section, restored)
+        self.assertEqual(restored.replace(section + b"\n\n", b"", 1), later)
+        self.assertLess(restored.index(b"## T-ONE"), restored.index(b"## T-TWO"))
         self.assertEqual(validate.errors(validate.check(compiler.load(self.root))), [])
         self.assertFalse((self.authority / "archive/P1/TASKS.md").exists())
 
