@@ -327,6 +327,43 @@ class TestJournalApply(JournalCase):
         archive.restore(self.root, "P1")
         self.assertEqual((self.authority / "JOURNAL.md").read_bytes(), original)
 
+    def test_restore_returns_an_entry_written_out_of_date_order_to_its_place(self):
+        # A later-dated entry sits between earlier ones and shares its date with
+        # a retained entry: restore must put it back where it was.
+        text = ("# Journal\n\n## 2026-01-01 — Early\nT-TWO.\n\n## 2026-01-02 — Done\nT-ONE.\n\n"
+                "## 2026-01-02 — Same day\nT-TWO.\n\n## 2026-01-01 — Backdated\nT-TWO.\n")
+        for newline in (b"\n", b"\r\n"):
+            with self.subTest(newline=newline):
+                self.setUp()
+                original = self.write_journal(text, newline).read_bytes()
+                archive.archive(self.root, "P1")
+                self.assertNotEqual((self.authority / "JOURNAL.md").read_bytes(), original)
+                archive.restore(self.root, "P1")
+                self.assertEqual((self.authority / "JOURNAL.md").read_bytes(), original)
+                self.assertEqual(validate.errors(validate.check(compiler.load(self.root))), [])
+
+    def test_records_return_to_their_place_in_either_phase_order(self):
+        # A restored task, contract or other record goes back where it stood,
+        # not to the end of its file, so every working file matches.
+        for order in (("P1", "P2"), ("P2", "P1")):
+            with self.subTest(order=order):
+                self.setUp()
+                self.add_phase("P2")
+                self.add_task("T-P2", "M-P2")
+                self.add_task("T-LAST", "M-P2", status="TODO")
+                # The moved T-P2 ends without a blank line before the next task.
+                self.rewrite("TASKS.md", "\n\n## T-LAST", "\n## T-LAST")
+                self.write_journal(entries())
+                compiler.write(self.root, compiler.load(self.root))
+                before = {k: v for k, v in self.snapshot().items() if not k.startswith("archive/")}
+                archive.archive(self.root, "P1")
+                archive.archive(self.root, "P2")
+                for phase in order:
+                    archive.restore(self.root, phase)
+                after = {k: v for k, v in self.snapshot().items() if not k.startswith("archive/")}
+                for name in ("TASKS.md", "ACCEPTANCE.md", "JOURNAL.md"):
+                    self.assertEqual(after[name], before[name], name)
+
     def test_restore_refuses_rather_than_alter_an_unterminated_retained_entry(self):
         later, kept = "2026-01-05 — Later", "2026-01-02 — Kept"
         self.write_journal(f"# Journal\n\n## {later}\nT-ONE.\n\n## {kept}\nT-TWO.")
@@ -365,7 +402,7 @@ class TestJournalApply(JournalCase):
 
 
 class TestJournalOrder(JournalCase):
-    def round_trips_in_every_order(self, count):
+    def round_trips_in_every_order(self, count, dates=None):
         phases = [f"P{i}" for i in range(1, count + 1)]
         actions = [(operation, phase) for phase in phases for operation in ("archive", "restore")]
         schedules = [schedule for schedule in itertools.permutations(actions)
@@ -379,7 +416,7 @@ class TestJournalOrder(JournalCase):
                     self.add_task(f"T-{phase}", f"M-{phase}")
                 task_ids = ["T-ONE", *(f"T-{p}" for p in phases[1:])]
                 titles = ("Zulu", "Alpha", "Mike", "Beta", "Yankee", "Delta")[:count * 2]
-                sections = [f"## 2026-01-01 — {title}\n{task_ids[i % count]} — Tiếng Việt.\n"
+                sections = [f"## {(dates or ['2026-01-01'] * len(titles))[i]} — {title}\n{task_ids[i % count]} — Tiếng Việt.\n"
                             + "\n" * (i % 3) for i, title in enumerate(titles)]
                 sections[-1] = sections[-1].rstrip("\n") + ("\n" if terminated else "")
                 original = self.write_journal("# Journal\n\n" + "".join(sections), newline).read_bytes()
@@ -404,6 +441,11 @@ class TestJournalOrder(JournalCase):
 
     def test_three_phase_round_trips_in_all_archive_restore_orders(self):
         self.round_trips_in_every_order(3)
+
+    def test_phases_round_trip_a_journal_out_of_date_order_in_every_order(self):
+        self.round_trips_in_every_order(2, ["2026-01-02", "2026-01-01", "2026-01-02", "2026-01-01"])
+        self.round_trips_in_every_order(
+            3, ["2026-01-03", "2026-01-01", "2026-01-02", "2026-01-03", "2026-01-01", "2026-01-02"])
 
     def test_new_same_date_entry_and_repeated_cycles_use_saved_order(self):
         for newline in (b"\n", b"\r\n"):
@@ -880,7 +922,7 @@ class TestJournalDiagnostics(JournalCase):
         self.assertEqual(validate.journal_findings(captured, snapshot), [])
         self.assertTrue(validate.journal_findings(compiler.load(self.root)))
 
-    def test_nonchronological_journal_follows_documented_date_first_placement(self):
+    def test_nonchronological_journal_returns_in_its_original_order(self):
         for newline in (b"\n", b"\r\n"):
             with self.subTest(newline=newline):
                 self.setUp()
@@ -891,7 +933,7 @@ class TestJournalDiagnostics(JournalCase):
                 archive.archive(self.root, "P1")
                 archive.restore(self.root, "P1")
                 self.assertEqual((self.authority / "JOURNAL.md").read_bytes(),
-                                 ("# Journal\n\n" + earlier + later).encode().replace(b"\n", newline))
+                                 ("# Journal\n\n" + later + earlier).encode().replace(b"\n", newline))
                 self.assertEqual(archive._journal_entries(archive.Snapshot.capture(self.authority)), before)
 
 

@@ -752,6 +752,90 @@ RANGE_BOUND = 100
 _JOURNAL_ORDER = f"{ARCHIVE_DIR}/JOURNAL.order.json"
 
 
+_RECORD_ORDER = f"{ARCHIVE_DIR}/RECORDS.order.json"
+
+
+def _record_orders(snapshot) -> tuple[dict[str, list[str]], dict[str, dict[str, int]]]:
+    """Where each record stood in its working file, and the line breaks after it
+    when they were not one blank line, by file name."""
+    raw = snapshot.original(_RECORD_ORDER)
+    if raw is None:
+        return {}, {}
+    try:
+        data = json.loads(raw.decode("utf-8"))
+        files = data["files"] if isinstance(data, dict) and data.get("version") == 1 else None
+        breaks = data.get("breaks", {}) if isinstance(files, dict) else None
+        if (isinstance(files, dict) and all(isinstance(v, list) and all(isinstance(i, str) for i in v)
+                                            for v in files.values())
+                and isinstance(breaks, dict) and all(
+                    isinstance(v, dict) and all(isinstance(n, int) for n in v.values())
+                    for v in breaks.values())):
+            return {k: list(v) for k, v in files.items()}, {k: dict(v) for k, v in breaks.items()}
+    except (ValueError, UnicodeError, KeyError):
+        pass
+    return {}, {}
+
+
+def _merged_order(saved: list[str], working: list[str]) -> list[str]:
+    """Saved order with every working id placed after the one before it."""
+    merged = [i for i in saved if i not in working or i in saved]
+    previous = None
+    for record_id in working:
+        if record_id not in merged:
+            merged.insert(merged.index(previous) + 1 if previous is not None else 0, record_id)
+        previous = record_id
+    return merged
+
+
+def _record_order_text(orders: dict[str, list[str]], breaks: dict[str, dict[str, int]]) -> str:
+    data = {"version": 1, "files": orders}
+    if any(breaks.values()):
+        data["breaks"] = {k: v for k, v in breaks.items() if v}
+    return json.dumps(data, ensure_ascii=False, indent=2) + "\n"
+
+
+def _breaks(section: str, newline: str) -> int:
+    stripped = section.rstrip("\r\n")
+    return section[len(stripped):].count("\n")
+
+
+def _blocks(text: str, locate) -> dict[str, list[tuple[int, int]]]:
+    """A file's records by id, and every other top heading by its line.
+
+    A record ends at the next level-one or level-two heading. Text that is not
+    one of the file's records (a level-one heading, a convention between
+    briefs) is keyed by its heading line, which never looks like an id, so
+    restore can put a record back before whatever followed it, record or not.
+    """
+    located = {key: list(spans) for key, spans in locate(text).items()}
+    starts = {start for spans in located.values() for start, _ in spans}
+    for heading in _SECTION_END.finditer(text):
+        if heading.start() in starts:
+            continue
+        end = text.find("\n", heading.start())
+        line = text[heading.start():end if end != -1 else len(text)].rstrip("\r")
+        located.setdefault(line, []).append((heading.start(), heading.start()))
+    return located
+
+
+def _place_record(text: str, data: str, record_id: str, order: list[str], locate, newline: str,
+                  breaks: int = 2) -> str | None:
+    """Insert before the next block that followed it; None when none is present."""
+    if record_id not in order:
+        return None
+    located = _blocks(text, locate)
+    for after in order[order.index(record_id) + 1:]:
+        spans = located.get(after)
+        if spans and len(spans) == 1:
+            start = spans[0][0]
+            if not text[:start].endswith(newline) or breaks < 1:
+                return None
+            return text[:start] + data.rstrip("\r\n") + newline * breaks + text[start:]
+    return None
+
+
+
+
 @dataclass(frozen=True)
 class JournalReference:
     """One id or range as an entry writes it, and the ids it stands for."""
@@ -1064,8 +1148,54 @@ def _journal_order_state(snapshot: Snapshot) -> _JournalOrderState:
         else:
             for heading in ordered:
                 state.order[heading] = len(state.order)
+    state.order = _file_order(state.order, sequences, owners, state.history)
     state.warnings.extend(state.blocked.values())
     return state
+
+
+def _file_order(by_date: dict[str, int], sequences: list[list[str]], owners: dict[str, int],
+                history: list[str]) -> dict[str, int]:
+    """Rank entries where they stand in the files, not only by date.
+
+    A journal is not always in date order: an entry can be written after later
+    ones. Each file's sequence and the recorded history across files place it
+    back exactly. Same-date ties keep their resolved order. When these relations
+    cannot all hold, the date order stands as before.
+    """
+    following: dict[str, set[str]] = {h: set() for h in by_date}
+    incoming = dict.fromkeys(by_date, 0)
+
+    def edge(before, after):
+        if before in by_date and after in by_date and before != after and after not in following[before]:
+            following[before].add(after)
+            incoming[after] += 1
+
+    dated: dict[str, list[str]] = {}
+    for heading in sorted(by_date, key=by_date.get):
+        dated.setdefault(_entry_date(heading), []).append(heading)
+    for chain in dated.values():
+        for before, after in zip(chain, chain[1:]):
+            edge(before, after)
+    for sequence in sequences:
+        for before, after in zip(sequence, sequence[1:]):
+            edge(before, after)
+    known = [h for h in history if h in by_date]
+    for before, after in zip(known, known[1:]):
+        if owners.get(before) != owners.get(after):
+            edge(before, after)
+    ready = [(by_date[h], h) for h in by_date if not incoming[h]]
+    heapq.heapify(ready)
+    ordered = []
+    while ready:
+        _, heading = heapq.heappop(ready)
+        ordered.append(heading)
+        for after in following[heading]:
+            incoming[after] -= 1
+            if not incoming[after]:
+                heapq.heappush(ready, (by_date[after], after))
+    if len(ordered) != len(by_date):
+        return by_date
+    return {heading: index for index, heading in enumerate(ordered)}
 
 
 def _journal_order(snapshot: Snapshot, required: Iterable[str] | None = None) -> dict[str, int]:
@@ -1081,8 +1211,9 @@ def _journal_order_text(snapshot: Snapshot, order: dict[str, int]) -> str:
     state = _journal_order_state(snapshot)
     # An unrelated date can move while a broken tie stays. Preserve whatever
     # history that tie still has, without inventing its missing headings.
-    headings = [*order, *(h for h in state.history if _entry_date(h) in state.blocked)]
-    headings.sort(key=_entry_date)
+    # Headings keep the order they stand in across files, so an entry written
+    # out of date order returns to its place.
+    headings = [*sorted(order, key=order.get), *(h for h in state.history if _entry_date(h) in state.blocked)]
     return (json.dumps({"version": 1, "headings": headings}, ensure_ascii=False, indent=2)
             + "\n").replace("\n", state.newline)
 
@@ -1094,13 +1225,17 @@ class _Unplaceable(Exception):
 def _insert_entry(text: str, heading: str, section: str, newline: str, order: dict[str, int]) -> str:
     """Insert verbatim by date and merged ties (ADR-072).
 
-    Backdated files may return in date order; only placement changes, never
-    section bytes. Observed same-date order wins over saved metadata.
+    Entries return where they stood in the files; date order applies only
+    when a rank is unknown. Placement never changes section bytes. Observed same-date order wins over saved metadata.
     """
     existing = _journal_sections(text)
     if not existing:
         return text.rstrip("\r\n") + newline * 2 + section
-    key = lambda h: (_entry_date(h), order.get(h, -1))
+    if heading in order and all(h in order for h, _, _ in existing):
+        # Every rank is known: the file order places it exactly.
+        key = lambda h: (order[h],)
+    else:
+        key = lambda h: (_entry_date(h), order.get(h, -1))
     earlier = [end for h, _, end in existing if key(h) < key(heading)]
     point = earlier[-1] if earlier else existing[0][1]
     if not text[:point].endswith("\n"):
@@ -1285,6 +1420,28 @@ def _prepare_writes(root: Path, result: Plan) -> dict[Path, str]:
         if working in writes:
             raise ArchiveError(f"a destination is also a working source: {source}", "invalid-target")
         writes[working] = _cut(snapshot.text(source), spans)[0]
+    record_sources = {c.source for c in result.candidates
+                      if c.moves and c.kind not in ("journal", "handoff")}
+    if record_sources:
+        orders_saved, breaks_saved = _record_orders(snapshot)
+        for source in sorted(record_sources):
+            rule = next(r for r in RECORD_RULES if r.kind not in ("journal", "handoff")
+                        and source.casefold() == r.filename.casefold())
+            text = snapshot.text(source)
+            newline = "\r\n" if "\r\n" in text else "\n"
+            located = rule.sections(text)
+            working_ids = [i for i, _ in sorted(_blocks(text, rule.sections).items(),
+                                                key=lambda item: item[1][0][0])]
+            orders_saved[rule.filename] = _merged_order(orders_saved.get(rule.filename, []), working_ids)
+            file_breaks = breaks_saved.setdefault(rule.filename, {})
+            for candidate in result.candidates:
+                if candidate.moves and candidate.source == source and len(located.get(candidate.id, [])) == 1:
+                    count = _breaks(text[slice(*located[candidate.id][0])], newline)
+                    if count != 2:
+                        file_breaks[candidate.id] = count
+                    else:
+                        file_breaks.pop(candidate.id, None)
+        writes[authority / snapshot.resolve(_RECORD_ORDER)] = _record_order_text(orders_saved, breaks_saved)
     if journal_order is not None:
         writes[authority / snapshot.resolve(_JOURNAL_ORDER)] = _journal_order_text(snapshot, journal_order)
     if handoff is not None:
@@ -1539,7 +1696,16 @@ def _restore_writes(root: Path, phase_id: str, snapshot: Snapshot) -> tuple[Plan
         elif restored:
             newline = b"\r\n" if b"\r\n" in (working or archived_bytes) else b"\n"
             combined = working
-            for _, data, _ in sorted(restored):
+            saved_orders, saved_breaks = _record_orders(snapshot)
+            record_order = saved_orders.get(rule.filename, [])
+            for _, data, record_id in sorted(restored):
+                placed = _place_record(combined.decode("utf-8"), data.decode("utf-8").replace("\r\n", "\n")
+                                       .replace("\n", newline.decode()), record_id, record_order,
+                                       rule.sections, newline.decode(),
+                                       saved_breaks.get(rule.filename, {}).get(record_id, 2))
+                if placed is not None:
+                    combined = placed.encode("utf-8")
+                    continue
                 if combined and not combined.endswith(newline * 2):
                     combined += newline if combined.endswith(newline) else newline * 2
                 combined += data.replace(b"\r\n", b"\n").replace(b"\n", newline)

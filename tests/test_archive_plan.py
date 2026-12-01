@@ -152,6 +152,8 @@ class TestArchivePlan(ArchivePlanCase):
             inventory.append(entry)
         inventory += [{"path": f"archive/P1/{name}", "type": "absent"}
                       for name in ("TASKS.md", "ACCEPTANCE.md")]
+        # The record order file that apply creates is part of what the plan covers.
+        inventory.append({"path": "archive/RECORDS.order.json", "type": "absent"})
         payload = {"inventory": sorted(inventory, key=lambda e: e["path"]),
                    "selection": {"phase": "P1"}, "mode": "nogit", "version": layout.version()}
         expected = hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(",", ":"),
@@ -873,8 +875,9 @@ class TestArchiveReview(ArchivePlanCase):
                     self.assertIn(f"## {record_id}\n{content}".encode("utf-8").replace(b"\n", newline), data)
                     self.assertEqual(sum(p.read_bytes().count(f"## {record_id}".encode())
                                          for p in self.authority.rglob("NOTES.md")), 1)
-                self.assertEqual(len(result.changed_files), 3)
-                self.assertEqual(result.created_files, ["archive/P1/NOTES.md", "archive/P2/NOTES.md"])
+                self.assertEqual(len(result.changed_files), 4)
+                self.assertEqual(result.created_files, ["archive/P1/NOTES.md", "archive/P2/NOTES.md",
+                                                        "archive/RECORDS.order.json"])
 
     def test_multi_destination_exception_restores_files_and_directory_inventory(self):
         self.split_fixture()

@@ -353,9 +353,10 @@ bytes, including line endings and trailing blank lines, remain unchanged.
 Dates are the primary placement key. An owner may reorder same-date entries
 inside one journal: the observed file order wins and the next journal move
 updates the sidecar in the same transaction. Cross-file constraints that
-cannot reconcile are held for repair. Backdated entries in a file that is
-not chronological may return in date order rather than the original file
-order; exact section bytes still match. Undated `##` sections sort before
+cannot reconcile are held for repair. In a file that is not chronological,
+an entry written out of date order returns to the place it stood, so an
+archive followed by a restore gives back the journal byte for byte; only when
+the recorded order cannot hold do entries fall back to date order. Undated `##` sections sort before
 dated entries during placement; keep journal conventions in the preamble.
 The byte guarantee covers complete entry sections, not every preamble: when
 all entries have left, insertion trims the preamble's trailing line breaks
