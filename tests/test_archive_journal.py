@@ -342,6 +342,26 @@ class TestJournalApply(JournalCase):
                 self.assertEqual((self.authority / "JOURNAL.md").read_bytes(), original)
                 self.assertEqual(validate.errors(validate.check(compiler.load(self.root))), [])
 
+    def test_records_return_to_their_place_in_either_phase_order(self):
+        # A restored task, contract or other record goes back where it stood,
+        # not to the end of its file, so every working file matches.
+        for order in (("P1", "P2"), ("P2", "P1")):
+            with self.subTest(order=order):
+                self.setUp()
+                self.add_phase("P2")
+                self.add_task("T-P2", "M-P2")
+                self.add_task("T-LAST", "M-P2", status="TODO")
+                self.write_journal(entries())
+                compiler.write(self.root, compiler.load(self.root))
+                before = {k: v for k, v in self.snapshot().items() if not k.startswith("archive/")}
+                archive.archive(self.root, "P1")
+                archive.archive(self.root, "P2")
+                for phase in order:
+                    archive.restore(self.root, phase)
+                after = {k: v for k, v in self.snapshot().items() if not k.startswith("archive/")}
+                for name in ("TASKS.md", "ACCEPTANCE.md", "JOURNAL.md"):
+                    self.assertEqual(after[name], before[name], name)
+
     def test_restore_refuses_rather_than_alter_an_unterminated_retained_entry(self):
         later, kept = "2026-01-05 — Later", "2026-01-02 — Kept"
         self.write_journal(f"# Journal\n\n## {later}\nT-ONE.\n\n## {kept}\nT-TWO.")
