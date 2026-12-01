@@ -123,6 +123,31 @@ class TestBriefs(LargeArchiveCase):
         self.assertIn("archived-active-brief", codes)
 
 
+class TestRestoreInPlace(LargeArchiveCase):
+    """A restored record returns to the exact place it stood, even when text
+    that is not one of its file's records stands next to it (T-ARCH-RESTORE-JOURNAL-01)."""
+
+    def assert_round_trip(self):
+        before = {k: v for k, v in self.files().items() if not k.startswith("archive/")}
+        self.apply()
+        self.restore()
+        after = {k: v for k, v in self.files().items() if not k.startswith("archive/")}
+        for name in before:
+            self.assertEqual(after.get(name, b"").decode("utf-8"), before[name].decode("utf-8"), name)
+
+    def test_a_level_one_heading_after_a_moved_contract_stays_after_it(self):
+        path = self.authority / "ACCEPTANCE.md"
+        text = path.read_text(encoding="utf-8")
+        path.write_text(text.replace("## AC-T-TWO", "# Migrated contracts\n\nMoved here by hand.\n\n## AC-T-TWO"),
+                        encoding="utf-8")
+        self.assert_round_trip()
+
+    def test_a_convention_between_briefs_stays_between_them(self):
+        self.write("COORDINATION.md", COORDINATION.replace(
+            "## BR-02", "## CV-02: Later rules\n- Status: ACTIVE\n- Roles: all\n\nRead first.\n\n## BR-02"))
+        self.assert_round_trip()
+
+
 class TestReferences(LargeArchiveCase):
     def test_references_move_with_their_task_and_every_reader_answers_as_before(self):
         self.write("CODE.md", code(reference("T-ONE", 1, "src/one.py"), reference("T-ONE", 2, "src/two.py"),
