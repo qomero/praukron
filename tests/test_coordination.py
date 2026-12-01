@@ -316,19 +316,23 @@ class TestArchive(ArchivePlanCase):
         self.assertFalse(candidates["T-ONE"].moves)
         self.assertEqual(candidates["T-ONE"].reason, "brief BR-01 is ACTIVE")
 
-    def test_coordination_never_moves_and_a_closed_brief_still_resolves(self) -> None:
+    def test_a_closed_brief_moves_with_its_task_and_conventions_stay(self) -> None:
         self.brief("CLOSED")
-        before = (self.authority / "COORDINATION.md").read_bytes()
         plan = archive.preview(self.root, "P1")
         self.assertIn("T-ONE", plan.tasks)
+        self.assertEqual(plan.briefs, ["BR-01"])
         code, result = self.run_cli("apply", "P1", "--plan", plan.digest)
         self.assertEqual(code, 0, result)
-        self.assertEqual((self.authority / "COORDINATION.md").read_bytes(), before)
-        self.assertFalse(any(p.name == "COORDINATION.md" for p in (self.authority / "archive").rglob("*")))
+        self.assertEqual((self.authority / "COORDINATION.md").read_text(encoding="utf-8"),
+                         "# Coordination\n\n## CV-01: Rules\n- Status: ACTIVE\n\n")
+        self.assertIn("## BR-01: Foundation\n- Task: T-ONE\n- Status: CLOSED\n- Conventions: CV-01\n",
+                      (self.authority / "archive" / "P1" / "COORDINATION.md").read_text(encoding="utf-8"))
         project = compiler.load(self.root)
         self.assertEqual(project.task("T-ONE").source.file, "archive/P1/TASKS.md")
         self.assertEqual(validate.errors(validate.check(project)), [])
         self.assertEqual(analytics.context(project, "T-ONE")["brief"]["id"], "BR-01")
+        self.assertEqual(analytics.context(project, "T-ONE")["brief"]["authority"],
+                         "archive/P1/COORDINATION.md#BR-01")
 
 
 class TestUpgradeAndGuidance(unittest.TestCase):

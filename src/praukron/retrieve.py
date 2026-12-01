@@ -145,7 +145,8 @@ class Chronicle:
     def section(self, name: str, anchor: str) -> str | None:
         found = self._find(name, anchor)
         if found is None and name in ("TASKS.md", "ACCEPTANCE.md", "ASSUMPTIONS.md",
-                                      "TECH_DEBT.md", "TRACE.md", "JOURNAL.md"):
+                                      "TECH_DEBT.md", "TRACE.md", "JOURNAL.md", "COORDINATION.md",
+                                      "CODE.md", "RESPONSES.md"):
             # A pointer written before its phase was archived still resolves (ADR-067).
             for archived in sorted((self.authority / layout.ARCHIVE_DIR).glob(f"*/{name}")):
                 found = self._find(archived.relative_to(self.authority).as_posix(), anchor)
@@ -166,6 +167,12 @@ class Chronicle:
             if heading == anchor or head == anchor:
                 return f"## {heading}\n{body}"
         return None
+
+    def archived_handoff(self) -> list[tuple[str, str, str]]:
+        """Archived handoff sections as (file, heading, text), newest first."""
+        from .archive import archived_handoff
+
+        return archived_handoff(self.authority)
 
     def file(self, relative: str) -> str | None:
         path = self.authority / relative
@@ -390,19 +397,31 @@ def retrieve(project: Project, report: Report, root: Path, query: str,
     # before anything else the question names.
     handoff_text = chronicle.file("HANDOFF.md") if "handoff" in wants else None
     handoff_named = False
-    if handoff_text is not None:
+    # Older sections may live in an archive: they are reached the same way.
+    archived_handoff = chronicle.archived_handoff() if "handoff" in wants else []
+    if handoff_text is not None or archived_handoff:
         asked = re.search(r"\bhandoff\b[\s:\"'`]*(.*)$", query, re.IGNORECASE)
         wanted = asked.group(1).strip().strip("\"'`").strip() if asked else ""
-        found = analytics.handoff_section(handoff_text, wanted) if len(wanted) >= 3 else None
+        found = (analytics.handoff_section(handoff_text or "", wanted) if len(wanted) >= 3 else None)
+        source = "HANDOFF.md"
+        if found is None and len(wanted) >= 3:
+            target = " ".join(wanted.lower().split())
+            for name, heading, section_text in archived_handoff:
+                if target in " ".join(heading.lower().split()):
+                    found, source = (heading, section_text), name
+                    break
         if found is not None:
             heading, section_text = found
-            pack.routed.append(("HANDOFF.md", "section named"))
-            add("HANDOFF", "HANDOFF", f"HANDOFF.md#{heading}", "handoff section named in the question",
+            pack.routed.append((source, "section named"))
+            add("HANDOFF", "HANDOFF", f"{source}#{heading}", "handoff section named in the question",
                 section_text)
             handoff_named = True
         elif _WHOLE.search(lowered) and "handoff" in lowered:
             pack.routed.append(("HANDOFF.md", "asked in full"))
             add("HANDOFF", "HANDOFF", "HANDOFF.md", "asked for the whole handoff", handoff_text)
+            for name in dict.fromkeys(name for name, _, _ in archived_handoff):
+                add("HANDOFF", "HANDOFF", name, "asked for the whole handoff: its archived sections",
+                    chronicle.file(name))
             handoff_named = True
 
     # Explicit ids first, in the order the question names them.

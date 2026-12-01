@@ -17,10 +17,11 @@ review, advice, and continuity between people as well as agents.
                       and AUTHORITY.md, which only `praukron authority`
                       writes, for the owner in person;
                       archive/<phase>/ holds closed phases' tasks, contracts,
-                      assumptions, debt, trace events and journal entries,
-                      moved there by `praukron archive`, and is authority like
-                      the rest; RESPONSES.md, AUTHORITY.md, COORDINATION.md
-                      and ADR/ are never archived)
+                      assumptions, debt, trace events, journal entries,
+                      briefs, code references, responses and older handoff
+                      sections, moved there by `praukron archive`, and is
+                      authority like the rest; AUTHORITY.md, conventions and
+                      ADR/ are never archived)
 .praukron/compiled/    compiled by Praukron; safe to delete and regenerate
 ```
 

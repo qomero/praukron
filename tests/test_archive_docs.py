@@ -93,7 +93,7 @@ class ArchiveDocs(unittest.TestCase):
     def test_agents_block_states_owner_only_and_immutability_briefly(self):
         agents = doc("AGENTS.md")
         sentence = re.search(r"`archive plan\|apply\|restore <phase>`.*?\); and", agents, re.S).group(0)
-        for phrase in ("owner", "verbatim", "stay authority", "RESPONSES.md", "ADRs"):
+        for phrase in ("owner", "verbatim", "stay authority", "conventions", "ADRs"):
             self.assertTrue(phrase in sentence, phrase)
         self.assertLess(len(sentence) // 4, 100)  # about 100 tokens, as the task allows
 

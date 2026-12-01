@@ -207,6 +207,9 @@ class TestCoordinatorCommand(unittest.TestCase):
         agents = (old / "AGENTS.md").read_text(encoding="utf-8")
         agents = agents.replace(_section(agents, "Coordinator"), "\n" + COORDINATOR_RULES + "\n", 1)
         agents = re.sub(r"(?m)^- `/praukron-coordinate`.*\n", "", agents)
+        # Archiving responses and briefs (T-ARCH-LARGE-01) changed one phrase since.
+        agents = agents.replace("ADRs and conventions never move",
+                                "`RESPONSES.md`, `COORDINATION.md` and ADRs never move")
         (old / "AGENTS.md").write_text(agents, encoding="utf-8")
         self.assertEqual(len(_block(agents).encode()), OLD_BLOCK_BYTES)
         for path in (COMMAND, ".claude/commands/praukron-coordinate.md", ".opencode/commands/praukron-coordinate.md"):

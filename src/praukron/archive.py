@@ -2,9 +2,11 @@
 
 DONE tasks and contracts in a COMPLETE phase or P-NONE, plus eligible closed
 assumptions, technical debt, and trace events, move verbatim into
-`archive/<phase>/` (ADR-070). Archived records stay authority: the compiler
-reads them with the working files, so every command sees the same project.
-Only where each record lives changes.
+`archive/<phase>/` (ADR-070). The CLOSED briefs, code references and owner
+responses of the records that move go with them, and every handoff section but
+the newest moves on any apply. Archived records stay
+authority: the compiler reads them with the working files, so every command
+sees the same project. Only where each record lives changes. `ADR/` never moves.
 
 A task stays in the working files while anything open still points at it. The
 move is refused unless validation is clean before it; it is made file by file
@@ -20,6 +22,7 @@ import json
 import re
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field, replace
+from functools import cached_property
 from pathlib import Path, PurePosixPath
 from types import MappingProxyType
 from typing import Iterable, Protocol
@@ -37,6 +40,14 @@ _CONTRACT = re.compile(r"(AC-[A-Za-z0-9.\-]+)(?: — |$)")
 _ASSUMPTION = re.compile(r"(A-[A-Za-z0-9.\-]+): ")
 _DEBT = re.compile(r"(TD-[A-Za-z0-9.\-]+): ")
 _EVENT = re.compile(r"(EV-[A-Za-z0-9.\-]+): ")
+_BRIEF = re.compile(r"(BR-[A-Za-z0-9.\-]+): ")
+_REFERENCE = re.compile(r"(CR-T-[A-Za-z0-9.\-]+-[0-9]{2,}): ")
+_RESPONSE = re.compile(r"(R-[0-9]+): ")
+
+# A working file larger than this, from which a plan would move at least one
+# record, is named by `status` and the generated index. It is a
+# notice only: what moves is still decided by lifecycle, never by size.
+NOTICE_BYTES = 256 * 1024
 
 
 class ArchiveError(Exception):
@@ -91,6 +102,10 @@ class Plan:
     assumptions: list[str] = field(default_factory=list)
     debts: list[str] = field(default_factory=list)
     events: list[str] = field(default_factory=list)
+    briefs: list[str] = field(default_factory=list)
+    references: list[str] = field(default_factory=list)
+    responses: list[str] = field(default_factory=list)
+    handoff: list[str] = field(default_factory=list)
     kept: list[tuple[str, str]] = field(default_factory=list)  # (task, why it stays)
     moved_bytes: int = 0
     candidates: list[Candidate] = field(default_factory=list)
@@ -105,10 +120,18 @@ class Plan:
     created_files: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
 
+    def record(self, kind: str, record_id: str) -> None:
+        """List a moving record under its kind; journal entries are listed as candidates only."""
+        listed = _LISTS.get(kind)
+        if listed is not None:
+            getattr(self, listed).append(record_id)
+
     def as_json(self) -> dict[str, object]:
         return {
             "phase": self.phase, "tasks": self.tasks, "contracts": self.contracts,
             "assumptions": self.assumptions, "debts": self.debts, "events": self.events,
+            "briefs": self.briefs, "references": self.references, "responses": self.responses,
+            "handoff": self.handoff,
             "kept": [{"task": t, "why": w} for t, w in self.kept], "movedBytes": self.moved_bytes,
             "candidates": [c.as_json() for c in self.candidates],
             "digest": self.digest, "mode": self.mode, "version": self.version,
@@ -126,7 +149,9 @@ class Plan:
             f"{len(records)} {label}" for label, records in (
                 ("tasks", self.tasks), ("contracts", self.contracts),
                 ("assumptions", self.assumptions), ("debt", self.debts),
-                ("events", self.events),
+                ("events", self.events), ("briefs", self.briefs),
+                ("code references", self.references), ("responses", self.responses),
+                ("handoff sections", self.handoff),
             ) if records
         ) or "no records"
         lines = [f"{verb} {counts} ({len(moving)} records; {self.moved_bytes:,} bytes) "
@@ -135,12 +160,27 @@ class Plan:
             lines.append("  tasks:     " + ", ".join(self.tasks))
         if self.contracts:
             lines.append("  contracts: " + ", ".join(self.contracts))
+        if self.briefs:
+            lines.append("  briefs:    " + ", ".join(self.briefs))
+        if self.responses:
+            lines.append("  responses: " + ", ".join(self.responses))
+        # Code references and handoff sections are many: counted, not listed.
+        for label, records, kind in (("code references", self.references, "reference"),
+                                     ("handoff sections", self.handoff, "handoff")):
+            if records:
+                where = sorted({c.destination for c in self.candidates if c.kind == kind and c.moves})
+                lines.append(f"  {label}: {len(records)} -> {', '.join(where)}")
         for task, why in self.kept:
             lines.append(f"  kept {task}: {why}")
         for candidate in self.candidates:
             if candidate.kind != "task" and not candidate.moves:
+                # A record that only follows another stays with it: the owner's line says why.
+                if candidate.kind in _FOLLOWERS and candidate.reason.endswith(_STAYS):
+                    continue
+                if candidate.kind == "handoff":
+                    continue
                 lines.append(f"  kept {candidate.id}: {candidate.reason}")
-            elif candidate.kind not in ("task", "contract") and candidate.moves:
+            elif candidate.kind not in ("task", "contract", *_FOLLOWERS, "handoff") and candidate.moves:
                 lines.append(f"  {candidate.kind} {candidate.id}: {candidate.source} -> {candidate.destination}")
         if self.changed_files:
             lines.append("  files: " + ", ".join(self.changed_files))
@@ -148,6 +188,8 @@ class Plan:
             lines.append("  created: " + ", ".join(self.created_files))
         if any(name.casefold() == _JOURNAL_ORDER.casefold() for name in self.changed_files):
             lines.append(f"  ordering metadata: {_JOURNAL_ORDER} (ADR-072)")
+        if any(name.casefold() == _HANDOFF_ORDER.casefold() for name in self.changed_files):
+            lines.append(f"  ordering metadata: {_HANDOFF_ORDER}")
         if self.digest:
             lines.append(f"Plan: {self.digest} (mode: {self.mode}, version: {self.version})")
         lines.extend(f"  warning: {message}" for message in self.warnings)
@@ -401,6 +443,306 @@ class TraceRule(IdRule):
                 why = _all_archived_or_moving(project, [task.id], moving)
             yield Candidate(event.id, self.kind, self.filename,
                             selection.destination(self.filename), why)
+
+
+_LISTS = {"task": "tasks", "contract": "contracts", "assumption": "assumptions", "debt": "debts",
+          "event": "events", "brief": "briefs", "reference": "references", "response": "responses",
+          "handoff": "handoff"}
+# Records that belong to another record and move only with it.
+_FOLLOWERS = ("brief", "reference", "response")
+_STAYS = "stays in the working files"
+_NOT_HERE = object()
+
+
+def _owner_state(context: EligibilityContext, owners: dict[str, Candidate], owner_id: str,
+                 owner_file: str | None):
+    """Whether a following record moves with `owner_id` in this run.
+
+    None when the owner moves now, or already lives in this phase's archive;
+    a reason when the owner stays; _NOT_HERE when the owner belongs to another
+    phase or does not exist, so another selection decides.
+    """
+    owner = owners.get(owner_id)
+    if owner is not None:
+        return None if owner.moves else f"{owner_id} {_STAYS}"
+    if owner_file is not None and owner_file.startswith(f"{ARCHIVE_DIR}/{context.selection.phase}/"):
+        return None
+    return _NOT_HERE
+
+
+def _owners(context: EligibilityContext) -> dict[str, Candidate]:
+    return {c.id: c for c in context.result.candidates if c.kind in ("task", "assumption")}
+
+
+class BriefRule(IdRule):
+    """A CLOSED brief moves with its task; conventions never move.
+
+    An ACTIVE brief keeps its task in the working files (ADR-075), so it never
+    reaches the archive.
+    """
+
+    kind, filename, pattern, title = "brief", "COORDINATION.md", _BRIEF, "Coordination"
+
+    def candidates(self, context: EligibilityContext) -> Iterable[Candidate]:
+        project, owners = context.project, _owners(context)
+        for brief in project.briefs:
+            if brief.source.file != self.filename:
+                continue
+            task = project.task(brief.task)
+            why = _owner_state(context, owners, brief.task, task.source.file if task else None)
+            if why is _NOT_HERE:
+                continue
+            if why is None and brief.status != "CLOSED":
+                why = f"brief is {brief.status}"
+            yield Candidate(brief.id, self.kind, self.filename,
+                            context.selection.destination(self.filename), why)
+
+
+class ReferenceRule(IdRule):
+    """A task's code references move with the task."""
+
+    kind, filename, pattern, title = "reference", "CODE.md", _REFERENCE, "Code references"
+
+    def candidates(self, context: EligibilityContext) -> Iterable[Candidate]:
+        project, owners = context.project, _owners(context)
+        files = {task.id: task.source.file for task in project.tasks}
+        for reference in project.references:
+            if reference.source.file != self.filename:
+                continue
+            why = _owner_state(context, owners, reference.task, files.get(reference.task))
+            if why is _NOT_HERE:
+                continue
+            yield Candidate(reference.id, self.kind, self.filename,
+                            context.selection.destination(self.filename), why)
+
+
+def _response_number(record_id: str, section: str = "") -> int:
+    return int(record_id.split("-")[1])
+
+
+class ResponseRule(IdRule):
+    """An owner response moves with the record it answers once it no longer
+    awaits reconciliation. Archive and restore keep number order."""
+
+    kind, filename, pattern, title = "response", "RESPONSES.md", _RESPONSE, "Responses"
+
+    def candidates(self, context: EligibilityContext) -> Iterable[Candidate]:
+        project, owners = context.project, _owners(context)
+        waiting = {str(w["response"]) for w in analytics.awaiting_reconciliation(project)}
+        files = {task.id: task.source.file for task in project.tasks}
+        files.update((a.id, a.source.file) for a in project.assumptions)
+        for response in project.responses:
+            if response.source.file != self.filename:
+                continue
+            why = _owner_state(context, owners, response.target, files.get(response.target))
+            if why is _NOT_HERE:
+                continue
+            if why is None and response.id in waiting:
+                why = "it awaits reconciliation"
+            yield Candidate(response.id, self.kind, self.filename,
+                            context.selection.destination(self.filename), why)
+
+    def place(self, archived: str, entries: list[tuple[str, str]], newline: str, order=None) -> str:
+        return _merge(archived, self.sections(archived), entries, _response_number, newline)
+
+    def restore(self, working: str, entries: list[tuple[str, str]], newline: str, snapshot) -> str:
+        return _merge(working or f"# Responses{newline}", self.sections(working), entries,
+                      _response_number, newline)
+
+
+_HANDOFF_HEADING = re.compile(r"(?m)^## (.+)$")
+_HANDOFF_ORDER = f"{ARCHIVE_DIR}/HANDOFF.order.json"
+
+
+def _handoff_locations(text: str) -> dict[str, list[tuple[int, int]]]:
+    """Each `## ` section of a handoff to the next `## ` heading, as the packet splits it.
+
+    A repeated heading is keyed with its occurrence, `heading (2)`, so every
+    section has one key and none is held back as ambiguous.
+    """
+    found: dict[str, list[tuple[int, int]]] = {}
+    matches = list(_HANDOFF_HEADING.finditer(text))
+    seen: dict[str, int] = {}
+    for match, following in zip(matches, [*matches[1:], None]):
+        heading = match.group(1).strip()
+        seen[heading] = seen.get(heading, 0) + 1
+        key = heading if seen[heading] == 1 else f"{heading} ({seen[heading]})"
+        found[key] = [(match.start(), following.start() if following else len(text))]
+    return found
+
+
+def _section_digest(section: str) -> str:
+    return hashlib.sha256(section.replace("\r\n", "\n").rstrip("\n").encode("utf-8")).hexdigest()
+
+
+def _handoff_files(snapshot: Snapshot) -> dict[str, str]:
+    """The working handoff, then every archived one, by captured name."""
+    found = {}
+    if snapshot.is_file("HANDOFF.md"):
+        found[snapshot.resolve("HANDOFF.md")] = snapshot.text("HANDOFF.md")
+    for name in sorted(snapshot.files):
+        parts = PurePosixPath(name).parts
+        if len(parts) == 3 and parts[0].casefold() == ARCHIVE_DIR and parts[2] == "HANDOFF.md":
+            found[name] = snapshot.text(name)
+    return found
+
+
+@dataclass
+class HandoffOrder:
+    """Newest-first order of every handoff section, working and archived."""
+
+    sequence: list[str] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
+
+    @cached_property
+    def ranks(self) -> dict[str, int]:
+        return {digest: index for index, digest in enumerate(self.sequence)}
+
+    def rank(self, key: str, section: str) -> int:
+        return self.ranks.get(_section_digest(section), len(self.sequence))
+
+    def text(self) -> str:
+        return json.dumps({"version": 1, "sections": self.sequence}, indent=2) + "\n"
+
+
+def handoff_order(files: dict[str, str], sidecar: bytes | None) -> HandoffOrder:
+    """Where each handoff section stands, newest first.
+
+    A handoff has no phase, so `archive/HANDOFF.order.json` records the order
+    of every section by the digest of its text when sections move. Sections
+    written since keep their place beside their working neighbours, newest at
+    the top; an archived section the file does not name goes last.
+    """
+    state = HandoffOrder()
+    sections = {name: [_section_digest(text[s:e]) for _, spans in sorted(
+        _handoff_locations(text).items(), key=lambda item: item[1][0][0]) for s, e in spans]
+        for name, text in files.items()}
+    working = sections.get("HANDOFF.md", [])
+    saved: list[str] = []
+    if sidecar is not None:
+        try:
+            data = json.loads(sidecar.decode("utf-8"))
+            if (not isinstance(data, dict) or data.get("version") != 1
+                    or not isinstance(data.get("sections"), list)
+                    or any(not isinstance(d, str) or not re.fullmatch(r"[0-9a-f]{64}", d)
+                           for d in data["sections"])):
+                raise ValueError("expected version 1 and a list of section digests")
+            saved = data["sections"]
+        except (ValueError, UnicodeError) as error:
+            state.warnings.append(f"invalid {_HANDOFF_ORDER}: {error}; archived handoff sections "
+                                  "it no longer orders go after the working ones")
+    present = {d for digests in sections.values() for d in digests}
+    order = list(dict.fromkeys(d for d in saved if d in present))
+    known = set(order)
+    for index, digest in enumerate(working):
+        if digest in known:
+            continue
+        before = next((working[j] for j in range(index - 1, -1, -1) if working[j] in known), None)
+        order.insert(order.index(before) + 1 if before is not None else 0, digest)
+        known.add(digest)
+    for name, digests in sections.items():
+        for digest in digests:
+            if digest not in known:
+                order.append(digest)
+                known.add(digest)
+    state.sequence = order
+    return state
+
+
+def _snapshot_handoff_order(snapshot: Snapshot) -> HandoffOrder:
+    return handoff_order(_handoff_files(snapshot), snapshot.original(_HANDOFF_ORDER))
+
+
+def archived_handoff(authority: Path) -> list[tuple[str, str, str]]:
+    """Every archived handoff section as (file, heading, text), newest first.
+
+    Read from disk for `retrieve`, which reaches archived sections by heading
+    or as part of the whole handoff.
+    """
+    base = authority / ARCHIVE_DIR
+    files: dict[str, str] = {}
+    working = authority / "HANDOFF.md"
+    if working.is_file():
+        files["HANDOFF.md"] = working.read_text(encoding="utf-8")
+    if base.is_dir():
+        for path in sorted(base.glob("*/HANDOFF.md")):
+            files[path.relative_to(authority).as_posix()] = path.read_text(encoding="utf-8")
+    if len(files) == (1 if "HANDOFF.md" in files else 0):
+        return []
+    sidecar = authority / _HANDOFF_ORDER
+    order = handoff_order(files, sidecar.read_bytes() if sidecar.is_file() else None)
+    found = []
+    for name, text in files.items():
+        if name == "HANDOFF.md":
+            continue
+        for _, spans in _handoff_locations(text).items():
+            for start, end in spans:
+                section = text[start:end]
+                heading = _HANDOFF_HEADING.match(section).group(1).strip()
+                found.append((order.rank(heading, section), name, heading, section))
+    return [(name, heading, section) for _, name, heading, section in sorted(found, key=lambda f: f[0])]
+
+
+class HandoffRule:
+    """Every handoff section but the newest moves on any apply.
+
+    A handoff is written newest on top, so the first `## ` section stays in
+    HANDOFF.md and the rest move verbatim to the archive of the phase the
+    apply names. They are placed, and restored, by HANDOFF.order.json.
+    """
+
+    kind, filename, title = "handoff", "HANDOFF.md", "Handoff"
+
+    def sections(self, text: str) -> dict[str, list[tuple[int, int]]]:
+        return _handoff_locations(text)
+
+    def candidates(self, context: EligibilityContext) -> Iterable[Candidate]:
+        if context.snapshot is not None:
+            if not context.snapshot.is_file(self.filename):
+                return
+            text = context.snapshot.text(self.filename)
+        else:
+            text = context.project.handoff
+        ordered = sorted(self.sections(text).items(), key=lambda item: item[1][0][0])
+        for index, (key, _) in enumerate(ordered):
+            yield Candidate(key, self.kind, self.filename, context.selection.destination(self.filename),
+                            "the newest section stays in the working file" if index == 0 else None)
+
+    def place(self, archived: str, entries: list[tuple[str, str]], newline: str,
+              order: HandoffOrder) -> str:
+        return _merge(archived, self.sections(archived), entries, order.rank, newline)
+
+    def restore(self, working: str, entries: list[tuple[str, str]], newline: str, snapshot) -> str:
+        order = _snapshot_handoff_order(snapshot)
+        return _merge(working or f"# Handoff{newline}", self.sections(working), entries, order.rank,
+                      newline)
+
+
+def _merge(text: str, located: dict[str, list[tuple[int, int]]], entries: list[tuple[str, str]],
+           rank, newline: str) -> str:
+    """Insert whole sections verbatim without moving those already there.
+
+    Each new section goes before the first existing section that ranks after
+    it, or at the end. A section keeps the blank lines that followed it, so a
+    restore gives back the bytes an apply took; only a missing final line
+    ending, or the blank line after an archive's header, is written.
+    """
+    existing = sorted(((rank(key, text[s:e]), s) for key, spans in located.items() for s, e in spans),
+                      key=lambda item: item[1])
+    inserts: dict[int | None, list[str]] = {}
+    for key, section in sorted(entries, key=lambda entry: rank(*entry)):
+        at = next((start for value, start in existing if value > rank(key, section)), None)
+        inserts.setdefault(at, []).append(section if section.endswith("\n") else section + newline)
+    tail = inserts.pop(None, [])
+    if tail:
+        if not text.endswith(newline * 2):
+            text += newline if text.endswith("\n") else newline * 2
+        text += "".join(tail)
+    for at in sorted(inserts, reverse=True):
+        prefix = text[:at]
+        separator = "" if not prefix or prefix.endswith("\n") else newline
+        text = prefix + separator + "".join(inserts[at]) + text[at:]
+    return text
 
 
 _JOURNAL = re.compile(r"(\d{4}-\d{2}-\d{2} — .+)")
@@ -812,12 +1154,13 @@ def _locations(project: Project) -> dict[str, tuple[str, str]]:
 
 
 RECORD_RULES: tuple[RecordRule, ...] = (
-    TaskRule(), ContractRule(), AssumptionRule(), DebtRule(), TraceRule(), JournalRule(),
+    TaskRule(), ContractRule(), AssumptionRule(), DebtRule(), TraceRule(),
+    BriefRule(), ReferenceRule(), ResponseRule(), HandoffRule(), JournalRule(),
 )
 
 
 def _why_kept(project: Project, task_id: str, unresolved: set[str], waiting: set[str]) -> str | None:
-    # COORDINATION.md never moves; a task a coordinator still runs stays too (ADR-075).
+    # A task a coordinator still runs stays, with its ACTIVE brief (ADR-075).
     for b in project.briefs:
         if b.task == task_id and b.status == "ACTIVE":
             return f"brief {b.id} is ACTIVE"
@@ -871,7 +1214,8 @@ def plan(project: Project, phase_id: str, root: Path | None = None, *, snapshot:
     selection.check(project)
     result = Plan(phase_id, snapshot=snapshot)
     if snapshot is not None:
-        result.warnings = _journal_order_state(snapshot).warnings
+        result.warnings = [*_journal_order_state(snapshot).warnings,
+                           *_snapshot_handoff_order(snapshot).warnings]
     context = EligibilityContext(project, selection, root, result, snapshot)
     for rule in sorted(RECORD_RULES, key=lambda r: getattr(r, "after_records", False)):
         locations = {}
@@ -884,16 +1228,7 @@ def plan(project: Project, phase_id: str, root: Path | None = None, *, snapshot:
                     candidate = replace(candidate, reason=f"duplicate section heading ({count} occurrences)")
             result.candidates.append(candidate)
             if candidate.moves:
-                if candidate.kind == "task":
-                    result.tasks.append(candidate.id)
-                elif candidate.kind == "contract":
-                    result.contracts.append(candidate.id)
-                elif candidate.kind == "assumption":
-                    result.assumptions.append(candidate.id)
-                elif candidate.kind == "debt":
-                    result.debts.append(candidate.id)
-                elif candidate.kind == "event":
-                    result.events.append(candidate.id)
+                result.record(candidate.kind, candidate.id)
             elif candidate.kind == "task":
                 result.kept.append((candidate.id, candidate.reason))
     if root is not None:
@@ -913,6 +1248,9 @@ def _prepare_writes(root: Path, result: Plan) -> dict[Path, str]:
     result.moved_bytes = 0
     journal_moves = [c.id for c in result.candidates if c.kind == "journal" and c.moves]
     journal_order = _journal_order(snapshot, journal_moves) if journal_moves else None
+    handoff_moves = any(c.kind == "handoff" and c.moves for c in result.candidates)
+    handoff = _snapshot_handoff_order(snapshot) if handoff_moves else None
+    orders = {"journal": journal_order, "handoff": handoff}
     for rule in RECORD_RULES:
         groups: dict[tuple[str, str], list[str]] = {}
         for candidate in result.candidates:
@@ -935,7 +1273,7 @@ def _prepare_writes(root: Path, result: Plan) -> dict[Path, str]:
                 newline = "\r\n" if "\r\n" in text else "\n"
                 base = archived_text if archived_text is not None else header.replace("\n", newline)
                 entries = [(i, text[slice(*locations[i][0])]) for i in ids]
-                new_archive = rule.place(base, entries, newline, journal_order)
+                new_archive = rule.place(base, entries, newline, orders.get(rule.kind))
                 size = sum(len(section.encode()) for _, section in entries)
             else:
                 _, new_archive, size = _move(text, archived_text, ids, None, header, locations=locations)
@@ -949,6 +1287,9 @@ def _prepare_writes(root: Path, result: Plan) -> dict[Path, str]:
         writes[working] = _cut(snapshot.text(source), spans)[0]
     if journal_order is not None:
         writes[authority / snapshot.resolve(_JOURNAL_ORDER)] = _journal_order_text(snapshot, journal_order)
+    if handoff is not None:
+        newline = "\r\n" if b"\r\n" in (snapshot.original(_HANDOFF_ORDER) or b"") else "\n"
+        writes[authority / snapshot.resolve(_HANDOFF_ORDER)] = handoff.text().replace("\n", newline)
     return writes
 
 
@@ -1040,6 +1381,27 @@ def _records(project: Project) -> dict[str, object]:
     }
 
 
+def _followers(project: Project) -> dict[str, object]:
+    """Briefs, conventions, code references and responses as authored, without where they live."""
+    def strip(value):
+        if isinstance(value, dict):
+            return {k: strip(v) for k, v in value.items() if k != "source"}
+        if isinstance(value, list):
+            return [strip(v) for v in value]
+        return value
+    return {
+        name: {r.id: strip(asdict(r)) for r in records}
+        for name, records in (("briefs", project.briefs), ("conventions", project.conventions),
+                              ("references", project.references), ("responses", project.responses))
+    }
+
+
+def _handoff_sections(snapshot: Snapshot) -> list[str]:
+    """Every handoff section, working and archived, by digest, to compare around a move."""
+    return sorted(_section_digest(text[s:e]) for text in _handoff_files(snapshot).values()
+                  for spans in _handoff_locations(text).values() for s, e in spans)
+
+
 def _execute(root: Path, project: Project, result: Plan, writes: dict[Path, bytes | None]) -> None:
     """Archive and restore share the same byte-exact, write-ahead transaction."""
     if result.mode == "git":
@@ -1064,6 +1426,7 @@ def _execute(root: Path, project: Project, result: Plan, writes: dict[Path, byte
     else:
         result.recovery = archive_recovery.backup(root, originals)
     before, journal_before = _records(project), _journal_entries(result.snapshot)
+    followers_before, handoff_before = _followers(project), _handoff_sections(result.snapshot)
     order_path = authority / result.snapshot.resolve(_JOURNAL_ORDER)
     journal_moves = [c.id for c in result.candidates if c.kind == "journal" and c.moves]
     order_before = _journal_order(result.snapshot, journal_moves) if order_path in writes else None
@@ -1078,9 +1441,11 @@ def _execute(root: Path, project: Project, result: Plan, writes: dict[Path, byte
                 else:
                     _replace(path, data)
         after = compiler.load(root)
-        if _records(after) != before:
+        if _records(after) != before or _followers(after) != followers_before:
             raise ArchiveError("the records read back differently after the move")
         read_back = Snapshot.capture(result.snapshot.authority)
+        if _handoff_sections(read_back) != handoff_before:
+            raise ArchiveError("the handoff sections read back differently after the move")
         if _journal_entries(read_back) != journal_before:
             raise ArchiveError("the journal entries read back differently after the move")
         if order_before is not None and (not read_back.is_file(_JOURNAL_ORDER)
@@ -1141,7 +1506,8 @@ def _restore_writes(root: Path, phase_id: str, snapshot: Snapshot) -> tuple[Plan
         working_ids = set(rule.sections(working.decode("utf-8")))
         restored = []
         for record_id, spans in rule.sections(archived).items():
-            if (len(spans) != 1 or record_id in working_ids
+            # A handoff section has no id: its heading may repeat one in the working file.
+            if (len(spans) != 1 or record_id in working_ids and rule.kind != "handoff"
                     or rule.kind == "journal" and order_state.counts.get(record_id, 0) != 1):
                 raise ArchiveError(f"record already exists or has duplicate sections: {record_id}", "id-collision")
             working_ids.add(record_id)
@@ -1154,17 +1520,14 @@ def _restore_writes(root: Path, phase_id: str, snapshot: Snapshot) -> tuple[Plan
             restored.append((start, data, record_id))
             result.moved_bytes += len(data)
             result.candidates.append(Candidate(record_id, rule.kind, captured.key, target_name))
-            if rule.kind == "task":
-                result.tasks.append(record_id)
-            elif rule.kind == "contract":
-                result.contracts.append(record_id)
-            elif rule.kind == "assumption":
-                result.assumptions.append(record_id)
-            elif rule.kind == "debt":
-                result.debts.append(record_id)
-            elif rule.kind == "event":
-                result.events.append(record_id)
-        if restored and hasattr(rule, "restore"):
+            result.record(rule.kind, record_id)
+        if restored and hasattr(rule, "restore") and rule.kind != "journal":
+            # Responses return in number order, handoff sections by their recorded order.
+            newline = "\r\n" if b"\r\n" in (working or archived_bytes) else "\n"
+            entries = [(key, data.decode("utf-8")) for _, data, key in sorted(restored)]
+            writes[target] = rule.restore(working.decode("utf-8"), entries, newline, snapshot).encode("utf-8")
+            writes[source] = None
+        elif restored and hasattr(rule, "restore"):
             newline = "\r\n" if b"\r\n" in (working or archived_bytes) else "\n"
             entries = [(heading, data.decode("utf-8")) for _, data, heading in sorted(restored)]
             order = _journal_order(snapshot, [heading for heading, _ in entries])
@@ -1234,6 +1597,71 @@ def archive(root: Path, phase_id: str, dry_run: bool = False, *, digest: str | N
             _execute(root, project, result, {p: text.encode("utf-8") for p, text in result.writes.items()})
         return result
 
+@dataclass(frozen=True)
+class Due:
+    """A working file over NOTICE_BYTES that an archive plan would shrink."""
+
+    file: str
+    size: int
+    phases: tuple[str, ...]
+
+    @property
+    def command(self) -> str:
+        return f"praukron archive plan {self.phases[0]}"
+
+    def line(self) -> str:
+        return (f"{self.file} is {self.size:,} bytes, over {NOTICE_BYTES:,}; records can move for "
+                f"{', '.join(self.phases)}. The owner runs `{self.command}`, then "
+                f"`praukron archive apply {self.phases[0]} --plan <digest>`.")
+
+    def as_json(self) -> dict[str, object]:
+        return {"file": self.file, "bytes": self.size, "threshold": NOTICE_BYTES,
+                "phases": list(self.phases), "command": self.command}
+
+
+def due(project: Project, root: Path | str) -> list[Due]:
+    """Which working files are over NOTICE_BYTES and have a record a plan would move.
+
+    It reads nothing when no file is over the threshold: one stat per record
+    file. Otherwise it plans each COMPLETE phase and P-NONE from the loaded
+    project, without a snapshot, locks or writes; only an oversized JOURNAL.md
+    reads the journals, as journal eligibility needs their text. It never
+    moves anything: only `archive apply` does, on the owner's command.
+    """
+    authority = Path(root) / AUTHORITY_DIR
+    sizes: dict[str, int] = {}
+    for rule in RECORD_RULES:
+        try:
+            size = (authority / rule.filename).stat().st_size
+        except OSError:
+            continue
+        if size > NOTICE_BYTES:
+            sizes[rule.filename] = size
+    if not sizes:
+        return []
+    journals = None
+    if "JOURNAL.md" in sizes:
+        try:
+            journals = Snapshot.capture_journals(authority)
+        except (OSError, UnicodeError):
+            journals = None
+    journal_rule = next(rule for rule in RECORD_RULES if rule.kind == "journal")
+    phases = [phase.id for phase in project.phases if phase.status == "COMPLETE"] + [NO_PHASE]
+    found: dict[str, list[str]] = {name: [] for name in sizes}
+    for phase in phases:
+        try:
+            result = plan(project, phase)
+            if journals is not None:
+                context = EligibilityContext(project, Selection(phase), None, result, journals)
+                result.candidates.extend(journal_rule.candidates(context))
+        except (ArchiveError, KeyError, ValueError):
+            continue
+        for candidate in result.candidates:
+            if candidate.moves and candidate.source in found and phase not in found[candidate.source]:
+                found[candidate.source].append(phase)
+    return [Due(name, size, tuple(found[name])) for name, size in sizes.items() if found[name]]
+
+
 __all__ = ["ArchiveError", "Candidate", "EligibilityContext", "Plan", "RecordRule",
            "RECORD_RULES", "IdRule", "Selection", "Snapshot", "latest_phase", "section_locations",
-           "archive", "archive_mode", "plan", "preview", "restore"]
+           "archive", "archive_mode", "due", "Due", "NOTICE_BYTES", "plan", "preview", "restore"]
