@@ -799,12 +799,31 @@ def _breaks(section: str, newline: str) -> int:
     return section[len(stripped):].count("\n")
 
 
+def _blocks(text: str, locate) -> dict[str, list[tuple[int, int]]]:
+    """A file's records by id, and every other top heading by its line.
+
+    A record ends at the next level-one or level-two heading. Text that is not
+    one of the file's records (a level-one heading, a convention between
+    briefs) is keyed by its heading line, which never looks like an id, so
+    restore can put a record back before whatever followed it, record or not.
+    """
+    located = {key: list(spans) for key, spans in locate(text).items()}
+    starts = {start for spans in located.values() for start, _ in spans}
+    for heading in _SECTION_END.finditer(text):
+        if heading.start() in starts:
+            continue
+        end = text.find("\n", heading.start())
+        line = text[heading.start():end if end != -1 else len(text)].rstrip("\r")
+        located.setdefault(line, []).append((heading.start(), heading.start()))
+    return located
+
+
 def _place_record(text: str, data: str, record_id: str, order: list[str], locate, newline: str,
                   breaks: int = 2) -> str | None:
-    """Insert before the next record that followed it; None when none is present."""
+    """Insert before the next block that followed it; None when none is present."""
     if record_id not in order:
         return None
-    located = locate(text)
+    located = _blocks(text, locate)
     for after in order[order.index(record_id) + 1:]:
         spans = located.get(after)
         if spans and len(spans) == 1:
@@ -1411,7 +1430,8 @@ def _prepare_writes(root: Path, result: Plan) -> dict[Path, str]:
             text = snapshot.text(source)
             newline = "\r\n" if "\r\n" in text else "\n"
             located = rule.sections(text)
-            working_ids = [i for i, _ in sorted(located.items(), key=lambda item: item[1][0][0])]
+            working_ids = [i for i, _ in sorted(_blocks(text, rule.sections).items(),
+                                                key=lambda item: item[1][0][0])]
             orders_saved[rule.filename] = _merged_order(orders_saved.get(rule.filename, []), working_ids)
             file_breaks = breaks_saved.setdefault(rule.filename, {})
             for candidate in result.candidates:

@@ -11,6 +11,9 @@
   records back where they stood instead of at the end of their file. Each
   apply records, in `archive/RECORDS.order.json`, the order of records in every
   file it changes and any line breaks after a moved record that are not one
-  blank line; restore inserts each record before the record that followed it.
-  After apply and restore, in either phase order, every working file equals its
-  original byte for byte.
+  blank line; restore inserts each record before whatever followed it. That
+  order also names every other level-one or level-two heading in the file, so
+  text that is not a record, such as a `# Migrated contracts` heading or a
+  convention between briefs, keeps its place around restored records. After
+  several phases are applied and restored, in either order, every working file
+  equals its original byte for byte.
