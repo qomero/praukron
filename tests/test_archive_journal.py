@@ -327,6 +327,21 @@ class TestJournalApply(JournalCase):
         archive.restore(self.root, "P1")
         self.assertEqual((self.authority / "JOURNAL.md").read_bytes(), original)
 
+    def test_restore_returns_an_entry_written_out_of_date_order_to_its_place(self):
+        # A later-dated entry sits between earlier ones and shares its date with
+        # a retained entry: restore must put it back where it was.
+        text = ("# Journal\n\n## 2026-01-01 — Early\nT-TWO.\n\n## 2026-01-02 — Done\nT-ONE.\n\n"
+                "## 2026-01-02 — Same day\nT-TWO.\n\n## 2026-01-01 — Backdated\nT-TWO.\n")
+        for newline in (b"\n", b"\r\n"):
+            with self.subTest(newline=newline):
+                self.setUp()
+                original = self.write_journal(text, newline).read_bytes()
+                archive.archive(self.root, "P1")
+                self.assertNotEqual((self.authority / "JOURNAL.md").read_bytes(), original)
+                archive.restore(self.root, "P1")
+                self.assertEqual((self.authority / "JOURNAL.md").read_bytes(), original)
+                self.assertEqual(validate.errors(validate.check(compiler.load(self.root))), [])
+
     def test_restore_refuses_rather_than_alter_an_unterminated_retained_entry(self):
         later, kept = "2026-01-05 — Later", "2026-01-02 — Kept"
         self.write_journal(f"# Journal\n\n## {later}\nT-ONE.\n\n## {kept}\nT-TWO.")
