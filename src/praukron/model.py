@@ -10,7 +10,10 @@ import re
 from dataclasses import dataclass, field
 from typing import Literal
 
-STATUSES = ("TODO", "WIP", "DONE", "BLOCKED")
+STATUSES = ("TODO", "WIP", "DONE", "BLOCKED", "WITHDRAWN")
+# A task a decision withdrew or superseded on purpose: it will not be done, it
+# is not open, and it never counts as done. `Withdrawn by:` names the decision.
+WITHDRAWN = "WITHDRAWN"
 VALIDATIONS = ("UNTESTED", "SYNTHETIC", "AI_REVIEWED", "HUMAN_VERIFIED")
 # Verified by an agent on the owner's authority, under a grant in AUTHORITY.md.
 # A state of its own: it serves where owner verification is required, is never
@@ -197,6 +200,8 @@ class Task:
     # The commit a structured write recorded when the task was claimed
     # (`Claimed at`, ADR-092); capture at DONE starts from it.
     claimed_at: str | None = None
+    # The decisions that withdrew or superseded a WITHDRAWN task (`Withdrawn by`).
+    withdrawn_by: list[str] = field(default_factory=list)
 
     @property
     def owner_held(self) -> bool:
@@ -205,6 +210,16 @@ class Task:
     @property
     def done(self) -> bool:
         return self.status == "DONE"
+
+    @property
+    def withdrawn(self) -> bool:
+        """Withdrawn or superseded on purpose: never done, never open."""
+        return self.status == WITHDRAWN
+
+    @property
+    def closed(self) -> bool:
+        """No work is left on it: done, or withdrawn by a decision."""
+        return self.done or self.withdrawn
 
     @property
     def execution(self) -> bool:

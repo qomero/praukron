@@ -17,6 +17,7 @@ _SHAPE = {
     "WIP": ("([", "])"),
     "BLOCKED": ("{{", "}}"),
     "TODO": ("(", ")"),
+    "WITHDRAWN": ("[/", "/]"),
 }
 
 
@@ -76,7 +77,10 @@ def task_graph(project: Project, report: Report) -> str:
         "    classDef ops fill:#eef1f6,stroke:#5f6f86,stroke-dasharray:4 3,color:#2b3a4f;"
     )
     execution = project.execution_tasks
-    for status, style in (("DONE", "done"), ("WIP", "wip")):
+    if any(t.withdrawn for t in execution):
+        # Only when one exists, so a graph without one is drawn as before.
+        lines.append("    classDef withdrawn fill:#f4f4f4,stroke:#9e9e9e,stroke-dasharray:2 2,color:#757575;")
+    for status, style in (("DONE", "done"), ("WIP", "wip"), ("WITHDRAWN", "withdrawn")):
         members = [node_id(t.id) for t in execution if t.status == status]
         if members:
             lines.append(f"    class {','.join(members)} {style};")
@@ -174,7 +178,7 @@ def dependency_bands(project: Project) -> dict[int, list[str]]:
         parents = [
             level(dependency, seen | {task_id})
             for dependency in task.dependencies
-            if project.task(dependency) and not project.task(dependency).done
+            if project.task(dependency) and not project.task(dependency).closed
         ]
         depth[task_id] = max(parents, default=-1) + 1
         return depth[task_id]
@@ -184,7 +188,7 @@ def dependency_bands(project: Project) -> dict[int, list[str]]:
 
     bands: dict[int, list[str]] = {}
     for task in project.tasks:
-        if not task.done:
+        if not task.closed:
             bands.setdefault(depth.get(task.id, 0), []).append(task.id)
     return dict(sorted(bands.items()))
 

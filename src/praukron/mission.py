@@ -10,6 +10,10 @@ STATES = ("Ready", "In progress", "Upcoming", "Waiting for human", "Waiting for 
           "Blocked by failure", "Completed")
 UPCOMING_BLOCKER_NOTE = "Upcoming owner decision blocking current work"
 
+# No work is left on these: done, or withdrawn by a decision. A withdrawn
+# dependency still leaves its dependent unmet, so that one is reported.
+_CLOSED = ("DONE", "WITHDRAWN")
+
 
 def journal(text: str, file: str = "JOURNAL.md") -> list[dict]:
     """Keep authored journal sections, including their original source anchors."""
@@ -79,7 +83,7 @@ def project(data: dict) -> dict:
                 continue
             seen.add(node)
             pending.extend(children.get(node, ()))
-        return sorted(t for t in seen - {start} if t in tasks and tasks[t]["status"] != "DONE")
+        return sorted(t for t in seen - {start} if t in tasks and tasks[t]["status"] not in _CLOSED)
 
     cache = {}
 
@@ -89,12 +93,12 @@ def project(data: dict) -> dict:
         return cache[tid]
     current = data["project"]["currentPhase"]
     relevant = {t["id"] for t in tasks.values()
-                if t["status"] != "DONE" and
+                if t["status"] not in _CLOSED and
                 (not current or t["phase"] in (current, "P-NONE") or t["status"] == "WIP")}
     pending = list(relevant)
     while pending:
         for dep in tasks.get(pending.pop(), {}).get("deps", []):
-            if dep in tasks and tasks[dep]["status"] != "DONE" and dep not in relevant:
+            if dep in tasks and tasks[dep]["status"] not in _CLOSED and dep not in relevant:
                 relevant.add(dep)
                 pending.append(dep)
     unmet = {t: [d for d in task["deps"] if d not in tasks or tasks[d]["status"] != "DONE"]
@@ -105,19 +109,19 @@ def project(data: dict) -> dict:
         if event["id"] in data["operations"]["unresolvedFailures"]:
             failed.update(t for t in [event.get("task"), *event.get("affects", [])] if t in tasks)
     verified = {r["target"] for r in data["responses"] if r["action"] == "VERIFY" and r.get("fromOwner")}
-    owner = {t for t, task in tasks.items() if task.get("authority") == "owner" and task["status"] != "DONE"}
+    owner = {t for t, task in tasks.items() if task.get("authority") == "owner" and task["status"] not in _CLOSED}
     phase_order = {p["id"]: i for i, p in enumerate(data.get("phases", []))}
     later = {t for t in owner if current and tasks[t]["phase"] not in (current, "P-NONE")
              and (phase_order[tasks[t]["phase"]] > phase_order[current]
                   if current in phase_order and tasks[t]["phase"] in phase_order else t not in relevant)}
     actionable = {t for t in owner if t in relevant and t not in later and not unmet[t] and t not in verified}
-    current_work = {t for t, task in tasks.items() if task["phase"] == current and task["status"] != "DONE"}
+    current_work = {t for t, task in tasks.items() if task["phase"] == current and task["status"] not in _CLOSED}
     upcoming_blockers = {t for t in later if set(affected(t)) & current_work}
     roots = []
     for tid in sorted(set(tasks) | (set(children) - set(tasks))):
         task = tasks.get(tid)
         missing = task is None
-        if not missing and task["status"] == "DONE":
+        if not missing and task["status"] in _CLOSED:
             continue
         human = tid in actionable
         upcoming = tid in upcoming_blockers
@@ -140,6 +144,8 @@ def project(data: dict) -> dict:
     human_impact = {t for r in active_roots if r["kind"] in ("human", "upcoming") for t in r["affected"]}
     states = {state: [] for state in STATES}
     for tid, task in tasks.items():
+        if task["status"] == "WITHDRAWN":
+            continue  # neither open nor completed; the task registry still lists it
         state = ("Completed" if task["status"] == "DONE" else
                  "Blocked by failure" if tid in failed or any(d not in tasks for d in unmet[tid]) else
                  "Waiting for human" if tid in actionable else
@@ -178,7 +184,7 @@ def project(data: dict) -> dict:
                                "permission": False})
     for a in data["assumptions"]:
         impact_set = sorted({t for target in a["tasks"] for t in [target, *affected(target)]
-                             if t in tasks and tasks[t]["status"] != "DONE"})
+                             if t in tasks and tasks[t]["status"] not in _CLOSED})
         group = "answered" if a["id"] in awaiting or a["status"] != "OPEN" else "assumptions"
         reviews[group].append({"id": a["id"], "kind": "assumption", "affected": impact_set,
                                "immediate": bool(set(a["tasks"]) & relevant),

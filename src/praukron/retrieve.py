@@ -333,6 +333,8 @@ def retrieve(project: Project, report: Report, root: Path, query: str,
             dep = tasks.get(dependency)
             if dep is not None and not dep.done:
                 label = "operations work " if not dep.execution else ""
+                if dep.withdrawn:
+                    label = f"withdrawn ({', '.join(dep.withdrawn_by) or 'no decision'}) {label}"
                 task(dependency, f"{label}{t.id} waits on it")
                 for d in project.debts_for(dependency):
                     debt(d.id, f"linked to {dependency}")
@@ -368,7 +370,7 @@ def retrieve(project: Project, report: Report, root: Path, query: str,
         refs = set(g.verified_by)
         for t in project.tasks:
             contract = project.contracts.get(t.contract or "")
-            if not t.done and contract and (contract.id in refs or any(c.id in refs for c in contract.criteria)):
+            if not t.closed and contract and (contract.id in refs or any(c.id in refs for c in contract.criteria)):
                 task(t.id, f"verifies {g.id}")
 
     def phase_neighbourhood(phase_id: str, reason: str) -> None:

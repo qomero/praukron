@@ -22,7 +22,7 @@ SCHEMA = {
         "set": {
             "type": "object", "additionalProperties": False,
             "properties": {
-                "status": {"type": "string", "enum": ["TODO", "WIP", "DONE", "BLOCKED"], "examples": ["WIP"]},
+                "status": {"type": "string", "enum": ["TODO", "WIP", "DONE", "BLOCKED", "WITHDRAWN"], "examples": ["WIP"]},
                 "owner": {"type": "string", "minLength": 1, "description": "One line", "examples": ["worker"]},
                 "claimed": {"type": "string", "format": "date", "description": "YYYY-MM-DD"},
                 "evidence": {"type": "string", "minLength": 1,
@@ -30,6 +30,10 @@ SCHEMA = {
                              "examples": ["unit tests pass"]},
                 "validation": {"type": "string", "enum": [v for v in VALIDATIONS if v != "HUMAN_VERIFIED"],
                                "description": "Validation strength; HUMAN_VERIFIED is never set by a command"},
+                "withdrawnBy": {"type": "array", "items": {"type": "string"}, "minItems": 1,
+                                "description": "Existing ADR ids that withdrew or superseded the task; only with status WITHDRAWN, "
+                                               "which needs them: the task will not be done and counts neither as open nor as done",
+                                "examples": [["ADR-001"]], "examplesWith": {"status": "WITHDRAWN"}},
             },
         },
         "addGovernedBy": {"type": "array", "items": {"type": "string"},
@@ -43,7 +47,8 @@ _LABELS = {"status": "Status", "owner": "Owner", "claimed": "Claimed", "evidence
            "validation": "Validation"}
 # Where an absent field goes: after the nearest earlier field in this order.
 _ORDER = ["Status", "Module", "Phase", "Domain", "Authority", "Validation", "Dependencies",
-          "Owner", "Claimed", "Claimed at", "AC", "Frozen", "Schedule", "Evidence", "Governed by"]
+          "Owner", "Claimed", "Claimed at", "AC", "Frozen", "Schedule", "Evidence", "Governed by",
+          "Withdrawn by"]
 _FIELD = re.compile(r"- ([A-Za-z][A-Za-z ]*): ?(.*)")
 _WIDTH = 100
 
@@ -206,6 +211,31 @@ def update(root: Path, payload: dict, *, dry_run: bool = False) -> dict:
                 skipped[:] = [d for d in dict.fromkeys(added) if d in task.decisions]
                 if fresh:
                     edits["Governed by"] = ", ".join([*task.decisions, *fresh])
+            withdrawn_by = changes.get("withdrawnBy")
+            if withdrawn_by is not None:
+                contract.string_list(withdrawn_by, "set.withdrawnBy", "ADR-")
+                known = {d.id for d in project.decisions}
+                for decision in withdrawn_by:
+                    if decision not in known:
+                        raise mutate.WriteError("unknown-decision", f"no ADR named {decision}", "set.withdrawnBy")
+                if status != "WITHDRAWN":
+                    raise mutate.WriteError("invalid-value", "set.withdrawnBy goes only with status WITHDRAWN",
+                                            "set.withdrawnBy")
+                edits["Withdrawn by"] = ", ".join(dict.fromkeys(withdrawn_by))
+            if task.withdrawn and "status" in changes and status != "WITHDRAWN":
+                raise mutate.WriteError(
+                    "withdrawn-task", f"{task_id} is WITHDRAWN by {', '.join(task.withdrawn_by) or 'no decision'}; "
+                    "a write does not reopen it: add a new task, or edit the record if the decision is reversed",
+                    "status")
+            if status == "WITHDRAWN" and task.status != "WITHDRAWN":
+                if task.owner_held:
+                    raise mutate.WriteError(
+                        "owner-held", f"{task_id} is Authority: owner; only the owner withdraws it", "status")
+                if not (withdrawn_by or task.withdrawn_by):
+                    raise mutate.WriteError(
+                        "withdrawn-without-decision",
+                        "WITHDRAWN needs the decision that withdrew or superseded the task; include set.withdrawnBy",
+                        "set.withdrawnBy")
             if status == "WIP" and task.status != "WIP":
                 if not _usable(owner):
                     raise mutate.WriteError("owner-required", "WIP needs an owner; include set.owner in the same update", "owner")
@@ -260,4 +290,5 @@ def _current(task, label: str) -> str | None:
     return {"Status": task.status, "Owner": task.owner, "Claimed": task.claimed,
             "Evidence": task.evidence, "Validation": task.validation, "Frozen": task.frozen,
             "Claimed at": task.claimed_at,
-            "Governed by": ", ".join(task.decisions)}[label]
+            "Governed by": ", ".join(task.decisions),
+            "Withdrawn by": ", ".join(task.withdrawn_by)}[label]

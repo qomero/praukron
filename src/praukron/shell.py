@@ -148,7 +148,7 @@ def lanes(compiled: dict) -> dict:
                     positions[tid] = [x + (offsets[d] + i // ROWS) * DX + 16, y + HEAD + (i % ROWS) * DY + 8]
             y += height + GAP
         columns.append({"id": phase["id"], "name": phase["name"], "status": phase["status"],
-                        "x": x, "w": width, "tasks": len(own),
+                        "x": x, "w": width, "tasks": sum(1 for t in own if t["status"] != "WITHDRAWN"),
                         "done": sum(1 for t in own if t["status"] == "DONE")})
         bottom = max(bottom, y)
         x += width + COLGAP
@@ -254,7 +254,8 @@ def waiting(compiled: dict, project: Project | None = None, day: str | None = No
     """
     day = day or authority.today()
     tasks = {t["id"]: t for t in compiled["tasks"]}
-    open_ = {t for t, task in tasks.items() if task["status"] != "DONE"}
+    # Open is neither DONE nor WITHDRAWN; a withdrawn dependency still holds its dependent.
+    open_ = {t for t, task in tasks.items() if task["status"] not in ("DONE", "WITHDRAWN")}
     children: dict[str, list[str]] = {}
     for task in compiled["tasks"]:
         for dep in task["deps"]:
@@ -277,12 +278,13 @@ def waiting(compiled: dict, project: Project | None = None, day: str | None = No
     items = []
     for tid in sorted(tasks):
         task = tasks[tid]
-        if task["authority"] != "owner" or tid in settled or tid in owner_verified:
+        if task["authority"] != "owner" or tid in settled or tid in owner_verified or task["status"] == "WITHDRAWN":
             continue
         done = task["status"] == "DONE"
         if done and task["validation"] in VERIFIED_STATES:
             continue
-        waits_on = [] if done else sorted(d for d in task["deps"] if d not in tasks or d in open_)
+        waits_on = [] if done else sorted(d for d in task["deps"]
+                                          if d not in tasks or d in open_ or tasks[d]["status"] == "WITHDRAWN")
         blocked = [] if done else _downstream(children.get(tid, []), children, open_)
         direct = [] if done else sorted(set(children.get(tid, [])) & open_)
         criteria = compiled["acceptance"].get(task["ac"], {}).get("criteria", [])
@@ -590,6 +592,8 @@ LEGEND = (
     ('<path d="M1,8L21,8" class="lg-gov"/>', "Dashed: governs; dotted: relied on"),
     ('<circle cx="11" cy="8" r="6.5" class="lg-cluster"/>', "Force: a named ring holds one module's tasks"),
 )
+# Shown only on a page that has a WITHDRAWN task, so other pages are unchanged.
+WITHDRAWN_LEGEND = ('<circle cx="11" cy="8" r="5" class="lg-withdrawn"/>', "Withdrawn by a decision: faint dashed ring")
 
 
 def lanes_section(compiled: dict) -> str:
@@ -605,8 +609,9 @@ def lanes_section(compiled: dict) -> str:
         return (f'<label class="lanes-select"><span class="sr">{label}</span><select id="{element_id}" aria-label="{label}">'
                 f'<option value="">{label}: all</option>{options}</select></label>')
 
+    withdrawn = any(t["status"] == "WITHDRAWN" for t in compiled["tasks"])
     legend = "".join(f'<svg viewBox="0 0 22 16" aria-hidden="true">{shape}</svg><span>{text}</span>'
-                     for shape, text in LEGEND)
+                     for shape, text in LEGEND + ((WITHDRAWN_LEGEND,) if withdrawn else ()))
     return (
         '<section class="lanes" id="lanes" aria-labelledby="lanes-title">'
         '<div class="lanes-toolbar" role="toolbar" aria-label="Lanes">'
@@ -620,7 +625,7 @@ def lanes_section(compiled: dict) -> str:
         ' title="3D: the project in space, to explore (3)">3D</button></div>'
         + select("lanes-phase", "Phase", [(p["id"], esc(p["id"])) for p in phases_])
         + select("lanes-module", "Module", [(m, "No module" if m == NO_MODULE else esc(m)) for m in modules])
-        + select("lanes-status", "Status", [(s, esc(s)) for s in STATUSES])
+        + select("lanes-status", "Status", [(s, esc(s)) for s in STATUSES if s != "WITHDRAWN" or withdrawn])
         + '<button type="button" class="edge-btn" id="lanes-decisions" aria-pressed="true">Decisions</button>'
           '<button type="button" class="edge-btn" id="lanes-assumptions" aria-pressed="true">Assumptions</button>'
           '<button type="button" class="edge-btn" id="lanes-governs" aria-pressed="false">Governs lines</button>'
@@ -784,6 +789,7 @@ html.resizing { user-select: none; }
 .tip { position: absolute; pointer-events: none; background: var(--panel); border: 1px solid var(--line); border-radius: 6px;
        padding: 4px 8px; font-size: 12px; max-width: 340px; box-shadow: var(--shadow); z-index: 5; }
 .lg-done { fill: var(--good); stroke: var(--good); } .lg-todo { fill: none; stroke: var(--todo); stroke-width: 1.6; }
+.lg-withdrawn { fill: none; stroke: var(--muted); stroke-width: 1.6; stroke-dasharray: 2 2; opacity: .7; }
 .lg-dot { fill: var(--wip); } .lg-ready { fill: none; stroke: var(--accent); stroke-width: 3; }
 .lg-blocked { fill: none; stroke: var(--bad); stroke-width: 1.6; } .lg-wait { fill: none; stroke: var(--warn); stroke-width: 2; }
 .lg-decision { fill: none; stroke: var(--decision); stroke-width: 1.6; } .lg-assumption { fill: none; stroke: var(--assumption); stroke-width: 1.6; }
@@ -802,6 +808,8 @@ html.resizing { user-select: none; }
 .l-node.task .dot { fill: var(--wip); }
 .l-node.task.ready .shape { stroke: var(--accent); stroke-width: 3; }
 .l-node.task.BLOCKED .shape, .l-node .x { stroke: var(--bad); }
+.l-node.task.WITHDRAWN { opacity: .55; }
+.l-node.task.WITHDRAWN .shape { stroke: var(--muted); stroke-dasharray: 2 2; }
 .l-node.decision .shape { fill: var(--panel); stroke: var(--decision); }
 .l-node.assumption .shape { fill: var(--panel); stroke: var(--assumption); }
 .l-node.assumption.OPEN .shape { fill: var(--assumption); }

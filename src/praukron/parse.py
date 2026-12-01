@@ -172,6 +172,7 @@ def parse_tasks(path: Path, modules: list[Module] | None = None, name: str | Non
                 authority=(fields.get("Authority") or "").strip().lower() or None,
                 frozen=fields.get("Frozen") or None,
                 claimed_at=fields.get("Claimed at") or None,
+                withdrawn_by=_list(fields.get("Withdrawn by")),
             )
         )
     return tasks
