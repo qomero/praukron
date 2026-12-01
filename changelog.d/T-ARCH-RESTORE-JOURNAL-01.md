@@ -7,3 +7,10 @@
   it, so an apply followed by a restore gives back the journal byte for byte.
   When that recorded order cannot hold, placement falls back to date order and
   the read-back still refuses a restore it cannot reproduce exactly.
+- `praukron archive restore` now puts returned tasks, contracts and other
+  records back where they stood instead of at the end of their file. Each
+  apply records, in `archive/RECORDS.order.json`, the order of records in every
+  file it changes and any line breaks after a moved record that are not one
+  blank line; restore inserts each record before the record that followed it.
+  After apply and restore, in either phase order, every working file equals its
+  original byte for byte.

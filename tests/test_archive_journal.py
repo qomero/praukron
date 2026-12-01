@@ -351,6 +351,8 @@ class TestJournalApply(JournalCase):
                 self.add_phase("P2")
                 self.add_task("T-P2", "M-P2")
                 self.add_task("T-LAST", "M-P2", status="TODO")
+                # The moved T-P2 ends without a blank line before the next task.
+                self.rewrite("TASKS.md", "\n\n## T-LAST", "\n## T-LAST")
                 self.write_journal(entries())
                 compiler.write(self.root, compiler.load(self.root))
                 before = {k: v for k, v in self.snapshot().items() if not k.startswith("archive/")}
