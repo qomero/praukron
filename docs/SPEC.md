@@ -1353,7 +1353,7 @@ this order: `engine` (edges the engine resolved, through the library),
 `task-code-references` (every reference the chronicle records) and `search`
 (the fallback above). `praukron engine query <operation> <subject> --source
 <source>` asks one named source one question (`callers`, `callees`,
-`definition`, `references`, `search`); it does not route between sources.
+`definition`, `references`, `search`).
 Every answer has the same fields: `source`, `operation`, `subject`, `status`
 (`ok`, `unsupported`, `absent`, `load-failed`, `call-failed`, `unavailable`),
 `engineCommit` and `interfaceVersion` (set when the source is the engine),
@@ -1365,6 +1365,33 @@ operation it lacks answers `unsupported` with no items. A library that is
 absent, cannot be loaded or fails inside a call gives an answer with that
 status, and the command exits 0. Diagnostics carry no environment value
 (replaced by `$NAME`) and nothing shaped like a credential or token.
+
+**Routing and fallback.** Without `--source`, `praukron engine query` routes.
+A task id, a decision id (`ADR-…`), a file path or an exact `path#symbol` is
+answered from the records and the task-code references (`intent`: `task`,
+`decision`, `file`, `symbol`; a decision's references are those of the tasks
+it governs or affects), and the graph (`engine` and `definitions`, the sources
+that read the engine or its index) is not asked. Any other subject is
+`structural` and walks the sources in the order above; the last, `search`, is
+asked to search whatever the operation. A source is left, and the next asked,
+when it lacks the operation (`unsupported`), cannot be used (`unavailable`),
+fails inside a call (`error`), would read an index that is `stale`, being
+built (`indexing`) or of another schema than the library reads
+(`incompatible`), or finds nothing (`empty`). A non-empty answer is `partial`
+when no artifact in it matches the symbol or path the query named, when the
+source says it is incomplete (a `--limit` cut, an engine tree marked
+`truncated` or with `more` children, references with a `total` beyond the
+sites shown), or when a relationship in it is unresolved (an `external` callee,
+an edge to nothing); the walk goes on. Any other non-empty answer ends the
+walk and no later source is asked. The result names the `intent`, every step
+(`source`, `operation`, whether it was `called`, its `status`, the `reason` it
+was left or `answered`, a redacted `detail`, the index `freshness` for a graph
+source, `latencyMs`, `outputBytes`, the artifacts it returned and those it
+`added` beyond earlier sources), `answeredBy`, `partial` with
+`partialReasons` (when only partial answers were found, the first is kept),
+`graphAsked`, `graphUsed`, and the chosen `answer` in the shape above. When no
+graph source answers, `note` says that graph data was not used. Routing never
+refreshes an index and exits 0 on every fault of a source.
 
 **Status and freshness.** `praukron engine status` (and `--json`, under
 `sources`, `freshness` and `capabilities`, beside the fields it already had)

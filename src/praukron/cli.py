@@ -636,6 +636,15 @@ def cmd_engine(root: Path, args: argparse.Namespace) -> int:
         # One named source, one question: faults come back as the answer's status.
         if args.limit < 1:
             return _fail("--limit must be at least 1")
+        if args.source is None:
+            # No source named: route by intent and fall back through the sources in order.
+            routed = sources.route(root, args.operation, args.subject, limit=args.limit, engine_api=engine,
+                                   project=lambda: _load(root), db=db)
+            if args.json:
+                print(json.dumps(routed, indent=2, ensure_ascii=False))
+            else:
+                print(sources.render_route(routed), end="")
+            return 0
         answer = sources.ask(root, args.source, args.operation, args.subject, limit=args.limit,
                              engine_api=engine, project=lambda: _load(root), db=db)
         if args.json:
@@ -993,14 +1002,15 @@ def build_parser() -> argparse.ArgumentParser:
     engine_search.add_argument("--limit", type=int, default=20, metavar="N", help="at most N results (default 20)")
     engine_search.add_argument("--json", action="store_true")
     engine_query = embedded_commands.add_parser(
-        "query", help="ask one named source one structural question; the answer names its source, revision, "
-                      "status, completeness and truncation (no routing between sources)"
+        "query", help="ask a structural question: routed by intent and through the sources in order, or with "
+                      "--source one named source; the answer names its source, revision, status, completeness "
+                      "and truncation"
     )
     engine_query.add_argument("operation", choices=("callers", "callees", "definition", "references", "search"))
     engine_query.add_argument("subject", help="a symbol, a task id, a path or path#symbol, or words to search")
-    engine_query.add_argument("--source", required=True,
+    engine_query.add_argument("--source", default=None,
                               choices=("engine", "agent-relations", "definitions", "task-code-references", "search"),
-                              help="the source to ask")
+                              help="ask only this source (default: route and fall back, recording each source asked)")
     engine_query.add_argument("--limit", type=int, default=20, metavar="N", help="at most N items (default 20)")
     engine_query.add_argument("--json", action="store_true")
     embedded.set_defaults(handler=cmd_engine)
