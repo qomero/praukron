@@ -1,7 +1,7 @@
 """Archive closed lifecycle records: the owner's command, never an agent's.
 
-DONE tasks and contracts in a COMPLETE phase or P-NONE, plus eligible closed
-assumptions, technical debt, and trace events, move verbatim into
+DONE and WITHDRAWN tasks and contracts in a COMPLETE phase or P-NONE, plus
+eligible closed assumptions, technical debt, and trace events, move verbatim into
 `archive/<phase>/` (ADR-070). The CLOSED briefs, code references and owner
 responses of the records that move go with them, and every handoff section but
 the newest moves on any apply. Archived records stay
@@ -266,7 +266,7 @@ class TaskRule(IdRule):
         selected = [t for t in project.tasks
                     if t.phase == selection.phase and t.source.file == self.filename]
         eligible = {t.id for t in selected
-                    if t.done and _why_kept(project, t.id, unresolved, waiting) is None}
+                    if t.closed and _why_kept(project, t.id, unresolved, waiting) is None}
         if selection.phase == NO_PHASE:
             # Keep every task that a remaining working task depends on.  A
             # dependant can itself be held by another dependant, so calculate
@@ -281,7 +281,7 @@ class TaskRule(IdRule):
                     break
                 eligible = remaining
         for task in selected:
-            why = "it is not DONE" if not task.done else _why_kept(project, task.id, unresolved, waiting)
+            why = "it is not DONE" if not task.closed else _why_kept(project, task.id, unresolved, waiting)
             if why is None and selection.phase == NO_PHASE:
                 dependants = [t.id for t in project.tasks
                               if t.source.file == self.filename and task.id in t.dependencies
