@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import ast
+import importlib.util
 import io
 import json
 import shutil
 import subprocess
 import sys
+import sysconfig
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from unittest import mock
@@ -310,6 +312,33 @@ class TestBounded(RecallCase):
         self.assertEqual(found["total"], recall.RESULTS + found["rest"])
 
 
+def standard(name: str) -> bool:
+    """A top-level module of this interpreter's standard library.
+
+    `sys.stdlib_module_names` is new in Python 3.10, so the module is located
+    instead: built in, frozen, or a file under the standard library directory
+    and not under `site-packages`. Where the list exists, it must agree.
+    """
+    if name in sys.builtin_module_names:
+        found = True
+    else:
+        spec = importlib.util.find_spec(name)
+        origin = spec.origin if spec is not None else None
+        if origin in ("built-in", "frozen"):
+            found = True
+        elif origin is None:
+            found = False
+        else:
+            where = Path(origin).resolve()
+            roots = {Path(sysconfig.get_paths()[key]).resolve() for key in ("stdlib", "platstdlib")}
+            found = (any(root in where.parents for root in roots)
+                     and "site-packages" not in where.parts and "dist-packages" not in where.parts)
+    listed = getattr(sys, "stdlib_module_names", None)
+    if listed is not None:
+        return found and (name in listed or name == "__future__")
+    return found
+
+
 class TestStandardLibraryOnly(unittest.TestCase):
     """AC-T-CIL-RETR-01-04: the search reads as standard library only, with no
     embeddings and no vector store."""
@@ -342,7 +371,7 @@ class TestStandardLibraryOnly(unittest.TestCase):
             absolute, relative = self.imports(package / f"{name}.py")
             every |= absolute
             queue += [r for r in relative if (package / f"{r}.py").is_file()]
-        outside = {m for m in every if m not in sys.stdlib_module_names and m != "__future__"}
+        outside = {m for m in every if not standard(m)}
         self.assertEqual(outside, set())
         words = " ".join(sorted(every | seen)).lower()
         for banned in ("embed", "vector", "faiss", "numpy", "sklearn", "torch", "annoy", "chroma"):
