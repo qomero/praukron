@@ -134,6 +134,18 @@ GUIDANCE = {
         "EXAMPLE: echo '{\"id\":\"CR-T-ONE-01\",\"expectRevision\":\"<16 hex>\","
         "\"recordedBy\":\"agent/builder\",\"set\":{\"verification\":\"verified\"}}' | praukron ref set --input -",
     ),
+    "scope.extend": (
+        "WHEN: a task needs to change files or symbols beyond its planned scope (SPEC 2.9): record the "
+        "reason and each added artifact as a planned creates, modifies or deletes reference in CODE.md.",
+        "WHEN NOT: to authorize it (the request is always written proposed; the owner authorizes an "
+        "artifact by a ref set replacement whose authorizedBy names an owner response or an ACCEPTED ADR), "
+        "to record what the task reads (ref add), or to change an earlier reference (ref set).",
+        "RETURNS: one JSON line with ok, recordId (the first CR- id), source, revision, and extension: the "
+        "reason, the new references and their authorization. The task's earlier references are unchanged.",
+        "EXAMPLE: echo '{\"task\":\"T-ONE\",\"reason\":\"the ledger needs an index\",\"artifacts\":"
+        "[{\"path\":\"src/index.py\",\"relation\":\"creates\"}],\"source\":\"agent\","
+        "\"recordedBy\":\"agent/builder\"}' | praukron scope extend --input -",
+    ),
 }
 
 # The next valid step for refusals whose message does not already carry one.
@@ -187,6 +199,9 @@ NEXT_STEP = {
     "withdrawn-task": "leave it WITHDRAWN; add a new task for the work, or edit the record if the decision is reversed",
     "settle-without-evidence": "give set.evidence: why the task made this change, then retry",
     "unresolved-attribution": "settle it with set.lifecycle and set.evidence, or withdraw it",
+    "duplicate-artifact": "name each artifact once in a request",
+    "duplicate-extension": "give a reason of its own; the earlier extension and its references stand",
+    "already-planned": "remove it from artifacts; the task's current plan already names that change",
     "provenance-kept": "send only recordedBy (and recordedOn) with set; use replace to record a new origin",
 }
 

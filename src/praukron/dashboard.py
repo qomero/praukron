@@ -17,7 +17,7 @@ from urllib.parse import quote
 
 from .analytics import Report
 from .model import DOMAINS, EVENT_TYPES, STATUSES, VALIDATION_STATES, Project, event_order
-from . import authority, compile as compiler, drawings, mermaid, refs, review, i18n, shell
+from . import authority, compile as compiler, drawings, mermaid, refs, review, i18n, scope_compare, shell
 
 
 def esc(value: object) -> str:
@@ -1834,10 +1834,10 @@ if (initialTarget && !initialTarget.classList.contains('panel')) reveal(initialT
 
 def embedded_data(compiled: dict) -> dict:
     """The project data the page embeds. The client reads only a reference's
-    `id`, `task`, `path` and `symbol` (`codeIndex`) and nothing of `artifacts`,
-    which the markup already shows, so the page carries no more of them;
-    `project.json` keeps every field."""
-    data = {key: value for key, value in compiled.items() if key != "artifacts"}
+    `id`, `task`, `path` and `symbol` (`codeIndex`) and nothing of `artifacts`
+    or `scope`, which the markup already shows, so the page carries no more of
+    them; `project.json` keeps every field."""
+    data = {key: value for key, value in compiled.items() if key not in ("artifacts", "scope")}
     if "references" in compiled:
         data["references"] = [
             {key: reference[key] for key in ("id", "task", "path", "symbol") if reference.get(key) is not None}
@@ -1882,8 +1882,10 @@ class CodeIndex:
     which the task detail links to; nothing else repeats the reference list.
     """
 
-    def __init__(self, project: Project, ref) -> None:
+    def __init__(self, project: Project, ref, scope: dict | None = None) -> None:
         self.references = compiler.compiled_references(project)
+        # Each task's planned scope compared with its observed scope, as compiled (T-CIL-SCOPE-04).
+        self.scope = scope_compare.compiled(project, self.references) if scope is None else scope
         self.superseded = refs.replaced_by(self.references)
         self.ref = ref
         self.by_task: dict[str, list] = {}
@@ -1986,7 +1988,32 @@ class CodeIndex:
             body += '<tr class="code-group"><th colspan="5">Other references</th></tr>' + "".join(self._row(r) for r in other)
         return ('<div class="code-refs"><h4>Code references</h4><div class="code-table"><table><thead><tr>'
                 "<th>Artifact<br><span class=\"ref-note\">Provenance</span></th><th>Relation</th>"
-                "<th>Authorization</th><th>Verification</th><th>Revision</th></tr></thead><tbody>" + body + "</tbody></table></div></div>")
+                "<th>Authorization</th><th>Verification</th><th>Revision</th></tr></thead><tbody>" + body + "</tbody></table></div>"
+                + self.deviations(task_id) + "</div>")
+
+    def deviations(self, task_id: str) -> str:
+        """The scope deviations of one task, each with its kind; empty when there are none.
+        An expected modification is no deviation and is not listed."""
+        found = [f for f in (self.scope.get(task_id) or {}).get("findings", []) if f["deviation"]]
+        if not found:
+            return ""
+        body = ""
+        for finding in found:
+            artifact = finding["artifact"]
+            name = f"<code>{esc(_artifact_text(artifact.get('path'), artifact.get('symbol')))}</code>"
+            if artifact.get("repository"):
+                name += f' <span class="note">{esc(i18n.verbatim(artifact["repository"]))}</span>'
+            records = " ".join(f"<code>{esc(r['id'])}</code>" for r in finding["planned"] + finding["observed"])
+            kind = esc(finding["label"][:1].upper() + finding["label"][1:])
+            if "violation" in finding:
+                kind += (f' <span class="pill ref-mark">Violates</span> '
+                         f'<a href="#decision-{esc(finding["violation"]["breaks"])}" '
+                         f'data-record="decision-{esc(finding["violation"]["breaks"])}">'
+                         f'<code>{esc(finding["violation"]["breaks"])}</code></a>')
+            body += (f'<tr data-scope-kind="{esc(finding["kind"])}"><td>{kind}</td><td>{name}</td>'
+                     f"<td>{records}</td></tr>")
+        return ('<div class="code-table scope-deviations"><table><thead><tr><th colspan="3">Scope deviations</th></tr>'
+                "<tr><th>Kind</th><th>Artifact</th><th>Records</th></tr></thead><tbody>" + body + "</tbody></table></div>")
 
     def artifact_records(self, tasks: dict) -> str:
         """One record per artifact: its current and earlier paths, the tasks
@@ -2097,7 +2124,7 @@ def render(project: Project, report: Report, compiled: dict, interactive: bool =
             f' data-task="{esc(task_id)}"><code>{esc(task_id)}</code> {esc(task["title"])}</a>'
         )
 
-    code = CodeIndex(project, ref)
+    code = CodeIndex(project, ref, original_compiled.get("scope"))
 
     def trace_link(task_id: str, label: str = "Open its operations trace") -> str:
         return (

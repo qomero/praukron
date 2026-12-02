@@ -1202,6 +1202,64 @@ current observed record of the task with the same relation is counted in
 `alreadyRecorded` and skipped, so a second close, or `scope capture` over a
 range already captured, adds only what is new.
 
+**Planned scope compared with observed scope.** `praukron scope compare <task>
+[--json]` reads the task's current references and reports each artifact they
+name, at most once, under exactly one kind. It writes nothing, and the
+compiled model carries the same answer under `scope`, keyed by task, for every
+task with at least one authored reference.
+
+| Kind | When |
+| --- | --- |
+| `expected-modification` | Observed changed, and the plan names the artifact with a change (or as a `Files:` anchor), or names its file, or, for a file, a symbol in it. A deletion is expected only when the plan deletes the artifact or, for a symbol, changes its file. |
+| `newly-introduced-artifact` | Observed `creates`, and the plan does not name it. |
+| `unplanned-modification` | Any other observed change: the plan does not name the artifact or its file, or names it only with a relation that changes nothing. |
+| `expected-artifact-not-modified` | Planned `creates`, `modifies` or `deletes`, and no change to it is observed. |
+| `unexpected-deletion` | Observed `deletes`, and the plan does not delete it. |
+| `symbol-level-scope-deviation` | A symbol observed changed in a file whose plan names only other symbols. |
+| `unresolved-attribution` | Observed only as unresolved attribution (`Lifecycle: unresolved`). |
+| `insufficient-scope-information` | One side cannot be compared: the task records no planned scope, or nothing observed, or the planned artifact is in another repository, or its file changed and none of its symbols was captured. |
+| `potential-indirect-impact` | Observed only with relations that change nothing (`reads`, `depends_on`, `verifies`, `documents`, `affects`). |
+
+An artifact the plan names only with a relation that changes nothing, and that
+nothing observed, is no difference and is not listed. An observed reference
+with `Was` counts for the earlier artifact too. A planned reference whose
+`Authorization` is `rejected` or `revoked` is not part of the plan. Each
+finding gives its `kind`, `label`, `artifact`, `reason`, the `planned` and
+`observed` records it rests on, and `deviation` (false only for an expected
+modification). Findings are ordered by artifact, so the same records give the
+same answer.
+
+A difference is a deviation, never a violation by itself. A finding carries
+`violation` only when it cites what the change breaks: the task's planned
+reference to the same artifact, or its file, that is `rejected` or `revoked`
+with `Authorized by` naming an ACCEPTED ADR. `violation` names that ADR
+(`breaks`, `authority`) and the reference. Without such a citation neither the
+JSON nor the text uses the word.
+
+**Scope extensions.** An agent that needs to change more than its task planned
+asks with `praukron scope extend --input -`, a structured write (§2.6):
+
+```json
+{"task":"T-PAY-03","reason":"the ledger needs an index","artifacts":[{"path":"src/pay/index.py","relation":"creates"}],"source":"agent","recordedBy":"agent/builder"}
+```
+
+Each artifact (`path`, and `symbol` with `kind`, `class`, `title`) must be a
+`creates`, `modifies` or `deletes`, and becomes one planned reference appended
+to `CODE.md` with `Extension:` holding the reason and `Authorization:
+proposed`. The request takes no `authorizedBy`, so it never authorizes itself;
+the owner authorizes an artifact as any proposed reference, by a `ref set`
+replacement whose `authorizedBy` names an owner response or an ACCEPTED ADR,
+and the replacement keeps `Extension`. The task's earlier references stay byte
+for byte. A reason the task already used is refused as `duplicate-extension`,
+an artifact the current plan already changes the same way as
+`already-planned`, and an artifact named twice as `duplicate-artifact`. `scope
+compare` lists each extension with its reason, its artifacts and where each
+stands now; an extension is `proposed` while any of its artifacts is.
+
+The dashboard's Code References section of a task lists its scope deviations,
+every finding but an expected modification, each with its kind, its artifact
+and the records it rests on; a cited violation links its ADR.
+
 `validate` reports a malformed heading or a missing required field (the load
 fails, as for every record file); `duplicate-reference`,
 `unknown-reference-task`, `invalid-reference-path`, `invalid-reference-value`

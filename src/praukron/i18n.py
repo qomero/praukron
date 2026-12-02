@@ -412,6 +412,14 @@ _VI.update({
     'Provenance': 'Nguồn gốc', 'Also referenced by': 'Cũng được tham chiếu bởi',
     'Unresolved': 'Chưa xác định', 'Stale': 'Đã lỗi thời', 'Replaced by': 'Đã thay bằng', 'Withdrawn': 'Đã rút lại',
     'No file or symbol is referenced.': 'Không tham chiếu tệp hoặc ký hiệu nào.',
+    # Planned scope compared with observed scope in the task detail (T-CIL-SCOPE-04).
+    'Scope deviations': 'Sai lệch phạm vi', 'Records': 'Bản ghi',
+    'Newly introduced artifact': 'Thành phần mới được tạo', 'Unplanned modification': 'Thay đổi ngoài kế hoạch',
+    'Expected artifact not modified': 'Thành phần dự kiến chưa được thay đổi',
+    'Unexpected deletion': 'Xóa ngoài dự kiến', 'Symbol-level scope deviation': 'Sai lệch phạm vi ở mức ký hiệu',
+    'Unresolved attribution': 'Chưa xác định được công việc thực hiện',
+    'Insufficient scope information': 'Không đủ thông tin phạm vi',
+    'Potential indirect impact': 'Có thể ảnh hưởng gián tiếp', 'Violates': 'Vi phạm',
     'Each file and symbol a task references, with its earlier paths, the tasks that reference it and their decisions.':
         'Mỗi tệp và ký hiệu được công việc tham chiếu, kèm đường dẫn trước đây, các công việc tham chiếu đến nó và quyết định của chúng.',
     'and {count} more': 'và {count} công việc khác',
