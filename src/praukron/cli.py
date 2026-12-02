@@ -145,7 +145,10 @@ def cmd_dashboard(root: Path, args: argparse.Namespace) -> int:
     compiled = compiler.as_json(project)
     compiler.write(root, project)
     target = root / compiler.COMPILED_DIR / "dashboard.html"
-    target.write_text(dashboard.render(project, report, compiled, lang=args.lang), encoding="utf-8")
+    from . import sources
+
+    view = sources.overview(root, sources.recorded_engine(root))
+    target.write_text(dashboard.render(project, report, compiled, lang=args.lang, sources=view), encoding="utf-8")
     print(f"Wrote {target.relative_to(root)}")
     if args.open:
         import webbrowser
@@ -626,12 +629,45 @@ def cmd_engine(root: Path, args: argparse.Namespace) -> int:
         from . import search
 
         return search.command(root, engine.index_path(root), args)
-    code = engine.command(root, args)
-    if args.action == "index" and code == 0 and engine.locate(root).present:
+    from . import sources
+
+    db = engine.index_path(root)
+    if args.action == "query":
+        # One named source, one question: faults come back as the answer's status.
+        if args.limit < 1:
+            return _fail("--limit must be at least 1")
+        answer = sources.ask(root, args.source, args.operation, args.subject, limit=args.limit,
+                             engine_api=engine, project=lambda: _load(root), db=db)
+        if args.json:
+            print(json.dumps(answer.as_dict(), indent=2, ensure_ascii=False))
+        else:
+            print(sources.render_answer(answer), end="")
+        return 0
+    if args.action == "status":
+        def report(state, info):
+            known = {"available": info is not None, "info": info,
+                     "reason": None if info is not None else "no graph library is present"}
+            view = sources.overview(root, known, db)
+            extra = {"sources": view["sources"], "freshness": view["index"], "capabilities": view["capabilities"]}
+            return extra, sources.render_overview(view)
+
+        return engine.command(root, args, report)
+    if args.action == "index":
         from . import search
 
-        search.record_build(root, engine.index_path(root))
-    return code
+        existed = db.is_file()
+        head, tree = search.head_commit(root), sources.worktree_fingerprint(root)
+        code = engine.command(root, args)
+        where = engine.locate(root)
+        if code == 0 and where.present:
+            info = None
+            try:
+                info = engine.load(where.path).info
+            except Exception:  # the record never fails the index
+                info = None
+            sources.record_index(root, db, info, head, tree, existed)
+        return code
+    return engine.command(root, args)
 
 
 def cmd_codegraph(root: Path, args: argparse.Namespace) -> int:
@@ -912,7 +948,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     embedded = subparsers.add_parser(
         "engine",
-        help="optional embedded graph library: status, index, export, map, impact, search "
+        help="optional embedded graph library: status, index, export, map, impact, search, query "
              "(derived output, never authority)",
     )
     embedded_commands = embedded.add_subparsers(dest="action", required=True)
@@ -956,6 +992,17 @@ def build_parser() -> argparse.ArgumentParser:
     engine_search.add_argument("--no-ignore", action="store_true", help="also search files Git ignores")
     engine_search.add_argument("--limit", type=int, default=20, metavar="N", help="at most N results (default 20)")
     engine_search.add_argument("--json", action="store_true")
+    engine_query = embedded_commands.add_parser(
+        "query", help="ask one named source one structural question; the answer names its source, revision, "
+                      "status, completeness and truncation (no routing between sources)"
+    )
+    engine_query.add_argument("operation", choices=("callers", "callees", "definition", "references", "search"))
+    engine_query.add_argument("subject", help="a symbol, a task id, a path or path#symbol, or words to search")
+    engine_query.add_argument("--source", required=True,
+                              choices=("engine", "agent-relations", "definitions", "task-code-references", "search"),
+                              help="the source to ask")
+    engine_query.add_argument("--limit", type=int, default=20, metavar="N", help="at most N items (default 20)")
+    engine_query.add_argument("--json", action="store_true")
     embedded.set_defaults(handler=cmd_engine)
 
     journal = subparsers.add_parser("journal", help="append governed journal entries")

@@ -661,6 +661,7 @@ praukron engine map src/billing/invoice.py#Invoice.total --json   # a symbol's t
 praukron engine impact T-BILL-02  # what the task's change runs into, to depth 2
 praukron engine impact T-BILL-02 --depth 1 --exact --json   # direct callers, exact edges only
 praukron engine search invoice total   # ranked symbols; ripgrep or a scan where no index can answer
+praukron engine query callers Invoice.total --source engine   # one named source, one question
 ```
 
 Praukron looks for the library in one place, and the first match wins:
@@ -804,6 +805,28 @@ notices and the bill of materials for every crate and grammar compiled in.
 Each library is about 15 to 17 MB. The Linux builds need glibc 2.39 or later.
 Windows is out of scope. To build it yourself instead, see
 [`native/graph/README.md`](../native/graph/README.md).
+
+#### Sources and freshness
+
+`engine status` also lists the sources Praukron asks for structural answers,
+in their order (`engine`, `agent-relations`, `definitions`,
+`task-code-references`, `search`), each available or not with its version;
+the index as fresh, stale, indexing, unavailable or unknown, with the commit
+it was built at and when it was created and last refreshed; and whether the
+engine supports incremental indexing, branch isolation and indexing an
+uncommitted working tree, each with how that is known. An index is fresh only
+at the checked-out commit with the working tree as it was when indexed; edit
+a file and it is stale until you run `praukron engine index` again. Nothing
+refreshes it for you: not a query, not `status`, not the dashboard, which
+shows the same list under *Code sources*.
+
+`praukron engine query <operation> <subject> --source <source>` asks one
+source one question (`callers`, `callees`, `definition`, `references`,
+`search`). The answer names its source, the engine commit and interface
+version when the source is the engine, the indexed revision, a status, its
+completeness and whether `--limit` cut it. A source that lacks the operation
+says `unsupported`; a missing or failing library says `absent`,
+`load-failed` or `call-failed`. The command exits 0 either way.
 
 #### What the figures mean
 

@@ -1280,6 +1280,49 @@ as ignored where Git is absent; `.git` itself is never read). A search opens
 the index read only, never refreshes or writes it, and never loads the
 library.
 
+**Sources, one shape.** Structural answers come from five sources, asked in
+this order: `engine` (edges the engine resolved, through the library),
+`agent-relations` (task-code references whose `Source:` is `agent`),
+`definitions` (the definitions the index holds, read with `sqlite3`),
+`task-code-references` (every reference the chronicle records) and `search`
+(the fallback above). `praukron engine query <operation> <subject> --source
+<source>` asks one named source one question (`callers`, `callees`,
+`definition`, `references`, `search`); it does not route between sources.
+Every answer has the same fields: `source`, `operation`, `subject`, `status`
+(`ok`, `unsupported`, `absent`, `load-failed`, `call-failed`, `unavailable`),
+`engineCommit` and `interfaceVersion` (set when the source is the engine),
+`indexedRevision`, `completeness` (`complete`, `partial`, `unknown`) with
+`completenessBasis`, `truncated`, `items` and `diagnostics`. An answer is
+`complete` only when its source states a basis, which it carries; a cut made
+by `--limit` sets `truncated` and makes it `partial`. A source asked for an
+operation it lacks answers `unsupported` with no items. A library that is
+absent, cannot be loaded or fails inside a call gives an answer with that
+status, and the command exits 0. Diagnostics carry no environment value
+(replaced by `$NAME`) and nothing shaped like a credential or token.
+
+**Status and freshness.** `praukron engine status` (and `--json`, under
+`sources`, `freshness` and `capabilities`, beside the fields it already had)
+lists the sources in that order, each available or not with its version, and
+the index as `fresh`, `stale`, `indexing`, `unavailable` or `unknown` with
+its revision and the times it was created and last refreshed. `engine index`
+records the commit, a digest of the working tree's changes (files the engine
+reads: not hidden, not ignored by Git, with size and modification time) and
+the creation time in `build.json`; it marks a run in progress with
+`indexing.json`. The index is fresh only when it was built at the checked-out
+commit and the working tree has not changed since; with uncommitted changes
+at build time, only where the engine is known to index them. A changed
+working tree at the indexed commit is `stale`, never `fresh`. The engine's
+capabilities (incremental indexing, branch isolation, indexing an uncommitted
+working tree) are each `supported`, `unsupported` or `unknown` with the basis
+for it; only an engine build whose source was read is known
+(crowbett/codegraph 0dbef57e at interface 1: incremental and working tree
+supported, branch isolation unsupported), and nothing is assumed of any
+other. No query, status or dashboard refreshes the index; only `engine
+index` runs the engine's own indexing, as an incremental refresh where the
+index already holds the repository. The dashboard shows the same sources and
+freshness under Code sources, without loading the library: the engine as the
+last `engine index` recorded it.
+
 **Unknown is not absence.** An edge whose target the engine could not resolve
 is exported with `target: null` and the referenced `name`. A reader must treat
 it as an unknown relation, never as the absence of one.
