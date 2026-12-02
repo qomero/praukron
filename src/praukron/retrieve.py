@@ -73,8 +73,11 @@ class Pack:
     implementation: str = ""
     # Each named task's references, from the compiled model (SPEC §2.9).
     references: dict[str, dict[str, object]] = field(default_factory=dict)
+    # Records the question matches and the code they reference, ranked (recall.py).
+    found: dict[str, object] = field(default_factory=dict)
 
     def as_json(self) -> dict[str, object]:
+        found = {"found": {k: v for k, v in self.found.items() if k != "matched"}} if self.found else {}
         return {
             "query": self.query,
             "routed": [{"entity": e, "why": w} for e, w in self.routed],
@@ -86,6 +89,7 @@ class Pack:
             "index": self.index_note,
             "implementation": self.implementation or None,
             "references": [{"task": task_id, **packed} for task_id, packed in self.references.items()],
+            **found,
         }
 
     def render(self) -> str:
@@ -104,6 +108,11 @@ class Pack:
 
             for task_id, packed in self.references.items():
                 lines += ["", *render_summary(task_id, packed)]
+        if self.found:
+            from .recall import render as render_found
+
+            found = render_found(self.found)
+            lines += ["", *found] if found else []
         if self.omitted:
             # Pointers, not bodies: the agent still sees what else is relevant
             # and expands only what it needs.
@@ -513,6 +522,39 @@ def retrieve(project: Project, report: Report, root: Path, query: str,
             pack.routed.append(("HANDOFF.md", "asked"))
             add("HANDOFF", "HANDOFF", "HANDOFF.md", "asked for the handoff",
                 analytics.bounded_handoff(handoff_text) if handoff_text is not None else None)
+    # Records the question matches in ordinary words, after what it names or
+    # the index marks, and the code they reference, ranked (recall.py).
+    from . import recall
+
+    pack.found = recall.search(project, root, query)
+    # Only when the question reaches past what it names by identifier: a
+    # question the routing above already answers keeps its output unchanged.
+    if not (pack.found["matched"] or any(r["rank"] == "exact" and r["kind"] in ("file", "symbol")
+                                         for r in pack.found["results"])):
+        pack.found = {}
+    criteria = {c.id: (contract, t) for t in project.tasks
+                for contract in [project.contracts.get(t.contract or "")] if contract
+                for c in contract.criteria}
+    assumptions = {a.id: a for a in project.assumptions}
+    for kind, record_id, why in pack.found.get("matched", []):
+        reason = "named in the question" if why == "named" else "matches the question in words"
+        if kind == "task":
+            pack.routed.append((record_id, why))
+            task(record_id, reason)
+        elif kind == "decision":
+            pack.routed.append((record_id, why))
+            decision(record_id, reason)
+        elif kind == "criterion" and record_id in criteria:
+            contract, owner = criteria[record_id]
+            pack.routed.append((record_id, why))
+            add("ACCEPTANCE", contract.id, f"{contract.source.file}#{contract.id}",
+                f"{record_id} {reason}; contract of {owner.id}",
+                chronicle.section(contract.source.file, contract.id))
+        elif kind == "assumption" and record_id in assumptions:
+            record = assumptions[record_id]
+            pack.routed.append((record_id, why))
+            add("ASSUMPTION", record_id, f"{record.source.file}#{record_id}", reason,
+                chronicle.section(record.source.file, record_id))
     if not pack.items:
         fresh = index.render(project, report, root)
         add("INDEX", "INDEX", "INDEX.md", "nothing in the question names a record; start from the index", fresh)

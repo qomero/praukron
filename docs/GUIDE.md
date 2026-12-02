@@ -143,6 +143,7 @@ praukron retrieve "why is P1 blocked?"            # only the records that questi
 praukron retrieve T-095                           # one task's neighbourhood
 praukron retrieve T-095 --code                    # then code structure, if CodeGraph is installed
 praukron retrieve T-095 --budget 0                # every record, however large the neighbourhood
+praukron retrieve "where is the ledger rounded?"  # records matched in words, and the code they reference
 ```
 
 `INDEX.md` is written by `compile`. Never edit it: edits are overwritten and
@@ -152,6 +153,15 @@ the index marks as current — and prints each record it needs with its source,
 and how little of the chronicle that was. It loads records up to about 4000
 tokens (`--budget`), most relevant first, and lists the rest as pointers with
 the command that fetches each.
+
+A question in ordinary words that names no identifier is matched against task
+titles, decision titles, acceptance criteria and assumptions; the records it
+matches are loaded, and a `FOUND` section lists them with the files and
+symbols they reference, ranked: exact identifier matches, verified
+references, references at or behind the current commit, active
+implementation, governance context, then historical and indirect ones. Tests
+stay in the list, labelled `TEST`. Matching is by words only: no embeddings
+and no index.
 
 ### Archiving a closed phase
 
