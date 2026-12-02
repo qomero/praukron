@@ -11,12 +11,15 @@ in a decided order (ADR-104, ADR-128):
 4. `task-code-references`: every task-code reference the chronicle records;
 5. `search`: the built-in last fallback search.
 
-This module does not route between them: a question names its source. It
-defines what every answer looks like (`Answer`), what each source can do
+It defines what every answer looks like (`Answer`), what each source can do
 (`SUPPORTS`), whether each is available, how fresh the engine's index is, and
-what the engine can do (`capabilities`). It never refreshes an index, never
-loads the graph library itself (the caller hands in the `engine` module), and
-never writes to the chronicle.
+what the engine can do (`capabilities`). `ask` asks one named source; `route`
+chooses: a task id, a decision id, a file path or an exact `path#symbol` is
+answered from the records and task-code references without asking the graph,
+and any other question walks the sources in order, leaving each that cannot
+answer and recording why. It never refreshes an index, never loads the graph
+library itself (the caller hands in the `engine` module), and never writes to
+the chronicle.
 
 An answer is `complete` only when its source states a basis for that, which is
 recorded with it. A source asked for an operation it lacks answers
@@ -36,6 +39,7 @@ import os
 import re
 import sqlite3
 import subprocess
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence
@@ -80,6 +84,10 @@ UNAVAILABLE = "unavailable"  # the source cannot answer here, such as without an
 STATUSES = (OK, UNSUPPORTED, ABSENT, LOAD_FAILED, CALL_FAILED, UNAVAILABLE)
 
 COMPLETE, PARTIAL, UNKNOWN = "complete", "partial", "unknown"
+
+# The sources that read the engine or its index: "the graph".
+GRAPH = (ENGINE, DEFINITIONS)
+DECISION_ID = re.compile(r"ADR-[0-9]+")
 
 # Freshness of the index.
 FRESH, STALE, INDEXING = "fresh", "stale", "indexing"
@@ -448,7 +456,7 @@ def record_index(root: Path, db: Path, library: Optional[Mapping[str, Any]], hea
     created = previous.get("createdAt") if existed else None
     record["createdAt"] = created if isinstance(created, str) else _iso(record.get("indexedAt"))
     if library:
-        record["library"] = {k: library.get(k) for k in ("version", "abi", "engine_commit")}
+        record["library"] = {k: library.get(k) for k in ("version", "abi", "engine_commit", "schema_version")}
     target = db.parent / search.BUILD_FILE
     try:
         temporary = target.with_name(f".{target.name}.{os.getpid()}.tmp")
@@ -656,6 +664,13 @@ def _ask_references(project: Optional[Callable[[], Any]], source: str, subject: 
     task = loaded.task(subject)
     if task is not None:
         found = [r for r in references if r.task == task.id]
+    elif DECISION_ID.fullmatch(subject):
+        # A decision's code is the code of the tasks it governs or affects.
+        governed = {t.id for t in loaded.tasks if subject in (t.decisions or [])}
+        decision = next((d for d in loaded.decisions if d.id == subject), None)
+        if decision is not None:
+            governed.update(a for a in decision.affects or [] if loaded.task(a) is not None)
+        found = [r for r in references if r.task in governed]
     else:
         path, symbol = refs.parse_target(subject)
         found = [r for r in references if r.artifact is not None and r.repository is None and r.path == path
@@ -683,8 +698,11 @@ def _ask_search(root: Path, subject: str, limit: int, db: Path, revision: Option
 
 
 def render_answer(answer: Answer) -> str:
-    data = answer.as_dict()
-    lines = [f"{data['source']} · {data['operation']} {data['subject']}: {data['status']}"]
+    return _render_answer(answer.as_dict())
+
+
+def _render_answer(data: Dict[str, Any]) -> str:
+    lines =[f"{data['source']} · {data['operation']} {data['subject']}: {data['status']}"]
     if data["engineCommit"]:
         lines.append(f"  engine {data['engineCommit'][:12]} · interface {data['interfaceVersion']}")
     lines.append(f"  indexed revision {data['indexedRevision'] or 'none'} · {data['completeness']}"
@@ -695,3 +713,380 @@ def render_answer(answer: Answer) -> str:
     for note in data["diagnostics"]:
         lines.append(f"  ! {note}")
     return "\n".join(lines) + "\n"
+
+
+# Routing ----------------------------------------------------------------------
+
+# What a question names.
+TASK, DECISION, FILE, SYMBOL, STRUCTURAL = "task", "decision", "file", "symbol", "structural"
+INTENTS = (TASK, DECISION, FILE, SYMBOL, STRUCTURAL)
+_TASK_ID = re.compile(r"T-[A-Za-z0-9.\-]*[A-Za-z0-9]")
+
+# Why a source was left, or that it answered.
+ANSWERED = "answered"
+LEFT_UNSUPPORTED, LEFT_UNAVAILABLE, LEFT_ERROR = "unsupported", "unavailable", "error"
+LEFT_STALE, LEFT_INDEXING, LEFT_INCOMPATIBLE = "stale", "indexing", "incompatible"
+LEFT_EMPTY, LEFT_PARTIAL = "empty", "partial"
+REASONS = (ANSWERED, LEFT_UNSUPPORTED, LEFT_UNAVAILABLE, LEFT_ERROR, LEFT_STALE, LEFT_INDEXING,
+           LEFT_INCOMPATIBLE, LEFT_EMPTY, LEFT_PARTIAL)
+
+# Why an answer is partial.
+NO_MATCH = "no artifact matches the symbol or path the query named"
+INCOMPLETE = "the source says its answer is incomplete"
+UNRESOLVED_EDGE = "a relationship in it is unresolved"
+
+NOT_USED = "graph data was not used"
+
+# Keys under which an answer nests further artifacts (the engine's call trees
+# and references, and the shapes of the other sources).
+_NESTED = ("roots", "children", "targets", "refs", "results", "items")
+_NAME_KEYS = ("qname", "qualifiedName", "symbol", "name")
+_PATH_KEYS = ("path", "file")
+_FILE_LEVEL = "<file level>"
+
+
+def intent(root: Path, subject: str) -> str:
+    """What `subject` names: a task id, a decision id, a file path, an exact
+    `path#symbol`, or anything else (a bare symbol or words), which is
+    structural. Reads nothing but whether the path is a file."""
+    if _TASK_ID.fullmatch(subject):
+        return TASK
+    if DECISION_ID.fullmatch(subject):
+        return DECISION
+    target = subject.replace("\\", "/")
+    path, mark, symbol = target.partition("#")
+    if mark:
+        return SYMBOL if path.strip() and symbol.strip() else STRUCTURAL
+    if "/" in target:
+        return FILE
+    try:
+        return FILE if target.strip() and (root / target).is_file() else STRUCTURAL
+    except (OSError, ValueError):
+        return STRUCTURAL
+
+
+def _dicts(value: Any):
+    """Every mapping in `value`, nested ones included."""
+    if isinstance(value, dict):
+        yield value
+        for inner in value.values():
+            yield from _dicts(inner)
+    elif isinstance(value, list):
+        for inner in value:
+            yield from _dicts(inner)
+
+
+def _is_artifact(item: Any) -> bool:
+    if not isinstance(item, dict):
+        return item is not None
+    return any(isinstance(item.get(k), (str, int)) and item.get(k) != ""
+               for k in _NAME_KEYS + _PATH_KEYS + ("id", "external"))
+
+
+def artifacts(items: Sequence[Any]) -> List[Any]:
+    """The artifacts of an answer: each item that names code, and those nested
+    in it, such as the roots and children of a call tree or the targets and
+    sites of references. A wrapper that names nothing is not one."""
+    found: List[Any] = []
+    for item in items:
+        if isinstance(item, dict):
+            if _is_artifact(item):
+                found.append(item)
+            for key in _NESTED:
+                if isinstance(item.get(key), list):
+                    found.extend(artifacts(item[key]))
+        elif item is not None:
+            found.append(item)
+    return found
+
+
+def artifact_key(item: Any) -> str:
+    """One artifact's identity, so that what a later source adds can be told."""
+    if not isinstance(item, dict):
+        return json.dumps(item, sort_keys=True, default=str)
+    if isinstance(item.get("id"), str) and item["id"]:
+        return item["id"]
+    path = next((item[k] for k in _PATH_KEYS if isinstance(item.get(k), str) and item[k]), "")
+    name = next((item[k] for k in _NAME_KEYS + ("external", "from") if isinstance(item.get(k), str) and item[k]), "")
+    line = item.get("line", item.get("start_line", item.get("lines")))
+    if isinstance(line, list):  # [start, end]: the start, as other sources name a line
+        line = line[0] if line else None
+    if not (path or name):
+        return json.dumps(item, sort_keys=True, default=str)
+    return f"{str(path).replace(chr(92), '/')}#{name}" + (f":{line}" if line not in (None, "") else "")
+
+
+def _matches(item: Any, subject: str, source: str) -> bool:
+    wanted = subject.replace("::", ".").replace("\\", "/").strip()
+    if not isinstance(item, dict):
+        return str(item) == subject
+    for key in _NAME_KEYS:
+        value = item.get(key)
+        if isinstance(value, str):
+            value = value.replace("::", ".")
+            if value == wanted or value.endswith("." + wanted):
+                return True
+    for key in _PATH_KEYS:
+        value = item.get(key)
+        if isinstance(value, str):
+            value = value.replace("\\", "/")
+            if value == wanted or value.endswith("/" + wanted):
+                return True
+    if source == SEARCH:  # a search matches words, not identities
+        text = " ".join(str(item.get(k) or "") for k in ("name", "qualifiedName", "path", "text")).lower()
+        return any(word.lower() in text for word in search._words(subject))
+    return False
+
+
+def _unresolved(item: Any) -> bool:
+    if not isinstance(item, dict):
+        return False
+    external = item.get("external")
+    return ((isinstance(external, str) and bool(external) and external != _FILE_LEVEL)
+            or ("to" in item and item["to"] is None) or item.get("resolved") is False
+            or item.get("unresolved") is True)
+
+
+def _says_incomplete(answer: Answer) -> bool:
+    if answer.completeness == PARTIAL or answer.truncated:
+        return True
+    for item in _dicts(answer.items):
+        if item.get("truncated") is True or item.get("incomplete") is True or item.get("complete") is False:
+            return True
+        more = item.get("more")
+        if isinstance(more, int) and not isinstance(more, bool) and more > 0:
+            return True
+        total, sites = item.get("total"), item.get("refs")
+        if isinstance(total, int) and isinstance(sites, list) and total > len(sites):
+            return True
+    return False
+
+
+def partial_reasons(answer: Answer, found: Sequence[Any], subject: str) -> List[str]:
+    """Why a non-empty answer is partial; none when it is whole."""
+    reasons = []
+    if not any(_matches(item, subject, answer.source) for item in found):
+        reasons.append(NO_MATCH)
+    if _says_incomplete(answer):
+        reasons.append(INCOMPLETE)
+    if any(_unresolved(item) for item in found):
+        reasons.append(UNRESOLVED_EDGE)
+    return reasons
+
+
+def _library_info(root: Path, api: Any) -> Optional[Mapping[str, Any]]:
+    if api is None:
+        return None
+    try:
+        where = api.locate(root)
+        if where.missing or not where.present:
+            return None
+        return api.load(where.path).info
+    except Exception:  # `ask` reports the fault when the engine is asked
+        return None
+
+
+def _graph_gate(root: Path, db: Path, api: Any, state: Dict[str, Any]) -> Optional[tuple]:
+    """Why the index cannot be used, as (reason, detail); None when it can.
+    Reads the index's freshness and schema once per walk; refreshes nothing."""
+    if "index" not in state:
+        info = _library_info(root, api) or recorded_engine(root, db).get("info")
+        state["info"] = info if isinstance(info, Mapping) else None
+        state["index"] = index_state(root, db, capabilities(state["info"]))
+        state["schema"] = _schema(db) if db.is_file() else None
+    index = state["index"]
+    freshness = index["freshness"]
+    if freshness == STALE:
+        return LEFT_STALE, index["reason"]
+    if freshness == INDEXING:
+        return LEFT_INDEXING, index["reason"]
+    if freshness == UNAVAILABLE:
+        return LEFT_UNAVAILABLE, index["reason"]
+    expected = (state["info"] or {}).get("schema_version")
+    if expected is not None and state["schema"] is not None and str(expected) != str(state["schema"]):
+        return LEFT_INCOMPATIBLE, (f"the index has schema {state['schema']}; the graph library reads "
+                                   f"schema {expected}")
+    return None
+
+
+def _step(source: str, operation: str) -> Dict[str, Any]:
+    return {"source": source, "order": ORDER.index(source) + 1, "operation": operation, "called": False,
+            "status": None, "reason": None, "detail": None, "latencyMs": 0.0, "outputBytes": 0,
+            "total": 0, "added": 0, "addedArtifacts": []}
+
+
+def _measure(step: Dict[str, Any], answer: Answer, elapsed: float, seen: Dict[str, None],
+             limit: int) -> List[Any]:
+    step["called"], step["status"] = True, answer.status
+    step["latencyMs"] = round(max(elapsed, 0.0) * 1000, 3)
+    step["outputBytes"] = (len(json.dumps(answer.items, ensure_ascii=False, default=str).encode("utf-8"))
+                           if answer.items else 0)
+    found = artifacts(answer.items)
+    keys = list(dict.fromkeys(artifact_key(item) for item in found))
+    new = [key for key in keys if key not in seen]
+    seen.update((key, None) for key in new)
+    step["total"], step["added"], step["addedArtifacts"] = len(keys), len(new), new[:limit]
+    if answer.status != OK:
+        step["reason"] = LEFT_ERROR if answer.status == CALL_FAILED else LEFT_UNAVAILABLE
+        step["detail"] = "; ".join(answer.diagnostics) or None
+    return found
+
+
+def route(root: Path, operation: str, subject: str, *, limit: int = 20, engine_api: Any = None,
+          project: Optional[Callable[[], Any]] = None, db: Optional[Path] = None,
+          clock: Callable[[], float] = time.perf_counter) -> Dict[str, Any]:
+    """Choose the source of an answer, and say how it was chosen.
+
+    A task id, a decision id, a file path or an exact `path#symbol` is answered
+    from the records and the task-code references; the graph is not asked.
+    Anything else walks the sources in the decided order. A source that lacks
+    the operation, cannot be used, fails, reads a stale or incompatible index,
+    or finds nothing is left and the next is asked; the built-in search is the
+    last, asked to search. A non-empty answer that matches what was named,
+    says it is whole and leaves no relationship unresolved ends the walk; any
+    other non-empty answer is partial and the walk goes on. Each source asked
+    is recorded with why it was left, its latency, its output size and the
+    artifacts it added. Never raises for a fault in a source and never
+    refreshes an index."""
+    if operation not in OPERATIONS:
+        raise ValueError(f"unknown operation {operation!r}; the operations are {', '.join(OPERATIONS)}")
+    db = index_path(root) if db is None else db
+    loaded: Dict[str, Any] = {}
+
+    def chronicle() -> Any:
+        if "project" not in loaded:
+            loaded["project"] = project()  # type: ignore[misc]
+        return loaded["project"]
+
+    reader = None if project is None else chronicle
+    kind = intent(root, subject)
+    result: Dict[str, Any] = {
+        "routed": True, "operation": operation, "subject": subject, "intent": kind, "order": list(ORDER),
+        "steps": [], "answeredBy": None, "partial": False, "partialReasons": [], "graphAsked": False,
+        "graphUsed": False, "note": None, "answer": None,
+    }
+    steps: List[Dict[str, Any]] = result["steps"]
+    seen: Dict[str, None] = {}
+    if kind != STRUCTURAL:
+        target = subject if kind in (TASK, DECISION) else subject.replace("\\", "/")
+        step = _step(REFERENCES, REFERENCES_OP)
+        started = clock()
+        try:
+            answer = _ask_references(reader, REFERENCES, target, limit, None)
+        except Exception as error:  # a fault in a source never ends the command
+            answer = normalize(REFERENCES, REFERENCES_OP, target, status=UNAVAILABLE,
+                               diagnostics=[f"{REFERENCES} failed: {_one_line(error)}"])
+        found = _measure(step, answer, clock() - started, seen, limit)
+        if answer.status == OK:
+            step["reason"] = ANSWERED if found else LEFT_EMPTY
+        steps.append(step)
+        result.update(answeredBy=REFERENCES if found and answer.status == OK else None,
+                      answer=answer.as_dict(), record=_record(reader, kind, target),
+                      note=f"a {kind} is answered from the records and task-code references; "
+                           f"the graph was not asked, so {NOT_USED}")
+        return result
+
+    state: Dict[str, Any] = {}
+    chosen: Optional[Answer] = None
+    first_partial: Optional[tuple] = None
+    last: Optional[Answer] = None
+    for source in ORDER:
+        op = SEARCH_OP if source == SEARCH else operation  # the last resort searches
+        step = _step(source, op)
+        steps.append(step)
+        if op not in SUPPORTS[source]:
+            step.update(status=UNSUPPORTED, reason=LEFT_UNSUPPORTED,
+                        detail=unsupported(source, op, subject).diagnostics[0])
+            continue
+        if source in GRAPH:
+            try:
+                gate = _graph_gate(root, db, engine_api, state)
+            except Exception as error:  # reading the index's state never ends the command
+                gate = (LEFT_ERROR, _one_line(error))
+            if "index" in state:
+                step["freshness"] = state["index"]["freshness"]
+            if gate is not None:
+                step.update(status=UNAVAILABLE, reason=gate[0], detail=redact(gate[1]))
+                continue
+            result["graphAsked"] = True
+        started = clock()
+        answer = ask(root, source, op, subject, limit=limit, engine_api=engine_api, project=reader, db=db)
+        found = _measure(step, answer, clock() - started, seen, limit)
+        last = answer
+        if answer.status != OK:
+            continue
+        if not found:
+            step["reason"] = LEFT_EMPTY
+            continue
+        why = partial_reasons(answer, found, subject)
+        if why:
+            step.update(reason=LEFT_PARTIAL, detail="; ".join(why))
+            step["partialBecause"] = why
+            if first_partial is None:
+                first_partial = (answer, why)
+            continue
+        step["reason"] = ANSWERED
+        chosen = answer
+        break
+
+    if chosen is not None:
+        final: Optional[Answer] = chosen
+    elif first_partial is not None:
+        final = first_partial[0]
+        result.update(partial=True, partialReasons=list(first_partial[1]))
+    else:
+        final = last
+    answered = final.source if final is not None and (chosen is not None or first_partial is not None) else None
+    result.update(answeredBy=answered, graphUsed=answered in GRAPH,
+                  answer=final.as_dict() if final is not None else None)
+    if answered == SEARCH:
+        result["note"] = f"{NOT_USED}: no graph source answered, so the built-in search answered"
+    elif answered is None:
+        result["note"] = f"{NOT_USED}: no source answered"
+    elif answered not in GRAPH:
+        result["note"] = f"{NOT_USED}: no graph source answered, so {answered} answered"
+    return result
+
+
+def _record(reader: Optional[Callable[[], Any]], kind: str, target: str) -> Optional[Dict[str, Any]]:
+    """The task or decision a question names, as its record states it."""
+    if reader is None or kind not in (TASK, DECISION):
+        return None
+    try:
+        loaded = reader()
+        if kind == TASK:
+            found = loaded.task(target)
+        else:
+            found = next((d for d in loaded.decisions if d.id == target), None)
+    except Exception:  # the answer already carries the fault
+        return None
+    if found is None:
+        return {"kind": kind, "id": target, "missing": True}
+    return {"kind": kind, "id": found.id, "title": found.title, "status": found.status}
+
+
+def render_route(result: Dict[str, Any]) -> str:
+    head = f"Routed {result['operation']} {result['subject']} · {result['intent']}: "
+    if result["answeredBy"]:
+        head += f"answered by {result['answeredBy']}" + (" (partial)" if result["partial"] else "")
+    else:
+        head += "no source answered"
+    lines = [head]
+    record = result.get("record")
+    if record and not record.get("missing"):
+        lines.append(f"  {record['id']} {record['title']} · {record['status']}")
+    width = max(len(name) for name in ORDER)
+    for step in result["steps"]:
+        line = f"  {step['order']} {step['source'].ljust(width)}  {step['reason']}"
+        if step.get("detail"):
+            line += f": {step['detail']}"
+        if step["called"]:
+            line += (f" · {step['latencyMs']} ms · {step['outputBytes']} B · {step['total']} artifacts, "
+                     f"{step['added']} added")
+        lines.append(line)
+    if result["note"]:
+        lines.append(f"  {result['note']}")
+    text = "\n".join(lines) + "\n"
+    if result["answer"] is not None:
+        text += _render_answer(result["answer"])
+    return text

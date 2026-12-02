@@ -661,6 +661,7 @@ praukron engine map src/billing/invoice.py#Invoice.total --json   # a symbol's t
 praukron engine impact T-BILL-02  # what the task's change runs into, to depth 2
 praukron engine impact T-BILL-02 --depth 1 --exact --json   # direct callers, exact edges only
 praukron engine search invoice total   # ranked symbols; ripgrep or a scan where no index can answer
+praukron engine query callers Invoice.total   # routed: the sources in order, each one asked shown
 praukron engine query callers Invoice.total --source engine   # one named source, one question
 ```
 
@@ -827,6 +828,17 @@ version when the source is the engine, the indexed revision, a status, its
 completeness and whether `--limit` cut it. A source that lacks the operation
 says `unsupported`; a missing or failing library says `absent`,
 `load-failed` or `call-failed`. The command exits 0 either way.
+
+Leave out `--source` and the query is routed. A task id, a decision id, a
+file path or `path#symbol` is answered from the records and task-code
+references, and the graph is not asked. A bare symbol or words walk the
+sources in order: a source that lacks the operation, has no usable library,
+fails, reads a stale or incompatible index, or finds nothing is left, and the
+next is asked. An answer that names nothing matching what you asked, says it
+is cut, or leaves a call unresolved is *partial*, and the walk goes on; a
+whole answer ends it. The result lists each source asked, why it was left,
+its latency, its output size and what it added, and says so when graph data
+was not used because only the built-in search answered.
 
 #### What the figures mean
 
