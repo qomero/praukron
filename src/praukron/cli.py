@@ -1088,6 +1088,9 @@ def build_parser() -> argparse.ArgumentParser:
                     "Reads the compiled references only and writes nothing.")
     compare.add_argument("task", help="a T- task id")
     compare.add_argument("--json", action="store_true")
+    compare.add_argument("--every-artifact", action="store_true",
+                         help="when one side records nothing, list each artifact of the other side "
+                              "instead of one finding with their count")
     compare.set_defaults(handler=scope_compare.command)
     extend = scope_commands.add_parser(
         "extend", help="ask for a wider scope: planned references, proposed until authorized")

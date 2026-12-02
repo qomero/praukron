@@ -420,6 +420,8 @@ _VI.update({
     'Unresolved attribution': 'Chưa xác định được công việc thực hiện',
     'Insufficient scope information': 'Không đủ thông tin phạm vi',
     'Potential indirect impact': 'Có thể ảnh hưởng gián tiếp', 'Violates': 'Vi phạm',
+    'Observed artifacts not compared': 'Thành phần ghi nhận thực tế chưa được so sánh',
+    'Planned artifacts not compared': 'Thành phần dự kiến chưa được so sánh',
     'Each file and symbol a task references, with its earlier paths, the tasks that reference it and their decisions.':
         'Mỗi tệp và ký hiệu được công việc tham chiếu, kèm đường dẫn trước đây, các công việc tham chiếu đến nó và quyết định của chúng.',
     'and {count} more': 'và {count} công việc khác',

@@ -100,8 +100,16 @@ def _file(key: Key) -> Key:
     return (key[0], key[1], None)
 
 
-def compare(project: Project, task_id: str, references: list[Reference] | None = None) -> dict:
-    """The comparison of one task's current planned and observed references."""
+def compare(project: Project, task_id: str, references: list[Reference] | None = None, *,
+            every_artifact: bool = False) -> dict:
+    """The comparison of one task's current planned and observed references.
+
+    When the task records no planned scope, or nothing observed, the side that
+    has references cannot be compared at all. Unless `every_artifact` is
+    given, that side is then one `insufficient-scope-information` finding with
+    `notCompared` (`side` and `count`), not one finding per artifact: the
+    compiled model and the dashboard stay bounded by the comparable work.
+    Every other kind is always reported per artifact."""
     every = compiler.compiled_references(project) if references is None else references
     superseded = refs.replaced_by(every)
     held = [r for r in every if r.task == task_id and refs.is_current(r, superseded)]
@@ -224,6 +232,8 @@ def compare(project: Project, task_id: str, references: list[Reference] | None =
 
     findings.sort(key=lambda f: (_sort_key((f["artifact"].get("repository"), f["artifact"].get("path"),
                                             f["artifact"].get("symbol"))), _ORDER[f["kind"]]))
+    if not every_artifact and (not has_plan or not observed):
+        findings = _collapsed(findings, "observed" if not has_plan else "planned")
     counts = {kind: 0 for kind, _ in KINDS}
     for finding in findings:
         counts[finding["kind"]] += 1
@@ -236,6 +246,20 @@ def compare(project: Project, task_id: str, references: list[Reference] | None =
         "deviations": sum(1 for f in findings if f["deviation"]),
         "extensions": extensions(every, task_id, superseded),
     }
+
+
+def _collapsed(findings: list[dict], side: str) -> list[dict]:
+    """The per-artifact insufficient findings of one side, as one finding for the task."""
+    kind = "insufficient-scope-information"
+    held = [f for f in findings if f["kind"] == kind]
+    if not held:
+        return findings
+    reason = ("the task records no planned scope to compare with" if side == "observed"
+              else "no observed scope is recorded for the task: its change has not been captured")
+    one = {"kind": kind, "label": LABELS[kind], "deviation": True, "artifact": {},
+           "reason": f"{reason}; {len(held)} {side} artifact{'' if len(held) == 1 else 's'} not compared",
+           "planned": [], "observed": [], "notCompared": {"side": side, "count": len(held)}}
+    return [one] + [f for f in findings if f["kind"] != kind]
 
 
 def _deletion_reason(exact: list[Reference], named: list[Reference]) -> str:
@@ -319,7 +343,8 @@ def render(result: dict) -> str:
     lines = [f"{result['task']} — planned {result['planned']}, observed {result['observed']}: "
              f"{len(result['findings'])} findings, {result['deviations']} of them deviations from the plan"]
     for finding in result["findings"]:
-        line = f"  {finding['label']}: {_name(finding['artifact'])} — {finding['reason']}"
+        line = (f"  {finding['label']}: {_name(finding['artifact'])} — {finding['reason']}" if finding["artifact"]
+                else f"  {finding['label']}: {finding['reason']}")
         ids = [r["id"] for r in finding["planned"]] + [r["id"] for r in finding["observed"]]
         if ids:
             line += f" ({', '.join(ids)})"
@@ -351,7 +376,7 @@ def command(root, args) -> int:
         else:
             print(f"error: {message}", file=sys.stderr)
         return 1
-    result = compare(project, args.task)
+    result = compare(project, args.task, every_artifact=getattr(args, "every_artifact", False))
     if args.json:
         print(json.dumps(result, indent=2))
     else:

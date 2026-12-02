@@ -1203,7 +1203,7 @@ current observed record of the task with the same relation is counted in
 range already captured, adds only what is new.
 
 **Planned scope compared with observed scope.** `praukron scope compare <task>
-[--json]` reads the task's current references and reports each artifact they
+[--json] [--every-artifact]` reads the task's current references and reports each artifact they
 name, at most once, under exactly one kind. It writes nothing, and the
 compiled model carries the same answer under `scope`, keyed by task, for every
 task with at least one authored reference.
@@ -1228,6 +1228,14 @@ finding gives its `kind`, `label`, `artifact`, `reason`, the `planned` and
 `observed` records it rests on, and `deviation` (false only for an expected
 modification). Findings are ordered by artifact, so the same records give the
 same answer.
+
+When the task records no planned scope, or nothing observed, the other side
+cannot be compared at all. Its artifacts are then one
+`insufficient-scope-information` finding for the task, with no `artifact` and
+`notCompared` giving the `side` (`observed` or `planned`) and the `count` of
+artifacts not compared, so the compiled model and the dashboard grow with the
+comparable work only. `--every-artifact` lists each of them instead, as its
+own finding. Every other kind is always reported per artifact.
 
 A difference is a deviation, never a violation by itself. A finding carries
 `violation` only when it cites what the change breaks: the task's planned

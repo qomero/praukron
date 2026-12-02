@@ -2001,6 +2001,11 @@ class CodeIndex:
         for finding in found:
             artifact = finding["artifact"]
             name = f"<code>{esc(_artifact_text(artifact.get('path'), artifact.get('symbol')))}</code>"
+            if "notCompared" in finding:
+                # One side records nothing: the other side's artifacts are counted, not listed.
+                side = finding["notCompared"]["side"]
+                name = ("Observed artifacts not compared" if side == "observed"
+                        else "Planned artifacts not compared") + f' <code>{finding["notCompared"]["count"]}</code>'
             if artifact.get("repository"):
                 name += f' <span class="note">{esc(i18n.verbatim(artifact["repository"]))}</span>'
             records = " ".join(f"<code>{esc(r['id'])}</code>" for r in finding["planned"] + finding["observed"])

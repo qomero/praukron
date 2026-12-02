@@ -81,15 +81,19 @@ class ScopeCase(FixtureCase):
         self.code.write_text(text, encoding="utf-8")
         self.project = compiler.load(self.root)
 
-    def compare(self, task: str = "T-TWO") -> dict:
-        return scope_compare.compare(compiler.load(self.root), task)
+    def compare(self, task: str = "T-TWO", **options) -> dict:
+        return scope_compare.compare(compiler.load(self.root), task, **options)
 
-    def kinds(self, task: str = "T-TWO") -> dict[str, str]:
+    def kinds(self, task: str = "T-TWO", **options) -> dict[str, str]:
         found: dict[str, str] = {}
-        for finding in self.compare(task)["findings"]:
+        for finding in self.compare(task, **options)["findings"]:
             self.assertNotIn(name(finding), found, "an artifact is reported once")
             found[name(finding)] = finding["kind"]
         return found
+
+    def page(self, lang: str | None = None) -> str:
+        project = compiler.load(self.root)
+        return dashboard.render(project, analytics.report(project), compiler.as_json(project), lang=lang)
 
     def run_cli(self, *argv: str, stdin: str | None = None) -> tuple[int, str]:
         out = io.StringIO()
@@ -154,15 +158,50 @@ class TestComparison(ScopeCase):
     def test_one_empty_side_is_insufficient_scope_information(self) -> None:
         self.write("# Code references\n\n" + planned("CR-T-TWO-01", "src/a.py")
                    + "\n" + planned("CR-T-TWO-02", "src/x.py", Repository="other-repo"))
-        result = self.compare()
-        self.assertEqual(self.kinds(), {"src/a.py": "insufficient-scope-information",
-                                        "src/x.py": "insufficient-scope-information"})
+        result = self.compare(every_artifact=True)
+        self.assertEqual(self.kinds(every_artifact=True), {"src/a.py": "insufficient-scope-information",
+                                                           "src/x.py": "insufficient-scope-information"})
         self.assertIn("not been captured", result["findings"][0]["reason"])
         self.write("# Code references\n\n" + observed("CR-T-TWO-01", "src/a.py"))
-        self.assertEqual(self.kinds(), {"src/a.py": "insufficient-scope-information"})
-        self.assertIn("no planned scope", self.compare()["findings"][0]["reason"])
+        self.assertEqual(self.kinds(every_artifact=True), {"src/a.py": "insufficient-scope-information"})
+        self.assertIn("no planned scope", self.compare(every_artifact=True)["findings"][0]["reason"])
         # A task with no references has nothing to compare.
         self.assertEqual(self.compare("T-THREE")["findings"], [])
+
+    def test_an_empty_side_is_one_finding_with_a_count_not_one_per_artifact(self) -> None:
+        many = 40
+        # Nothing planned: forty observed files, one unresolved, one only read.
+        self.write("# Code references\n\n" + "\n".join(
+            [observed(f"CR-T-TWO-{i + 1:02d}", f"src/m{i:02d}.py") for i in range(many)]
+            + [observed("CR-T-TWO-41", "src/shared.py", Lifecycle="unresolved", Verification="unverified"),
+               observed("CR-T-TWO-42", "src/f.py", Relation="reads", Source="static_analysis")]))
+        result = self.compare()
+        insufficient = [f for f in result["findings"] if f["kind"] == "insufficient-scope-information"]
+        self.assertEqual(len(insufficient), 1)
+        self.assertEqual(insufficient[0]["notCompared"], {"side": "observed", "count": many})
+        self.assertEqual((insufficient[0]["artifact"], insufficient[0]["observed"]), ({}, []))
+        # Every other kind stays per artifact, and the findings are bounded by them.
+        self.assertEqual(sorted(f["kind"] for f in result["findings"]),
+                         ["insufficient-scope-information", "potential-indirect-impact", "unresolved-attribution"])
+        self.assertEqual(len(self.compare(every_artifact=True)["findings"]), many + 2)
+        compiled = compiler.as_json(compiler.load(self.root))["scope"]["T-TWO"]
+        self.assertEqual(compiled, result)
+        self.assertLess(len(json.dumps(compiled)), 3000)
+        page = self.page()
+        self.assertEqual(page.count('data-scope-kind="insufficient-scope-information"'), 1)
+        self.assertIn("Observed artifacts not compared <code>40</code>", page)
+        # Nothing observed: one finding with the count of planned artifacts.
+        self.write("# Code references\n\n" + "\n".join(
+            planned(f"CR-T-TWO-{i + 1:02d}", f"src/m{i:02d}.py") for i in range(many)))
+        self.assertEqual([(f["kind"], f["notCompared"]) for f in self.compare()["findings"]],
+                         [("insufficient-scope-information", {"side": "planned", "count": many})])
+        self.assertIn("Planned artifacts not compared <code>40</code>", self.page())
+        # The command line lists each artifact on request.
+        code, text = self.run_cli("scope", "compare", "T-TWO")
+        self.assertEqual((code, text.count("insufficient scope information")), (0, 1))
+        self.assertIn("40 planned artifacts not compared", text)
+        _, text = self.run_cli("scope", "compare", "T-TWO", "--every-artifact")
+        self.assertEqual(text.count("insufficient scope information"), many)
 
     def test_a_replaced_or_withdrawn_reference_is_not_compared(self) -> None:
         self.write(CODE + "\n" + planned("CR-T-TWO-17", "src/c.py", Replaces="CR-T-TWO-09",
@@ -331,10 +370,6 @@ class TestExtension(ScopeCase):
 
 class TestDashboard(ScopeCase):
     """AC-T-CIL-SCOPE-04-04."""
-
-    def page(self, lang: str | None = None) -> str:
-        project = compiler.load(self.root)
-        return dashboard.render(project, analytics.report(project), compiler.as_json(project), lang=lang)
 
     def test_code_references_section_lists_the_deviations_with_their_kinds(self) -> None:
         text = record(self.page(), "T-TWO")

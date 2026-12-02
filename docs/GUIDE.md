@@ -1241,6 +1241,8 @@ scope deviation (a symbol changed in a file whose plan names only other
 symbols), unresolved attribution, insufficient scope information (nothing to
 compare one side with) and potential indirect impact (observed as read or
 affected, not changed). `--json` gives each finding's records and reason. A
+task with no plan, or nothing captured, gets one finding that counts the
+artifacts not compared; `--every-artifact` lists them. A
 deviation is information, not a verdict: it is called a violation only when it
 cites what it breaks, an ACCEPTED ADR by which the owner rejected that change.
 The task's Code References section in the dashboard lists the same deviations.
