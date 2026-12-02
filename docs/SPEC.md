@@ -288,6 +288,37 @@ instead, by source, size and the command that fetches it, so the cut is a clean
 prefix and nothing relevant goes unmentioned. For each task the question
 names, the pack also carries the task's code references (§2.9), as `context
 <task>` does, outside the budget.
+
+A question is also matched in words, from the compiled model only, against
+task titles, decision titles, acceptance criteria and assumptions (routing
+words such as "task", "phase" and "blocked" do not count, and neither do the
+parts of an identifier, a path, a `path#symbol` or a dotted name the question
+names, so a question that only names records answers as it did before). The records it
+matches at least half as well as the best match are loaded after the ones it
+names, up to six, and the pack's `found` lists every matched record with the
+files and symbols the records reach (a task's references; a decision's
+governed and affected tasks'; a criterion's task's; an assumption's tasks'),
+and any reference whose path, `path#symbol` or qualified symbol the question
+names. Each result has the first rank that applies: `exact` (the question
+names its identifier, path or qualified symbol), `verified` (a current
+reference with `Verification: verified`), `revision` (a current reference
+whose `Revision` is the head commit or its ancestor; Git is asked only inside
+a working tree, at most twenty revisions), `active` (an open task, or a
+current reference of one or with `Lifecycle: active`), `governance` (a
+decision in force, a criterion, an assumption), then `historical` (closed
+tasks, superseded or withdrawn references, decisions not in force, and tasks
+reached only through another record). Within a rank records come before
+code, the better word match first, then kind and identifier, so the order is
+deterministic. A code result carries a `role`: `test` by its `Class`, or,
+when unclassified, by its path (a `test`, `tests`, `__tests__` or `spec`
+directory, `test_*`, `*_test`, `*.test.*`, `*.spec.*`, `conftest.py`);
+otherwise its class or `production`. Tests are never dropped. `found` holds
+the first 25 results, the total and how many more there are; the text
+prints them under `FOUND`. Both appear only when the question reaches past
+the identifiers the routing resolves — a word match, a named criterion or
+assumption, or a named path or symbol — so a question the routing alone
+answers returns what it did before. It uses the standard library only: no
+embeddings, no vector store, no search index.
 It writes nothing and consults no model.
 
 `praukron context <task>` returns the task packet as JSON: the task with its
