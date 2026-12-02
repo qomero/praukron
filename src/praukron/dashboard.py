@@ -2046,8 +2046,25 @@ _BOOT = """(function () {
 })();"""
 
 
+def code_sources(view: dict | None) -> str:
+    """The sources of structural answers, in the order they are asked, and the
+    index's freshness, as `praukron engine status` reports them; the library
+    is never loaded here, so the engine is shown as recorded at the last index."""
+    if not view:
+        return ''
+    rows = ''.join(
+        f'<li><b>{esc(r["source"])}</b> {"available" if r["available"] else "unavailable"}'
+        + (f' · {esc(r["version"])}' if r.get("version") else '')
+        + (f' · {esc(r["reason"])}' if r.get("reason") else '') + '</li>' for r in view["sources"])
+    index = view["index"]
+    return ('<details class="group" id="code-sources"><summary>Code sources</summary><ol>' + rows + '</ol>'
+            f'<p>Index <b>{esc(index["freshness"])}</b>: {esc(index["reason"])} · revision '
+            f'{esc(index["revision"] or "unknown")} · created {esc(index["createdAt"] or "unknown")} · '
+            f'refreshed {esc(index["refreshedAt"] or "unknown")}</p></details>')
+
+
 def render(project: Project, report: Report, compiled: dict, interactive: bool = False,
-           reviewer: str = "", lang: str | None = None) -> str:
+           reviewer: str = "", lang: str | None = None, sources: dict | None = None) -> str:
     """Lay out the compiled project. Every selection — what is in flight, what
     blocks, which gate is next, which domain a task belongs to — was made by
     analytics and arrives in `compiled`; nothing here decides it (ADR-045)."""
@@ -2883,6 +2900,7 @@ def render(project: Project, report: Report, compiled: dict, interactive: bool =
                   + '<details class="group" id="code-artifacts"><summary>Code artifacts</summary>'
                   + '<p class="note">Each file and symbol a task references, with its earlier paths, the tasks that reference it and their decisions.</p>'
                   + (artifact_records or '<p>No file or symbol is referenced.</p>') + '</details>'
+                  + code_sources(sources)
                   + operations_panel
                   + '<details class="group" id="panel-execution"><summary>Execution diagnostics</summary>'
                   + failures_section + '<h2>Obstacles</h2><ul class="plain xf-list">'

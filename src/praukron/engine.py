@@ -28,7 +28,8 @@ The index is derived output, like `.praukron/compiled/`: the library's SQLite
 store at `.praukron/engine/graph.db`, in a directory whose own `.gitignore`
 ignores everything in it. It is never authority. Nothing that validates,
 compiles, or answers `context` or `retrieve` reads it, no record cites it, and
-it is safe to delete.
+it is safe to delete. While `index` runs, `indexing.json` beside the store
+names its process, so that status reads the index as being indexed.
 
 Standard library only.
 """
@@ -51,6 +52,7 @@ ABI_VERSION = 1
 LIBRARY_DIR = f"{layout.HOME_DIR}/lib"
 INDEX_DIR = f"{layout.HOME_DIR}/engine"
 INDEX_FILE = "graph.db"
+INDEXING_FILE = "indexing.json"
 SOURCE = "graph-library"
 
 _SYMBOLS = (
@@ -305,15 +307,24 @@ def index(library: Library, root: Path, full: bool = False) -> Dict[str, Any]:
     that also holds other repositories (nested ones, or a moved checkout) goes
     through `index`, which is incremental unless `full` is set.
     """
-    ensure_index_dir(root)
-    with library.open(index_path(root)) as store:
-        repos = store.repos()
-        own = [r for r in repos if _same(r.get("root"), root)]
-        if own and not full and len(repos) == 1:
-            action, stats = "refreshed", store.refresh(root, str(own[0].get("name")))
-        else:
-            action, stats = "indexed", store.index([root], full=full or not repos)
-        status = store.status()
+    directory = ensure_index_dir(root)
+    # While the run lasts, status reads the index as `indexing`.
+    marker = directory / INDEXING_FILE
+    marker.write_text(json.dumps({"pid": os.getpid()}) + "\n", encoding="utf-8")
+    try:
+        with library.open(index_path(root)) as store:
+            repos = store.repos()
+            own = [r for r in repos if _same(r.get("root"), root)]
+            if own and not full and len(repos) == 1:
+                action, stats = "refreshed", store.refresh(root, str(own[0].get("name")))
+            else:
+                action, stats = "indexed", store.index([root], full=full or not repos)
+            status = store.status()
+    finally:
+        try:
+            marker.unlink()
+        except OSError:
+            pass
     return {"action": action, "root": str(root), "index": str(index_path(root)), "stats": stats, "status": status}
 
 
@@ -357,10 +368,15 @@ def _probe(root: Path) -> Dict[str, Any]:
     return state
 
 
-def command(root: Path, args: Any) -> int:
+# What `status` adds about the sources: given the state and the library's info
+# (None without a library), the fields to add and the lines to print.
+Report = Callable[[Dict[str, Any], Optional[Dict[str, Any]]], "tuple[Dict[str, Any], List[str]]"]
+
+
+def command(root: Path, args: Any, report: Optional[Report] = None) -> int:
     """`praukron engine status|index|export`. Never raises for a library fault."""
     try:
-        return _command(root, args)
+        return _command(root, args, report)
     except EngineError as error:
         print(f"praukron engine {args.action}: {error}", file=sys.stderr)
         return 1
@@ -369,22 +385,34 @@ def command(root: Path, args: Any) -> int:
         return 1
 
 
-def _command(root: Path, args: Any) -> int:
+def _extend(state: Dict[str, Any], info: Optional[Dict[str, Any]], report: Optional[Report]) -> List[str]:
+    if report is None:
+        return []
+    extra, lines = report(state, info)
+    # Added beside the fields callers already read, never into them.
+    state.update({k: v for k, v in extra.items() if k not in state})
+    return lines
+
+
+def _command(root: Path, args: Any, report: Optional[Report] = None) -> int:
     state = _probe(root)
     if state.get("error"):
         raise EngineError(state["error"])
     if not state["present"]:
         where = locate(root)
+        lines = _extend(state, None, report) if args.action == "status" else []
         if args.action == "status" and args.json:
             print(json.dumps(state, indent=2))
         else:
             # Export keeps standard output for the JSON document alone.
             stream = sys.stderr if args.action == "export" else sys.stdout
             print(_absent_message(where), file=stream)
+            for line in lines:
+                print(line)
         return 0
     library = load(Path(state["path"]))
     if args.action == "status":
-        return _status(root, library, state, args.json)
+        return _status(root, library, state, args.json, report)
     if args.action == "index":
         result = index(library, root, full=args.full)
         if args.json:
@@ -396,11 +424,13 @@ def _command(root: Path, args: Any) -> int:
     return _write_export(root, document, args.output)
 
 
-def _status(root: Path, library: Library, state: Dict[str, Any], as_json: bool) -> int:
+def _status(root: Path, library: Library, state: Dict[str, Any], as_json: bool,
+            report: Optional[Report] = None) -> int:
     state["library"] = library.summary()
     if state["index"]["present"]:
         with library.open(index_path(root)) as store:
             state["index"]["status"] = store.status()
+    lines = _extend(state, library.info, report)
     if as_json:
         print(json.dumps(state, indent=2))
         return 0
@@ -417,6 +447,8 @@ def _status(root: Path, library: Library, state: Dict[str, Any], as_json: bool) 
     else:
         print(f"  index           none yet; `praukron engine index` writes {index_state['path']}")
     print("  authority       none: the index is derived output and no record depends on it")
+    for line in lines:
+        print(line)
     return 0
 
 

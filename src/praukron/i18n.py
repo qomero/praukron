@@ -404,7 +404,7 @@ _VI.update({
     'a response records who gave it as the active': 'phản hồi ghi nhận người gửi bằng tài khoản đang đăng nhập qua',
     # Task-code references in the task list, task detail and Audit (SPEC §2.9).
     'Files': 'Tệp', 'Symbols': 'Ký hiệu',
-    'Code references': 'Tham chiếu mã', 'Code artifacts': 'Các thành phần mã', 'Code artifact': 'Thành phần mã',
+    'Code references': 'Tham chiếu mã', 'Code artifacts': 'Các thành phần mã', 'Code sources': 'Các nguồn mã', 'Index': 'Chỉ mục', 'Code artifact': 'Thành phần mã',
     'Planned files': 'Tệp dự kiến', 'Planned symbols': 'Ký hiệu dự kiến',
     'Observed files': 'Tệp ghi nhận thực tế', 'Observed symbols': 'Ký hiệu ghi nhận thực tế',
     'Other references': 'Tham chiếu khác', 'Artifact': 'Thành phần', 'Relation': 'Quan hệ',
