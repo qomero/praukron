@@ -71,9 +71,22 @@ def _stem(word: str) -> str:
     return word
 
 
+# What a question names rather than says: record identifiers (`T-GRAPH-SEARCH-01`,
+# `ADR-12`, `AC-T-1-01`, `A-3`, `R-7`, `P4`, `Gate G1`), and paths, `path#symbol`
+# and dotted names (`src/a.py`, `Core.run`). Their parts are never ordinary
+# words: a task id must not pull in every record that shares a word with it.
+_NAMED = re.compile(
+    r"\S*[/#\\]\S*"                                   # a path, or path#symbol
+    r"|\b[A-Za-z_]\w*(?:\.\w+)+\b"                     # a file name or a dotted symbol
+    r"|\b[A-Z][A-Z0-9]*-[A-Za-z0-9.\-]*[A-Za-z0-9]\b"  # a record identifier
+    r"|\bP\d+\b"                                       # a phase
+    r"|\b[Gg]ate\s+(?=[a-z\-]*[0-9A-Z])[A-Za-z0-9\-]+")  # a gate
+
+
 def terms(query: str) -> list[str]:
-    """The question's content words, stemmed, in the order it names them."""
-    found = (_stem(w.lower()) for w in _WORD.findall(query))
+    """The question's ordinary words, stemmed, in the order it names them:
+    identifiers, paths and symbols it names are left out first."""
+    found = (_stem(w.lower()) for w in _WORD.findall(_NAMED.sub(" ", query)))
     return list(dict.fromkeys(w for w in found if len(w) >= 3 and w not in _STOP and not w.isdigit()))
 
 

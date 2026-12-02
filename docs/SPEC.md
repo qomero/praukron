@@ -291,7 +291,9 @@ names, the pack also carries the task's code references (§2.9), as `context
 
 A question is also matched in words, from the compiled model only, against
 task titles, decision titles, acceptance criteria and assumptions (routing
-words such as "task", "phase" and "blocked" do not count). The records it
+words such as "task", "phase" and "blocked" do not count, and neither do the
+parts of an identifier, a path, a `path#symbol` or a dotted name the question
+names, so a question that only names records answers as it did before). The records it
 matches at least half as well as the best match are loaded after the ones it
 names, up to six, and the pack's `found` lists every matched record with the
 files and symbols the records reach (a task's references; a decision's

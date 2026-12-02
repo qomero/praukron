@@ -10,6 +10,7 @@ import subprocess
 import sys
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
+from unittest import mock
 from pathlib import Path
 
 SRC = Path(__file__).resolve().parents[1] / "src"
@@ -128,6 +129,60 @@ class TestOrdinaryWords(RecallCase):
         self.assertNotIn("found", pack)
         code, text, err = run(self.root, "retrieve", "T-THREE")
         self.assertNotIn("## FOUND", text)
+
+
+class TestIdentifiersAreNotWords(RecallCase):
+    """The parts of an identifier or a path are never matched as words: a
+    question that only names records answers exactly as it did without this
+    search (review of AC-T-CIL-RETR-01-01)."""
+
+    references = "\n".join([
+        reference("CR-T-SEARCH-GRAPH-01", "T-SEARCH-GRAPH", "src/graph/search.py"),
+        reference("CR-T-GRAPH-SEARCH-01-01", "T-GRAPH-SEARCH-01", "src/praukron/scope.py",
+                  Symbol="Scope.capture", Kind="method"),
+    ])
+
+    def setUp(self) -> None:
+        super().setUp()
+        path = self.root / layout.AUTHORITY_DIR / "TASKS.md"
+        text = path.read_text(encoding="utf-8")
+        for task_id, title in (("T-GRAPH-SEARCH-01", "Index the store"),
+                               ("T-SEARCH-GRAPH", "Search the graph")):
+            text += (f"\n## {task_id}: {title}\n- Status: TODO\n- Module: M-FOUNDATION\n"
+                     "- Validation: UNTESTED\n- Dependencies: none\n- Owner: unassigned\n"
+                     "- Evidence: —\n- Governed by: ADR-001\n")
+        path.write_text(text, encoding="utf-8")
+
+    def without_search(self, *argv: str) -> str:
+        nothing = {"terms": [], "order": list(recall.RANKS), "total": 0, "results": [], "rest": None,
+                   "matched": [], "tests": 0}
+        with mock.patch.object(recall, "search", return_value=nothing):
+            code, out, err = run(self.root, *argv)
+        self.assertEqual(code, 0, err)
+        return out
+
+    def test_the_words_of_a_task_id_are_not_matched(self):
+        # The same words, asked in words, do reach the other task.
+        asked = self.found("search the graph")
+        self.assertIn(("TASK", "T-SEARCH-GRAPH"), [(i["kind"], i["id"]) for i in asked["items"]])
+        for argv in (("retrieve", "T-GRAPH-SEARCH-01"), ("retrieve", "T-GRAPH-SEARCH-01", "--json"),
+                     ("retrieve", "why is T-GRAPH-SEARCH-01 blocked?")):
+            with self.subTest(argv=argv):
+                code, out, err = run(self.root, *argv)
+                self.assertEqual(code, 0, err)
+                self.assertEqual(out, self.without_search(*argv))
+        self.assertEqual(recall.terms("T-GRAPH-SEARCH-01 ADR-001 AC-T-ONE-01 A-1 R-7 P1 gate G1"), [])
+
+    def test_a_named_path_loads_no_record_through_its_words(self):
+        pack = self.found("src/praukron/scope.py")
+        self.assertEqual(pack["found"]["terms"], [])
+        self.assertNotIn("words", [r["why"] for r in pack["routed"]])
+        self.assertNotIn("T-SEARCH-GRAPH", [target(r) for r in pack["found"]["results"]])
+        results = {target(r): r["rank"] for r in pack["found"]["results"]}
+        # Only the named file's own references, ranked exact; no record is loaded.
+        self.assertEqual(results, {"src/praukron/scope.py#Scope.capture": "exact"})
+        self.assertNotIn("TASK", [i["kind"] for i in pack["items"]])
+        self.assertEqual(recall.terms("src/graph/search.py#Search.run, Graph.search"), [])
 
 
 class TestRanking(RecallCase):
