@@ -151,7 +151,9 @@ A withdrawn task is neither open nor done:
   note, and the dashboard draws it as a faint dashed ring in the lanes, force
   and 3D views and leaves it off the work board; the task registry still lists
   it;
-- it stays in the working files: archiving moves only `DONE` tasks.
+- it is closed, so archiving moves it as it moves a `DONE` task, under the
+  same rules (§2.7); a task that depends on it reads the same blocker before
+  the archive, after it and after a restore.
 
 A chronicle without a `WITHDRAWN` task reads, compiles and renders exactly as
 before.
@@ -536,7 +538,7 @@ identifier prefix is ever interpreted.
 
 | Record | Moves when | Stays when |
 |---|---|---|
-| Task | `DONE`, in the selected phase | an `ACTIVE` brief names it (§2.8); an `OPEN` assumption names it; a response to such an assumption awaits reconciliation; a linked debt is not `RESOLVED`/`INVALIDATED`; an unresolved failure points at it; under `P-NONE`, a working task depends on it |
+| Task | `DONE` or `WITHDRAWN`, in the selected phase | an `ACTIVE` brief names it (§2.8); an `OPEN` assumption names it; a response to such an assumption awaits reconciliation; a linked debt is not `RESOLVED`/`INVALIDATED`; an unresolved failure points at it; under `P-NONE`, a working task depends on it |
 | Contract | its task moves | a working task uses it; another contract inherits it; it holds an inherited invariant |
 | Assumption | `CONFIRMED`, `REJECTED`, `REVISED` or `WITHDRAWN`; no response awaits reconciliation; every task it names is archived or moving | otherwise; it names no task |
 | Technical debt | `RESOLVED` or `INVALIDATED`; names a task; all its tasks are archived or moving | otherwise |

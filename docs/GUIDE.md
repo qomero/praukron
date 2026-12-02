@@ -207,7 +207,7 @@ it. No id prefix such as `T-OPS-` means anything to it.
 
 | Record | File | Moves when | Stays when |
 |---|---|---|---|
-| Task | `TASKS.md` | its phase is the selection and it is `DONE` | an `OPEN` assumption names it, a response to such an assumption awaits reconciliation, a linked debt is not `RESOLVED` or `INVALIDATED`, or an unresolved failure points at it; for `P-NONE` also while a working task depends on it |
+| Task | `TASKS.md` | its phase is the selection and it is `DONE` or `WITHDRAWN` | an `OPEN` assumption names it, a response to such an assumption awaits reconciliation, a linked debt is not `RESOLVED` or `INVALIDATED`, or an unresolved failure points at it; for `P-NONE` also while a working task depends on it |
 | Contract | `ACCEPTANCE.md` | its task moves | a working task still uses it, another contract inherits it, or it holds an inherited invariant |
 | Assumption | `ASSUMPTIONS.md` | `CONFIRMED`, `REJECTED`, `REVISED` or `WITHDRAWN`, no response awaits reconciliation, and every task it names is archived or moving | any other status, or a task it names still works. One that names no task is never a candidate |
 | Technical debt | `TECH_DEBT.md` | `RESOLVED` or `INVALIDATED`, naming at least one task, all archived or moving | any other status, or a task it names still works; under `P-NONE`, one that names no task is reported as staying |
@@ -524,7 +524,8 @@ The task gains `- Withdrawn by: ADR-074`. It no longer counts as open, done,
 ready, blocked or late anywhere; `status` lists it on its own `withdrawn` line.
 A task that depended on it stays blocked and its blocker says the dependency was
 withdrawn and by which decision, until you remove or replace that dependency.
-Without a decision the write is refused, and so is a hand edit at `validate`.
+The owner's `archive` moves a withdrawn task as it moves a `DONE` one, under the
+same rules. Without a decision the write is refused, and so is a hand edit at `validate`.
 
 **4. Record a criterion's result.** The revision is the contract's, not the
 criterion's; take each criterion's `revision` from `context`, `explain` or
