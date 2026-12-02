@@ -1227,6 +1227,28 @@ reach through the graph is unknown. It is the list of what the change must be
 checked against, not a verdict: it makes no statement that a conflict exists,
 asks the reader to record the conclusion, and writes nothing.
 
+**Search, the last fallback.** `praukron engine search <words>`
+needs neither the library nor ripgrep, and answers from the first step that
+can: (1) `index`, the symbols of the index ranked by BM25 through the standard
+library's `sqlite3` and FTS5, each with its path, lines, kind and qualified
+name; (2) `ripgrep`, where `rg` is on the PATH; (3) `scan`, a scan of the files
+in Python. The answer names its `source`; each step that could not answer is
+listed under `unavailable` with its reason (no FTS5 in this Python's SQLite,
+no index, an index this Praukron cannot read, no `rg`, ripgrep failing). An
+answer from the index states when it was built and at which commit, and marks
+a result whose file changed after that (newer, gone, or of another size) as
+older than the file. The commit is recorded by `engine index` in
+`.praukron/engine/build.json` with the store's build time; a search reports it
+only while the two times agree, and otherwise says the commit is unrecorded.
+`--exact` (a case-sensitive string) and `--regex` (a pattern) are never
+answered from the index, which is listed under `skipped`: they go to ripgrep,
+else to the scan, and read the files as they are now. By default ripgrep and
+the scan skip hidden files and files Git ignores; `--hidden` and `--no-ignore`
+include them (the scan asks `git ls-files` what is ignored, and treats nothing
+as ignored where Git is absent; `.git` itself is never read). A search opens
+the index read only, never refreshes or writes it, and never loads the
+library.
+
 **Unknown is not absence.** An edge whose target the engine could not resolve
 is exported with `target: null` and the referenced `name`. A reader must treat
 it as an unknown relation, never as the absence of one.

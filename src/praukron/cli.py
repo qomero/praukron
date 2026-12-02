@@ -621,7 +621,17 @@ def cmd_engine(root: Path, args: argparse.Namespace) -> int:
         else:
             print(impact.render(result), end="")
         return 0
-    return engine.command(root, args)
+    if args.action == "search":
+        # The built-in last fallback search: reads the index read only, loads no library.
+        from . import search
+
+        return search.command(root, engine.index_path(root), args)
+    code = engine.command(root, args)
+    if args.action == "index" and code == 0 and engine.locate(root).present:
+        from . import search
+
+        search.record_build(root, engine.index_path(root))
+    return code
 
 
 def cmd_codegraph(root: Path, args: argparse.Namespace) -> int:
@@ -902,7 +912,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     embedded = subparsers.add_parser(
         "engine",
-        help="optional embedded graph library: status, index, export, map, impact (derived output, never authority)",
+        help="optional embedded graph library: status, index, export, map, impact, search "
+             "(derived output, never authority)",
     )
     embedded_commands = embedded.add_subparsers(dest="action", required=True)
     engine_status = embedded_commands.add_parser(
@@ -933,6 +944,18 @@ def build_parser() -> argparse.ArgumentParser:
                                help="how many steps of callers to follow (default 2)")
     engine_impact.add_argument("--exact", action="store_true", help="follow only edges the engine marks exact")
     engine_impact.add_argument("--json", action="store_true")
+    engine_search = embedded_commands.add_parser(
+        "search", help="symbols ranked by BM25 from the index, else ripgrep, else a scan of the files; "
+                       "exact strings and patterns always from the files as they are now"
+    )
+    engine_search.add_argument("query", nargs="+", help="words, or with --exact or --regex a string or pattern")
+    match_mode = engine_search.add_mutually_exclusive_group()
+    match_mode.add_argument("--exact", action="store_true", help="an exact string, case-sensitive, never from the index")
+    match_mode.add_argument("--regex", action="store_true", help="a regular expression, never from the index")
+    engine_search.add_argument("--hidden", action="store_true", help="also search hidden files")
+    engine_search.add_argument("--no-ignore", action="store_true", help="also search files Git ignores")
+    engine_search.add_argument("--limit", type=int, default=20, metavar="N", help="at most N results (default 20)")
+    engine_search.add_argument("--json", action="store_true")
     embedded.set_defaults(handler=cmd_engine)
 
     journal = subparsers.add_parser("journal", help="append governed journal entries")

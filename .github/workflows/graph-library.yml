@@ -14,6 +14,7 @@ on:
       - "src/praukron/engine.py"
       - "src/praukron/codemap.py"
       - "src/praukron/impact.py"
+      - "src/praukron/search.py"
       - "tests/test_engine_library.py"
       - ".github/workflows/graph-library.yml"
   workflow_dispatch:

@@ -650,6 +650,7 @@ praukron engine map T-BILL-01     # a task's code with its graph neighbours, by 
 praukron engine map src/billing/invoice.py#Invoice.total --json   # a symbol's tasks and neighbours
 praukron engine impact T-BILL-02  # what the task's change runs into, to depth 2
 praukron engine impact T-BILL-02 --depth 1 --exact --json   # direct callers, exact edges only
+praukron engine search invoice total   # ranked symbols; ripgrep or a scan where no index can answer
 ```
 
 Praukron looks for the library in one place, and the first match wins:
@@ -745,6 +746,30 @@ The answer is what the change must be checked against. It does not decide
 whether anything conflicts: read each item, and record your conclusion in the
 chronicle, as a journal entry, a decision, or an Acceptance Change Request.
 It writes nothing itself.
+
+`engine search` is the last fallback beneath the graph, and needs neither the
+library nor ripgrep. Several words find the index's symbols ranked by BM25,
+through SQLite's full-text search (FTS5) in Python's own `sqlite3`; each
+result gives its kind, qualified name, path and lines. The answer names its
+source and says when the index was built and at which commit (`engine index`
+records the commit beside the store; an index built otherwise says the commit
+is unrecorded). A result whose file changed after the build is marked as
+older than the file: read the file before trusting the lines.
+
+When a step cannot answer, the search says which and why, and the next one
+answers: without FTS5 in this Python, or without an index, ripgrep answers
+where the machine has `rg`, and otherwise a scan of the files in Python.
+`--exact` and `--regex` never use the index: an exact string or a pattern is
+answered from the files as they are now. Hidden files and files Git ignores
+are skipped unless you ask for them with `--hidden` and `--no-ignore`. A
+search reads the index read only and never refreshes it; run `engine index`
+for that.
+
+```sh
+praukron engine search invoice total          # ranked symbols, from the index when it can
+praukron engine search --exact "total(" --json   # the files as they are now
+praukron engine search --regex "def .*_total" --hidden --no-ignore --limit 50
+```
 
 #### Getting the library
 
