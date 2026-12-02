@@ -70,13 +70,15 @@ class Change:
     `kind` is `added`, `modified`, `deleted` or `renamed`; `old_path` is set
     for a rename. Paths are relative to the project root, with `/`.
     `uncommitted` is true when the change is in the working tree and not in
-    the head commit.
+    the head commit. `report` is Git's own status for a rename (`R087`: a
+    rename at 87 % similarity), kept as the rename's evidence.
     """
 
     kind: str
     path: str
     old_path: str | None = None
     uncommitted: bool = False
+    report: str | None = None
 
     @property
     def relation(self) -> str:
@@ -174,7 +176,8 @@ def _name_status(fields: list[bytes], skipped: list[str]) -> list[Change]:
     found: list[Change] = []
     i = 0
     while i < len(fields):
-        letter = fields[i][:1].decode("ascii", "replace")
+        status = fields[i].decode("ascii", "replace")
+        letter = status[:1]
         if letter in ("R", "C"):
             old_path, path = _decode(fields[i + 1], skipped), _decode(fields[i + 2], skipped)
             i += 3
@@ -183,7 +186,7 @@ def _name_status(fields: list[bytes], skipped: list[str]) -> list[Change]:
             if letter == "C" or old_path is None or _owned(old_path):
                 found.append(Change("added", path))
             else:
-                found.append(Change("renamed", path, old_path))
+                found.append(Change("renamed", path, old_path, report=status))
             continue
         path = _decode(fields[i + 1], skipped)
         i += 2
@@ -232,7 +235,7 @@ def changes(root: Path, base: str, until: str | None) -> tuple[list[Change], lis
                 dirty.add(raw.decode("utf-8"))
             except UnicodeDecodeError:
                 continue
-        found = [Change(c.kind, c.path, c.old_path, c.path in dirty or (c.old_path or "") in dirty)
+        found = [Change(c.kind, c.path, c.old_path, c.path in dirty or (c.old_path or "") in dirty, c.report)
                  for c in found]
     unique: dict[str, Change] = {}
     for change in found:
@@ -608,6 +611,85 @@ def _attribution(others: list[str], merges: list[str], arrived: list[tuple[str, 
     return text
 
 
+def _listed(names: list[str]) -> str:
+    shown = ", ".join(names[:3])
+    return shown + (f" and {len(names) - 3} more" if len(names) > 3 else "")
+
+
+def _basename(path: str) -> str:
+    return path.rsplit("/", 1)[-1]
+
+
+def identity_doubts(found: list[Change], per_file: dict[str, list[symbols.Changed]]) -> dict[tuple, str]:
+    """Why a deletion and a creation of one capture may be one artifact, by record key.
+
+    Git's rename detection is the only identity a file has, and a symbol has
+    one only where the extractor finds its name on both sides. A deleted file
+    and a created file that share only their name, or a deleted symbol and a
+    created symbol of the same file or of the same qualified name (a rename,
+    a move to another file, a split or a merge), are never joined: each stays
+    its own record, and each records that its identity is not shown
+    (T-CIL-SCOPE-03). Keys are `(path, symbol, relation)`.
+    """
+    doubts: dict[tuple, str] = {}
+    gone = [c for c in found if c.kind == "deleted"]
+    made = [c for c in found if c.kind == "added"]
+    for side, others, own, verb in ((gone, made, "deleted", "created"), (made, gone, "created", "deleted")):
+        for change in side:
+            same = [o.path for o in others if _basename(o.path) == _basename(change.path)]
+            if same:
+                doubts[(change.path, None, change.relation)] = (
+                    f"identity not shown: {own} in the same change that {verb} {_listed(same)}, which shares "
+                    f"only its name; Git reports no rename, so they stay separate artifacts")
+    symbol_sides: dict[str, list[tuple[str, str, str]]] = {"deletes": [], "creates": []}
+    for change in found:
+        for item in per_file.get(change.path, []):
+            if item.relation in symbol_sides:
+                where = change.old_path if item.from_base and change.old_path else change.path
+                symbol_sides[item.relation].append((change.path, where, item.name))
+    for relation, other, own, verb in (("deletes", "creates", "deleted", "created"),
+                                       ("creates", "deletes", "created", "deleted")):
+        for file, where, name in symbol_sides[relation]:
+            same = [f"{w}#{n}" for f, w, n in symbol_sides[other] if f == file or n == name]
+            if same:
+                doubts[(where, name, relation)] = (
+                    f"identity not shown: {own} in the same change that {verb} {_listed(same)}; neither Git nor "
+                    f"the Python extractor shows they are one symbol (renamed, moved, split or merged), so each "
+                    f"stays its own record")
+    return doubts
+
+
+def diverging(project: Project, root: Path, head_commit: str, keys: set[tuple]) -> dict[tuple, list]:
+    """Earlier observed records of the same artifacts captured on another line of work.
+
+    A record whose `Head` is neither an ancestor nor a descendant of
+    `head_commit` (or is not a commit here) changed the artifact on a branch
+    this capture's history does not hold. Which change holds is not shown, so
+    both stay separate records (T-CIL-SCOPE-03). Keys are `(path, symbol)`.
+    """
+    superseded = refs.replaced_by(project.references)
+    candidates: dict[tuple, list] = {}
+    for record in project.references:
+        key = (record.path, record.symbol)
+        if (key in keys and record.scope == "observed" and record.repository is None and record.head
+                and record.head != head_commit and refs.is_current(record, superseded)):
+            candidates.setdefault(key, []).append(record)
+    if not candidates:
+        return {}
+    heads = {r.head for found in candidates.values() for r in found}
+    ancestors = set(_git(root, "rev-list", head_commit, "--").decode("ascii", "replace").split())
+    apart = {h for h in heads if h not in ancestors and not (_SHA.fullmatch(h) and _is_ancestor(root, head_commit, h))}
+    return {key: [r for r in found if r.head in apart] for key, found in candidates.items()
+            if any(r.head in apart for r in found)}
+
+
+def _diverged(records: list, head_commit: str) -> str:
+    names = [f"{r.id} at {r.head[:12]}" for r in records]
+    return (f"identity not shown: {_listed(names)} changed this artifact on another line of work (neither an "
+            f"ancestor nor a descendant of {head_commit[:12]} here), so which change holds is not shown and "
+            f"the records stay separate")
+
+
 def warning(task_id: str, count: int) -> str:
     """The reply's one sentence when a capture wrote unattributed references."""
     return (f"{count} {'reference is' if count == 1 else 'references are'} not attributed to {task_id}: "
@@ -649,6 +731,7 @@ def plan(project: Project, root: Path, task, base: str, head_commit: str, *, wor
     existing_symbols = {(r.path, r.symbol, r.relation) for r in observed if r.symbol is not None}
     fresh_files = {c.path for c in found if (c.path, c.relation) not in existing}
     per_file, unresolved_symbols = changed_symbols(root, found, base, head_commit, working_tree=working_tree)
+    doubts = identity_doubts(found, per_file)
     fresh_symbols: dict[str, list[tuple[str, symbols.Changed]]] = {}
     known = 0
     for change in found:
@@ -683,6 +766,12 @@ def plan(project: Project, root: Path, task, base: str, head_commit: str, *, wor
         chain = first_parent(root, base, head_commit)
         merges, merged = merged_in(root, base, head_commit, chain)
         arrived, brought = not_made_here(root, base, chain)
+    keys = {(c.path, None) for c in involved if c.path in fresh_files}
+    keys.update((where, item.name) for pairs in fresh_symbols.values() for where, item in pairs)
+    try:
+        apart = diverging(project, root, head_commit, keys)
+    except GitUnavailable:
+        apart = {}
     sequence = int(ref._next_id(project, task.id).rsplit("-", 1)[1])
     today = dt.date.today().isoformat()
     records, ids = [], []
@@ -693,6 +782,9 @@ def plan(project: Project, root: Path, task, base: str, head_commit: str, *, wor
     def add(title: str, fields: dict, key: tuple) -> None:
         nonlocal sequence
         reference_id = f"CR-{task.id}-{sequence:02d}"
+        uncertain = [doubts.get(key)] + ([_diverged(apart[key[:2]], head_commit)] if key[:2] in apart else [])
+        if any(uncertain):
+            fields["Uncertainty"] = "; ".join(u for u in uncertain if u)
         earlier = settling.pop(key, None)
         if earlier:
             fields["Replaces"] = earlier
@@ -730,7 +822,11 @@ def plan(project: Project, root: Path, task, base: str, head_commit: str, *, wor
             fields.update({"Base": base, "Head": head_commit})
             if change.old_path:
                 fields["Was"] = change.old_path
-            evidence = f"{span}: {change.kind}" + _attribution(others, via, outside)
+            evidence = f"{span}: {change.kind}"
+            if change.old_path:
+                # Git's own report is the rename's evidence (T-CIL-SCOPE-03).
+                evidence += f" from {change.old_path}" + (f" (git diff -M: {change.report})" if change.report else "")
+            evidence += _attribution(others, via, outside)
             if change.path in unresolved_symbols:
                 evidence += f"; symbols unresolved: {unresolved_symbols[change.path]}"
             fields["Evidence"] = evidence
@@ -754,6 +850,10 @@ def plan(project: Project, root: Path, task, base: str, head_commit: str, *, wor
             elif not change.uncommitted:
                 fields["Revision"] = head_commit
             fields.update({"Base": base, "Head": head_commit, "Lines": f"{item.start}-{item.end}"})
+            # In a renamed file Git shows the file's identity and the extractor finds the
+            # name on both sides, so a modified symbol keeps its earlier artifact.
+            if change.old_path and item.relation == "modifies":
+                fields["Was"] = f"{change.old_path}#{item.name}"
             fields["Evidence"] = (f"{span}: {item.kind} {item.name} {_PAST[item.relation]} (Python ast)"
                                   + _attribution(others, via, outside))
             add(f"{path}#{item.name} ({_PAST[item.relation]})", fields, (path, item.name, item.relation))

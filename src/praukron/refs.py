@@ -78,15 +78,87 @@ def entry(reference: Reference) -> dict[str, object]:
     return {key: value for key, value in found.items() if value is not None}
 
 
-def detail(reference: Reference, superseded: dict[str, str] | None = None) -> dict[str, object]:
+_REFERENCE_ID = re.compile(r"\bCR-T-[A-Za-z0-9.\-]*-[0-9]+\b")
+
+
+def uncertain_with(references: list[Reference]) -> dict[str, list[str]]:
+    """Each reference named in another record's `Uncertainty`, and the records naming it.
+
+    A capture records its doubt about an earlier record on the new record only,
+    since a record is never rewritten; this lets the earlier one show it too.
+    """
+    found: dict[str, list[str]] = {}
+    for reference in references:
+        for named in dict.fromkeys(_REFERENCE_ID.findall(reference.uncertainty or "")):
+            if named != reference.id:
+                found.setdefault(named, []).append(reference.id)
+    return found
+
+
+def detail(reference: Reference, superseded: dict[str, str] | None = None,
+           doubted: dict[str, list[str]] | None = None) -> dict[str, object]:
     """One reference with every compiled field and the record it comes from,
-    and `replacedBy` when another record supersedes it."""
+    `replacedBy` when another record supersedes it, and `uncertainWith` when
+    another record's `Uncertainty` names it."""
     found = {**reference.as_json(), "authority": _authority(reference)}
     if unattributed(reference):
         found["attribution"] = UNRESOLVED
     if superseded and reference.id in superseded:
         found["replacedBy"] = superseded[reference.id]
+    if doubted and reference.id in doubted:
+        found["uncertainWith"] = doubted[reference.id]
     return found
+
+
+def _link(reference: Reference, path: str) -> dict[str, object]:
+    """One rename: the other side's path, the record that says so and its evidence."""
+    return {"path": path, "reference": reference.id, "task": reference.task,
+            "revision": reference.revision or reference.head, "evidence": reference.evidence,
+            "authority": _authority(reference)}
+
+
+def history(references: list[Reference], superseded: dict[str, str], path: str,
+            symbol: str | None) -> dict[str, object]:
+    """What the records say became of an artifact (T-CIL-SCOPE-03).
+
+    `renamedTo` and `renamedFrom` are the renames a record's `Was` names,
+    each with the record and its evidence; only Git's rename detection or the
+    extractor writes `Was`, so a rename is never inferred from a name. A
+    symbol lookup also follows its file's rename. `deleted` is true when the
+    latest current observed record that creates or deletes the artifact, or
+    its file, deletes it; `deletedBy` names that record. Order is the order of
+    the records, the order they were written in.
+    """
+    target = f"{path}#{symbol}" if symbol else path
+    current = [r for r in references if is_current(r, superseded) and r.repository is None]
+    renamed_to = [_link(r, f"{r.path}#{r.symbol}" if r.symbol else r.path) for r in current
+                  if r.was == target]
+    if symbol:
+        # The file's rename, which Git shows; the symbol itself is not shown to be there.
+        renamed_to += [{**_link(r, r.path), "file": True} for r in current if r.was == path and r.symbol is None]
+    renamed_from = []
+    for r in current:
+        if r.was and r.path == path and r.symbol == symbol:
+            earlier_path, _, earlier_symbol = r.was.partition("#")
+            link = _link(r, r.was)
+            # As a lookup of that earlier path or symbol would list them.
+            link["references"] = [e.id for e in references if e.repository is None and e.path == earlier_path
+                                  and (not earlier_symbol or e.symbol == earlier_symbol)]
+            renamed_from.append(link)
+
+    def last_event(match) -> tuple[int, Reference | None]:
+        events = [(i, r) for i, r in enumerate(current)
+                  if r.scope == "observed" and r.relation in ("creates", "deletes") and match(r)]
+        return events[-1] if events else (-1, None)
+
+    at, own = last_event(lambda r: r.path == path and r.symbol == symbol)
+    deleting = own if own is not None and own.relation == "deletes" else None
+    if symbol and deleting is None:
+        whole_at, whole = last_event(lambda r: r.path == path and r.symbol is None)
+        if whole is not None and whole.relation == "deletes" and whole_at > at:
+            deleting = whole
+    return {"deleted": deleting is not None, "deletedBy": deleting.id if deleting else None,
+            "renamedTo": renamed_to, "renamedFrom": renamed_from}
 
 
 def for_task(project: Project, task_id: str,
@@ -178,6 +250,7 @@ def lookup(project: Project, target: str) -> dict[str, object]:
     """
     references = compiler.compiled_references(project)
     superseded = replaced_by(references)
+    doubted = uncertain_with(references)
     task = project.task(target)
     if task is not None:
         found = for_task(project, task.id, references)
@@ -195,7 +268,7 @@ def lookup(project: Project, target: str) -> dict[str, object]:
             # Unresolved counts only what still holds: a settled or withdrawn record is history.
             "counts": counts,
             "current": sum(1 for r in found if is_current(r, superseded)),
-            "references": [detail(r, superseded) for r in found],
+            "references": [detail(r, superseded, doubted) for r in found],
         }
     if _TASK_ID.fullmatch(target):
         raise TargetError(f"unknown-task: {target}: no such task")
@@ -236,7 +309,8 @@ def lookup(project: Project, target: str) -> dict[str, object]:
         "total": len(found),
         "current": sum(1 for r in found if is_current(r, superseded)),
         "unresolved": sum(1 for r in found if is_current(r, superseded) and unattributed(r)),
-        "references": [detail(r, superseded) for r in found],
+        **history(references, superseded, path, symbol),
+        "references": [detail(r, superseded, doubted) for r in found],
         "tasks": tasks,
     }
 
@@ -259,8 +333,14 @@ def line(reference: dict[str, object]) -> str:
         text += f" · replaced by {reference['replacedBy']}"
     if reference.get("withdrawn"):
         text += f" · withdrawn {reference['withdrawn']}"
+    if reference.get("was"):
+        text += f" · was {reference['was']}"
     if reference.get("evidence"):
         text += f" · evidence: {reference['evidence']}"
+    if reference.get("uncertainty"):
+        text += f" · UNCERTAIN: {reference['uncertainty']}"
+    if reference.get("uncertainWith"):
+        text += f" · UNCERTAIN: identity not shown, see {', '.join(reference['uncertainWith'])}"
     return text + f" — {reference['authority']}"
 
 
@@ -286,6 +366,15 @@ def render(result: dict[str, object]) -> str:
     lines.append(f"{result['target']} — referenced by {len(result['tasks'])} tasks "
                  f"through {result['total']} references"
                  + (f", {result['unresolved']} of them unresolved attribution" if result.get("unresolved") else ""))
+    if result.get("deleted"):
+        lines.append(f"DELETED — recorded by {result['deletedBy']}")
+    for link in result.get("renamedTo", []):
+        lines.append(f"{'file ' if link.get('file') else ''}renamed to {link['path']} — {link['reference']} ({link['task']})"
+                     + (f" · evidence: {link['evidence']}" if link.get("evidence") else ""))
+    for link in result.get("renamedFrom", []):
+        lines.append(f"renamed from {link['path']} — {link['reference']} ({link['task']})"
+                     + (f" · evidence: {link['evidence']}" if link.get("evidence") else "")
+                     + f" · earlier references: {', '.join(link['references']) or 'none'}")
     named = {task["id"] for task in result["tasks"]}
     for task in result["tasks"]:
         if task.get("missing"):
