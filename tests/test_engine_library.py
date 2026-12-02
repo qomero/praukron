@@ -249,6 +249,28 @@ class RealLibraryTest(unittest.TestCase):
         self.assertIn("What this change must be checked against.", text)
         self.assertIn("reach unknown", text)
 
+    def test_search_ranks_the_real_index_and_states_its_build(self) -> None:
+        """T-GRAPH-SEARCH-01: the engine's own full-text table, read with sqlite3 alone."""
+        self.assertEqual(run(self.root, "engine", "index")[0], 0)
+        head = git(self.root, "rev-parse", "HEAD").strip()
+        db = engine.index_path(self.root)
+        before = db.read_bytes()
+        code, out, err = run(self.root, "engine", "search", "normalize", "text", "--json")
+        self.assertEqual(code, 0, err)
+        answer = json.loads(out)
+        if any(u["step"] == "index" and "FTS5" in u["reason"] for u in answer["unavailable"]):
+            self.skipTest("this Python's SQLite has no FTS5")
+        self.assertEqual(answer["source"], "index")
+        self.assertEqual(answer["index"]["commit"], head)
+        first = answer["results"][0]
+        self.assertEqual((first["name"], first["path"], first["kind"]), ("normalize", "pkg/util.py", "function"))
+        self.assertNotIn("olderThanFile", first)
+        util = self.root / "pkg" / "util.py"
+        util.write_text(util.read_text(encoding="utf-8") + "\n# edited\n", encoding="utf-8")
+        later = json.loads(run(self.root, "engine", "search", "normalize", "--json")[1])
+        self.assertTrue(later["results"][0]["olderThanFile"])
+        self.assertEqual(db.read_bytes(), before, "a search wrote the index")
+
     def test_a_failing_call_is_one_line(self) -> None:
         library = engine.load(Path(os.environ[engine.ENV_VAR]))
         with library.open(self.dir / "scratch.db") as store:
