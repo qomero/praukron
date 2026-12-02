@@ -114,7 +114,7 @@ class TestTasksAndReferences(ReferenceCase):
             "id", "task", "repository", "path", "symbol", "kind", "class", "relation", "scope",
             "lifecycle", "verification", "authorization", "authorizedBy", "source", "provider",
             "recorded", "revision", "base", "head", "lines", "confidence", "was", "replaces",
-            "withdrawn", "evidence", "legacy"])
+            "withdrawn", "evidence", "extension", "legacy"])
         self.assertIs(self.compiled()["CR-T-ONE-01"]["legacy"], False)
 
     def test_chronicle_without_code_md_is_valid_with_no_references(self) -> None:

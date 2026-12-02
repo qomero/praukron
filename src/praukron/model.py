@@ -528,6 +528,8 @@ class Reference:
     replaces: str | None = None
     withdrawn: str | None = None
     evidence: str | None = None
+    # The reason of the scope extension that added this planned reference (T-CIL-SCOPE-04).
+    extension: str | None = None
     # Read from a task's `Files:` or `Symbols:` anchor, not from CODE.md.
     legacy: bool = False
 
@@ -563,7 +565,8 @@ class Reference:
             "provider": self.provider, "recorded": self.recorded, "revision": self.revision,
             "base": self.base, "head": self.head, "lines": self.lines,
             "confidence": self.confidence_value, "was": self.was, "replaces": self.replaces,
-            "withdrawn": self.withdrawn, "evidence": self.evidence, "legacy": self.legacy,
+            "withdrawn": self.withdrawn, "evidence": self.evidence, "extension": self.extension,
+            "legacy": self.legacy,
         }
 
 

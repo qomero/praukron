@@ -78,7 +78,7 @@ code) and `Authorization` (whether the task may make the change) are separate.
 # Record field order, as SPEC §2.9 lists the fields.
 ORDER = ("Task", "Repository", "Path", "Symbol", "Kind", "Class", "Relation", "Scope", "Lifecycle",
          "Verification", "Authorization", "Authorized by", "Source", "Provider", "Recorded", "Updated", "Revision",
-         "Base", "Head", "Lines", "Confidence", "Was", "Replaces", "Withdrawn", "Evidence")
+         "Base", "Head", "Lines", "Confidence", "Was", "Replaces", "Withdrawn", "Evidence", "Extension")
 # A planned reference with one of these relations is a change the task may need permission for.
 CHANGES = ("creates", "modifies", "deletes")
 
@@ -176,10 +176,38 @@ SET_SCHEMA = {
 SET_EXAMPLE = {"id": "CR-T-EXAMPLE-01-01", "expectRevision": "0123456789abcdef",
                "recordedBy": "agent/builder", "set": {"verification": "verified", "evidence": "tests pass"}}
 
+_ARTIFACT = {
+    "type": "object", "additionalProperties": False,
+    "properties": {
+        "path": _FIELDS["path"], "symbol": _FIELDS["symbol"], "kind": _FIELDS["kind"], "class": _FIELDS["class"],
+        "relation": {"type": "string", "enum": list(CHANGES), "examples": ["modifies"]},
+        "title": {**_LINE, "description": "One line; defaults to the path, and #symbol"},
+    },
+    "required": ["path", "relation"],
+}
+EXTEND_SCHEMA = {
+    "type": "object", "additionalProperties": False,
+    "properties": {
+        "task": {**_LINE, "description": "T- identifier", "examples": ["T-EXAMPLE-01"]},
+        "reason": {**_LINE, "description": "One line: why the task needs the wider scope; unique within the task",
+                   "examples": ["the ledger needs a new index"]},
+        "artifacts": {"type": "array", "items": _ARTIFACT, "minItems": 1,
+                      "description": "The artifacts the task asks to change beyond its planned scope",
+                      "examples": [[{"path": "src/pay/index.py", "relation": "creates"}]]},
+        **_PROVENANCE,
+    },
+    "required": ["task", "reason", "artifacts", "source", "recordedBy"],
+}
+EXTEND_EXAMPLE = {"task": "T-EXAMPLE-01", "reason": "the ledger needs a new index",
+                  "artifacts": [{"path": "src/pay/index.py", "relation": "creates"}],
+                  "source": "agent", "recordedBy": "agent/builder"}
+
 ADD_SCHEMA["description"] = "\n".join(mutate.GUIDANCE["ref.add"])
 SET_SCHEMA["description"] = "\n".join(mutate.GUIDANCE["ref.set"])
 mutate.SCHEMAS["ref.add"] = (ADD_SCHEMA, ())
 mutate.SCHEMAS["ref.set"] = (SET_SCHEMA, ("set.verification",))
+EXTEND_SCHEMA["description"] = "\n".join(mutate.GUIDANCE["scope.extend"])
+mutate.SCHEMAS["scope.extend"] = (EXTEND_SCHEMA, ())
 
 
 def _line(value: str, field: str) -> str:
@@ -323,6 +351,96 @@ def add(root: Path, payload: dict, *, dry_run: bool = False) -> dict:
         return mutate.refusal(operation, error)
 
 
+def _extension_artifacts(items: list) -> list[dict]:
+    """Each requested artifact checked as `ref add` checks its fields."""
+    checked, seen = [], set()
+    for index, item in enumerate(items):
+        where = f"artifacts[{index}]"
+        try:
+            mutate.validate_payload(item, _ARTIFACT)
+        except mutate.WriteError as error:
+            raise mutate.WriteError(error.code, f"{where}: {error}", f"{where}.{error.field or ''}".rstrip(".")) \
+                from error
+        _check_fields(item)
+        if item.get("symbol") and not item.get("kind"):
+            raise mutate.WriteError("symbol-without-kind", f"{where}: a symbol needs kind", f"{where}.kind")
+        key = (item["path"], item.get("symbol"), item["relation"])
+        if key in seen:
+            raise mutate.WriteError("duplicate-artifact", f"{where} repeats an earlier artifact", where)
+        seen.add(key)
+        checked.append(item)
+    return checked
+
+
+def extend(root: Path, payload: dict, *, dry_run: bool = False) -> dict:
+    """`praukron scope extend`: ask for a wider scope (SPEC §2.9, T-CIL-SCOPE-04).
+
+    Appends one planned reference per added artifact, each carrying the
+    request's reason in `Extension`. Every one is a change (`creates`,
+    `modifies` or `deletes`) and is written `Authorization: proposed`: the
+    request takes no `authorizedBy`, so it never authorizes itself. The owner
+    authorizes an artifact as any proposed reference is authorized, by a
+    `ref set` replacement naming an owner response or an ACCEPTED ADR. The
+    task's earlier references stay byte for byte.
+    """
+    root = root.resolve()
+    operation = "scope.extend"
+    try:
+        mutate.validate_payload(payload, EXTEND_SCHEMA)
+        _line(payload["reason"], "reason")
+        _check_provenance(payload)
+        if not re.fullmatch(r"T-[A-Za-z0-9.\-]+", payload["task"]):
+            raise mutate.WriteError("invalid-id", "task must be a T- identifier", "task")
+        if not payload["artifacts"]:
+            raise mutate.WriteError("invalid-value", "artifacts must name at least one artifact", "artifacts")
+        items = _extension_artifacts(payload["artifacts"])
+
+        def prepare(project: Project) -> mutate.Plan:
+            task = _task(project, payload["task"])
+            mutate.ensure_mutable(task.source)
+            mine = [r for r in project.references if r.task == task.id]
+            if any(r.extension == payload["reason"] for r in mine):
+                raise mutate.WriteError(
+                    "duplicate-extension", f"{task.id} already has a scope extension with this reason", "reason")
+            superseded = {r.replaces for r in project.references if r.replaces}
+            current = {(r.repository, r.path, r.symbol, r.relation) for r in mine
+                       if r.scope == "planned" and r.id not in superseded and not r.withdrawn
+                       and r.authorization not in ("rejected", "revoked")}
+            first = int(_next_id(project, task.id).rsplit("-", 1)[1])
+            records, ids = [], []
+            for offset, item in enumerate(items):
+                if (None, item["path"], item.get("symbol"), item["relation"]) in current:
+                    raise mutate.WriteError(
+                        "already-planned", f"{task.id} already plans to {item['relation']} "
+                        f"{item['path']}{'#' + item['symbol'] if item.get('symbol') else ''}",
+                        f"artifacts[{offset}]")
+                fields = {"Task": task.id, **_descriptive({k: v for k, v in item.items() if k != "title"}),
+                          "Scope": "planned", "Verification": "unverified"}
+                fields.update(authorization(project, "planned", item["relation"], None))
+                fields.update(_provenance(payload))
+                fields["Extension"] = payload["reason"]
+                reference_id = f"CR-{task.id}-{first + offset:02d}"
+                name = item["path"] + (f"#{item['symbol']}" if item.get("symbol") else "")
+                records.append(_render(reference_id, item.get("title", f"{name} (scope extension)"), fields))
+                ids.append(reference_id)
+            extension["ids"] = ids
+            path = root / AUTHORITY_DIR / FILE
+            return mutate.Plan({path: _append(path, "\n".join(records))}, ids[0], f"{FILE}#{ids[0]}")
+
+        extension: dict = {}
+        result = mutate.transaction(root, operation, prepare, dry_run=dry_run)
+    except mutate.WriteError as error:
+        return mutate.refusal(operation, error)
+    if result.get("ok"):
+        result["extension"] = {"reason": payload["reason"], "references": extension.get("ids", []),
+                               "authorization": "proposed"}
+    return result
+
+
+def command_extend(root: Path, args) -> int:
+    return _command(root, args, "scope.extend", EXTEND_SCHEMA, EXTEND_EXAMPLE, extend)
+
+
 def _record_fields(section: bytes) -> dict[str, str]:
     text = section.decode("utf-8")
     return _fields(text.split("\n", 1)[1] if "\n" in text else "")
@@ -459,6 +577,9 @@ def set_reference(root: Path, payload: dict, *, dry_run: bool = False) -> dict:
                             if DESCRIPTIVE[key] in kept})
                 new.update(_descriptive(change))
                 new.setdefault("Verification", "unverified")
+                if "Extension" in kept:
+                    # A replacement stays part of the scope extension that added the reference.
+                    new["Extension"] = kept["Extension"]
                 title = change.get("title", title)
                 new.update(authorization(project, new["Scope"], new["Relation"], change.get("authorizedBy")))
             new.update(_provenance(payload))

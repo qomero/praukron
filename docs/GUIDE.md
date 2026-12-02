@@ -1224,6 +1224,42 @@ The file record's evidence then reads `git diff 5be9fe2df06e to 6fa5a5fbe6ab
 - **No graph provider is needed** for any of this. See the next section for
   what an optional provider adds.
 
+**Comparing what was planned with what was done.** `scope compare` puts each
+file and symbol a task planned or touched under one kind, and lists its scope
+extensions:
+
+```text
+$ praukron scope compare T-BILL-04
+T-BILL-04 — planned 2, observed 2: 3 findings, 2 of them deviations from the plan
+  expected modification: web/app.js — the plan names it (CR-T-BILL-04-01, CR-T-BILL-04-03)
+  expected artifact not modified: web/cart.js — planned modifies; no change to it is observed (CR-T-BILL-04-02)
+  newly introduced artifact: web/total.js — created, and the plan does not name it (CR-T-BILL-04-04)
+```
+
+The other kinds are unplanned modification, unexpected deletion, symbol-level
+scope deviation (a symbol changed in a file whose plan names only other
+symbols), unresolved attribution, insufficient scope information (nothing to
+compare one side with) and potential indirect impact (observed as read or
+affected, not changed). `--json` gives each finding's records and reason. A
+task with no plan, or nothing captured, gets one finding that counts the
+artifacts not compared; `--every-artifact` lists them. A
+deviation is information, not a verdict: it is called a violation only when it
+cites what it breaks, an ACCEPTED ADR by which the owner rejected that change.
+The task's Code References section in the dashboard lists the same deviations.
+
+**Asking for a wider scope.** When the work needs more than the plan, record
+why and what, before you change it:
+
+```sh
+$ echo '{"task":"T-BILL-04","reason":"the total needs its own module","artifacts":[{"path":"web/total.js","relation":"creates"}],"source":"agent","recordedBy":"claude/primary"}' | praukron scope extend --input -
+```
+
+Each artifact becomes a planned reference with `Extension:` holding the reason,
+written `proposed`. The request cannot authorize itself; the owner authorizes
+an artifact by replacing its reference with `ref set` and an `authorizedBy`
+that names their response or an ACCEPTED ADR. Earlier references stay as they
+were.
+
 
 ### Checking and rebuilding
 

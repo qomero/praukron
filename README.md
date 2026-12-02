@@ -723,6 +723,8 @@ T-PILOT-01 — Run the continuity pilot
 | `praukron ref set --input -` | Verify a reference or change its lifecycle or evidence in place, or append a record that withdraws or replaces it. |
 | `praukron ref history <CR-id>` | A reference and every record it replaces, oldest first. |
 | `praukron scope capture <task> --base <rev>` | Capture a task's changed files and symbols between two revisions, for work claimed elsewhere or in another worktree. |
+| `praukron scope compare <task>` | Compare a task's observed scope with its planned scope: each file and symbol under one kind, and its scope extensions. |
+| `praukron scope extend --input -` | Ask for a wider scope: the reason and the added artifacts, written proposed until the owner authorizes them. |
 | `praukron batch apply --input -` | Apply several of the writes above in one call, in order, all or nothing (ADR-077). |
 | `praukron codegraph status` | Optional: whether CodeGraph is available to add code structure after the records. |
 | `praukron engine status` | Optional: whether the embedded graph library is present, where it was found, and the engine commit and interface version it reports. Without one it says so and succeeds; see the guide for where it is looked for. |

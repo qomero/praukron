@@ -1077,6 +1077,25 @@ def build_parser() -> argparse.ArgumentParser:
                          "--head named the caller vouches for the range: no other task's claim makes it unresolved")
     capture.add_argument("--dry-run", action="store_true", help="report the change without writing")
     capture.set_defaults(handler=scope.command)
+    from . import scope_compare
+
+    compare = scope_commands.add_parser(
+        "compare", help="compare a task's observed scope with its planned scope",
+        description="Report each artifact a task planned or was observed to touch under one kind: expected "
+                    "modification, newly introduced artifact, unplanned modification, expected artifact not "
+                    "modified, unexpected deletion, symbol-level scope deviation, unresolved attribution, "
+                    "insufficient scope information or potential indirect impact; and its scope extensions. "
+                    "Reads the compiled references only and writes nothing.")
+    compare.add_argument("task", help="a T- task id")
+    compare.add_argument("--json", action="store_true")
+    compare.add_argument("--every-artifact", action="store_true",
+                         help="when one side records nothing, list each artifact of the other side "
+                              "instead of one finding with their count")
+    compare.set_defaults(handler=scope_compare.command)
+    extend = scope_commands.add_parser(
+        "extend", help="ask for a wider scope: planned references, proposed until authorized")
+    write_options(extend, "scope.extend")
+    extend.set_defaults(handler=ref.command_extend, write_operation="scope.extend")
 
     answer = subparsers.add_parser(
         "respond", help="append the owner's response to RESPONSES.md"

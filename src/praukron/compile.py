@@ -471,6 +471,9 @@ def as_json(project: Project) -> dict[str, object]:
     ]
     data["mission"] = mission.project(data)
     data["searchIndex"] = mission.search_index(data)
+    # Each referencing task's planned scope compared with its observed scope (T-CIL-SCOPE-04).
+    from . import scope_compare
+    data["scope"] = scope_compare.compiled(project, references)
     return data
 
 
