@@ -4,6 +4,68 @@ Praukron records its own history in `.praukron/chronicle/JOURNAL.md` and its
 decisions in `.praukron/chronicle/ADR/`. This file is the short version, for
 people arriving from a release page.
 
+## 4.2.0 — 2026-12-02
+
+- `praukron archive` now reaches the files that grew without end. A task's
+  `CLOSED` briefs (`COORDINATION.md`) and its code references (`CODE.md`) move
+  with it to `archive/<phase>/`, verbatim, under the same plan, digest,
+  transaction, read-back, recovery and immutability rules; conventions never
+  move, and an `ACTIVE` brief still keeps its task in place. Every apply also
+  moves every `HANDOFF.md` section but the newest, in order, to the archive of
+  the phase it names; `archive/HANDOFF.order.json` records the newest-first
+  order of all sections so `restore`, in any order of phases, puts them back
+  where they were. Packets, `retrieve` (including `"handoff <heading>"` and
+  `"whole handoff"`), `refs`, `engine map`, validation and the dashboard read
+  the archived records. `validate` reports a convention or an `ACTIVE` brief
+  found in an archive (`archived-convention`, `archived-active-brief`).
+- `status` and the generated `INDEX.md` (`## Archive due`) now say when
+  archiving is due: each record file over 262,144 bytes
+  (`archive.NOTICE_BYTES`) from which a plan would move a record, with its
+  size, the phases and the `archive plan` command. It is a notice only; nothing
+  moves without the owner's `archive apply`. It costs one `stat` per record
+  file below the threshold and one in-memory plan per phase above it.
+- Owner responses are archived too. A response in `RESPONSES.md` moves,
+  verbatim and with its number, to `archive/<phase>/RESPONSES.md` with the task
+  or assumption it answers, once it no longer awaits reconciliation; a response
+  that awaits reconciliation, or answers a record that stays, stays. Archived
+  numbers count when the next response is numbered, so none repeats. Owner
+  verification, `validate`, `explain`, `context`, `retrieve` and the dashboard
+  read archived responses, and `restore` returns them in number order, byte for
+  byte. Response order is now checked within each file. Only `ADR/` never moves.
+- `praukron archive restore` no longer refuses a journal that is not in date
+  order. An entry written after later-dated ones was placed back by date, so the
+  restored journal differed from the original and the read-back refused with
+  "the journal order read back differently after the move". Entries now return
+  to the place they stood: `archive/JOURNAL.order.json` records headings in
+  file order across the working and archived journals, and placement follows
+  it, so an apply followed by a restore gives back the journal byte for byte.
+  When that recorded order cannot hold, placement falls back to date order and
+  the read-back still refuses a restore it cannot reproduce exactly.
+- `praukron archive restore` now puts returned tasks, contracts and other
+  records back where they stood instead of at the end of their file. Each
+  apply records, in `archive/RECORDS.order.json`, the order of records in every
+  file it changes and any line breaks after a moved record that are not one
+  blank line; restore inserts each record before whatever followed it. That
+  order also names every other level-one or level-two heading in the file, so
+  text that is not a record, such as a `# Migrated contracts` heading or a
+  convention between briefs, keeps its place around restored records. After
+  several phases are applied and restored, in either order, every working file
+  equals its original byte for byte.
+- `praukron archive` now moves a `WITHDRAWN` task as it moves a `DONE` one,
+  under the same rules: with its contract, briefs, code references, responses
+  and journal entries, and kept in place by an `ACTIVE` brief or, under
+  `P-NONE`, by a working task that depends on it. `restore` returns it byte for
+  byte, and a task that depends on it reports the same blocker throughout.
+- A task can now be `WITHDRAWN`: work a decision withdrew or superseded on
+  purpose, which will never be done. It names the decision in `- Withdrawn by:`,
+  and `validate` refuses the status without one. A withdrawn task counts as
+  neither open nor done: it leaves ready, blocked, late, the critical path and
+  every progress figure; `status` lists it on its own line; the dashboard draws
+  it as a faint dashed ring. A task that depended on it stays blocked and says
+  the dependency was withdrawn, and by which decision. `task update` sets it
+  with `set.withdrawnBy`. A chronicle without a withdrawn task reads exactly as
+  before.
+
 ## 4.1.1 — 2026-12-01
 
 - Packets: a task packet (`praukron context <task>`, every `--role`) and
