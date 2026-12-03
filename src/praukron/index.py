@@ -194,6 +194,19 @@ def render(project: Project, report: Report, root) -> str:
     if failures:
         lines.append(f"- execution failures: {', '.join(_more(failures))}")
 
+    # Maps: modules of open questions. The section exists only when one does,
+    # so an index without maps is unchanged.
+    maps = analytics.map_states(project, report)
+    if maps:
+        lines += ["", "## Maps", ""]
+        for module_id, state in maps.items():
+            module = project.module(module_id)
+            lines.append(
+                f"- {module_id} · {module.name} · frontier: {len(state['frontier'])} · "
+                f"claimed: {len(state['claimed'])} · blocked: {len(state['blocked'])} · "
+                f"resolved: {len(state['resolved'])} → {module.source.file}#{module_id}, "
+                f"`praukron context --module {module_id}`")
+
     lines += ["", "## Operations", ""]
     ops = v["operations"]
     lines.append(f"- open: {ops['tasks']['open']} · active: {ops['tasks']['active']} · "

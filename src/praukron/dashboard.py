@@ -2313,13 +2313,31 @@ def render(project: Project, report: Report, compiled: dict, interactive: bool =
     for module in compiled["modules"]:
         modules_by_phase.setdefault(module["phase"], []).append(module)
 
+    def map_list(view: dict, key: str, label: str) -> str:
+        ids = view[key]
+        items = "".join(f"<li>{_pill(tasks[t]['status'])} {ref(t)}</li>" for t in ids)
+        return (f'<div data-map-list="{key}"><strong>{label}</strong> <span class="count">{len(ids)}</span>'
+                + (f'<ul class="plain xf-list">{items}</ul>' if ids else '<p class="note">No ticket here.</p>')
+                + '</div>')
+
+    def map_block(module: dict) -> str:
+        # A map, as compiled: its fields and the module view's states (WF-T20).
+        view = module["view"]
+        fields = "".join(
+            f'<p data-map-field="{key}"><strong>{label}</strong> {esc(module[key]) if module.get(key) else "—"}</p>'
+            for key, label in (("notes", "Map notes"), ("notYetSpecified", "Not yet specified")))
+        return (f'<div class="map" data-map="{esc(module["id"])}">'
+                f'<p data-map-field="outcome"><strong>Map destination</strong> {esc(module["outcome"])}</p>' + fields
+                + map_list(view, "frontier", "Map frontier") + map_list(view, "resolved", "Resolved tickets")
+                + map_list(view, "outOfScope", "Out of scope") + '</div>')
+
     def module_block(module: dict) -> str:
         items = "".join(f"<li>{_pill(tasks[t]['status'])} {ref(t)}</li>" for t in module["tasks"])
         return (
             f'<div id="module-{esc(module["id"])}" class="module"{_agg(n=_each(module["tasks"]))}><div><code>{esc(module["id"])}</code>'
             f' <strong>{esc(module["name"])}</strong>'
             f' <span class="note" data-agg-text="{{n}} tasks">{len(module["tasks"])} tasks</span></div>'
-            f'<div class="outcome">{esc(module["outcome"])}</div>'
+            + (map_block(module) if "view" in module else f'<div class="outcome">{esc(module["outcome"])}</div>')
             + (f'<ul class="plain xf-list">{items}</ul>' if items else '<p class="note">No tasks yet.</p>')
             + "</div>"
         )
@@ -2882,6 +2900,24 @@ def render(project: Project, report: Report, compiled: dict, interactive: bool =
                  + (f'<ul class="work-list">{milestone_body}</ul>' if milestone_body else '<p>No upcoming milestone recorded.</p>')
                  + '</section></div><div class="work-views">' + inspection_tabs + inspections + '</div>')
     review_body, _, review_count, _ = review.panel_body(compiled, ref, interactive, mission=True)
+    # Grilling tickets of a map wait for the owner's typed answer (compiled
+    # per map as `awaitingOwner`); the section exists only when one waits.
+    grilling = [(m["id"], t) for m in compiled["modules"] for t in m.get("view", {}).get("awaitingOwner", [])]
+    if grilling:
+        review_count += len(grilling)
+        review_body += (
+            '<section class="review-group" aria-label="Grilling tickets waiting for your answer">'
+            f'<h2>Grilling tickets waiting for your answer <span class="count">{len(grilling)}</span></h2>'
+            + "".join(
+                f'<details class="review-item" data-actionable id="review-{esc(t)}"><summary>'
+                f'<strong class="review-title">{esc(tasks[t]["title"])}</strong>'
+                '<span class="review-why">A grilling ticket closes only on your own answer, typed at a terminal.</span>'
+                f'<span class="review-target">{esc(module_id)} · {esc(t)}</span>'
+                '<span class="review-action">Answer at a terminal</span></summary><div class="review-body">'
+                f'<pre class="owner-command"><code>{esc(" ".join(("praukron respond", t, "GUIDE --confirm")))}</code></pre>'
+                f'<p>{ref(t)}</p></div></details>'
+                for module_id, t in grilling)
+            + '</section>')
     review_workspace = panel("review", f'<div id="needs-you" data-waiting="{review_count}">'
         f'<div class="needs-head"><h2>Human decision inbox</h2><span class="needcount{"" if review_count else " zero"}">{review_count}</span>'
         '<span class="live">Answering live</span></div>'
@@ -3037,7 +3073,8 @@ def render(project: Project, report: Report, compiled: dict, interactive: bool =
 </body>
 </html>
 """
-    return i18n.localize(page, selected_language, recorded_language, original_compiled['project']['name'])
+    return i18n.localize(page, selected_language, recorded_language, original_compiled['project']['name'],
+                         maps=any("view" in m for m in original_compiled["modules"]))
 
 
 STALE_MARKER = "<!--praukron-stale-->"
