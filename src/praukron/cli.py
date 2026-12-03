@@ -647,6 +647,16 @@ def cmd_engine(root: Path, args: argparse.Namespace) -> int:
         else:
             print(impact.render(result), end="")
         return 0
+    if args.action == "overlap":
+        # Overlapping work between WIP tasks, as information: the index read as `map` reads it.
+        from . import overlap
+
+        result = overlap.overlap(_load(root), root, engine.index_path(root), engine.locate(root).present)
+        if args.json:
+            print(json.dumps(result, indent=2, ensure_ascii=False))
+        else:
+            print(overlap.render(result), end="")
+        return 0
     if args.action == "search":
         # The built-in last fallback search: reads the index read only, loads no library.
         from . import search
@@ -1024,6 +1034,11 @@ def build_parser() -> argparse.ArgumentParser:
                                help="how many steps of callers to follow (default 2)")
     engine_impact.add_argument("--exact", action="store_true", help="follow only edges the engine marks exact")
     engine_impact.add_argument("--json", action="store_true")
+    engine_overlap = embedded_commands.add_parser(
+        "overlap", help="information only: WIP tasks that reference the same files or symbols, and, from the "
+                        "graph index, code of one that depends on code of another; nothing is refused or locked"
+    )
+    engine_overlap.add_argument("--json", action="store_true")
     engine_search = embedded_commands.add_parser(
         "search", help="symbols ranked by BM25 from the index, else ripgrep, else a scan of the files; "
                        "exact strings and patterns always from the files as they are now"

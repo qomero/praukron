@@ -1381,6 +1381,23 @@ reach through the graph is unknown. It is the list of what the change must be
 checked against, not a verdict: it makes no statement that a conflict exists,
 asks the reader to record the conclusion, and writes nothing.
 
+**Overlap.** `praukron engine overlap` reports overlapping work between the
+active tasks, those with status `WIP`, as information. From each active
+task's current references, planned and observed alike (withdrawn references
+and those in another repository left out), a *direct file overlap* names two
+tasks that reference the same path (a renamed file's former path counts), and
+a *direct symbol overlap* two that name the same symbol in it or one that
+encloses the other. Where the index can be read, a *potential dependency
+overlap*, labelled `derived`, names two tasks when one resolved edge leads
+from code one references to code the other references, with the edges that
+show it; code both reference directly is a direct overlap instead. Without a
+readable index the direct overlaps are still reported and the answer says
+dependency overlap is unknown. It lives under `engine` because it reads the
+index as `map` and `impact` do, with `sqlite3` alone; it never loads the graph
+library and never refreshes the index. Nothing is refused, locked, assigned or
+scheduled because of a finding: no write command reads it, and claiming,
+updating and closing either task proceed as before. It writes nothing; `--json`.
+
 **Search, the last fallback.** `praukron engine search <words>`
 needs neither the library nor ripgrep, and answers from the first step that
 can: (1) `index`, the symbols of the index ranked by BM25 through the standard

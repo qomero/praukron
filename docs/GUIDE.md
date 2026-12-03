@@ -690,6 +690,7 @@ praukron engine map T-BILL-01     # a task's code with its graph neighbours, by 
 praukron engine map src/billing/invoice.py#Invoice.total --json   # a symbol's tasks and neighbours
 praukron engine impact T-BILL-02  # what the task's change runs into, to depth 2
 praukron engine impact T-BILL-02 --depth 1 --exact --json   # direct callers, exact edges only
+praukron engine overlap           # WIP tasks touching the same code, as information
 praukron engine search invoice total   # ranked symbols; ripgrep or a scan where no index can answer
 praukron engine query callers Invoice.total   # routed: the sources in order, each one asked shown
 praukron engine query callers Invoice.total --source engine   # one named source, one question
@@ -788,6 +789,18 @@ The answer is what the change must be checked against. It does not decide
 whether anything conflicts: read each item, and record your conclusion in the
 chronicle, as a journal entry, a decision, or an Acceptance Change Request.
 It writes nothing itself.
+
+`engine overlap` tells two tasks in progress that they may be working on the
+same code. Over every `WIP` task's current references, planned and observed,
+it reports a direct file overlap when two tasks reference the same file, and a
+direct symbol overlap when they name the same symbol, or one encloses the
+other. Where the index can be read it adds a potential dependency overlap,
+labelled `derived`, when one resolved edge leads from code one task references
+to code the other references; without an index it still reports the direct
+overlaps and says dependency overlap is unknown. It is information only:
+nothing is refused, locked, assigned or scheduled, and claiming, updating or
+closing either task works as before. Settle the overlap between the people or
+agents doing the work, and record what you decide in the chronicle.
 
 `engine search` is the last fallback beneath the graph, and needs neither the
 library nor ripgrep. Several words find the index's symbols ranked by BM25,
