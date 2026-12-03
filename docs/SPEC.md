@@ -1711,6 +1711,12 @@ tickets and out of scope from that `view`, and Review lists each ticket of
 `awaitingOwner` with the command that answers it. The page adds no tab or
 workspace, and carries the interface copy for maps only when it shows one.
 
+With the Wayfinder extension installed (§3.3), the upstream `wayfinder` skill
+uses Praukron as its issue tracker through `.praukron/wayfinder/TRACKER.md`:
+each upstream tracker operation as an exact command or record, the steps
+Praukron refuses, and each conflict with Praukron's rules and the decision
+that settled it. Upstream text yields to `AGENTS.md`.
+
 ## 3. Entry modes
 
 Praukron has exactly two entry modes.
@@ -1775,6 +1781,20 @@ install, guidance that still matches is replaced with the new version, and
 guidance that was edited is kept byte for byte with the new version staged
 under `.praukron/upgrade/` for review (ADR-040). The Praukron block in
 `AGENTS.md` is treated the same way, and text around it is never touched.
+
+One extension is installed only on request (ADR-131). `--with-wayfinder`
+installs three upstream skills, `wayfinder`, `grilling` and `research`, kept
+byte-identical at a pinned commit in `vendor/wayfinder/`, into
+`.agents/skills/`; Praukron's tracker document, upstream's licence and the
+import record (`UPSTREAM.md`) into `.praukron/wayfinder/`; and an
+`## Agent skills` pointer to the tracker document at the end of the Praukron
+block in `AGENTS.md`. Each of these is guidance under the rule above, so an
+edited copy survives an upgrade. An installation that has the extension keeps
+it on every later install. `--without-wayfinder` removes the files and the
+pointer, and refuses, writing nothing, when one of the files was edited. The
+chronicle is never touched, so every map record stays valid and readable.
+Without the flag nothing of the extension is installed and the installation is
+byte-identical to one from a source without it.
 
 ## 4. Working lifecycle
 

@@ -7,6 +7,9 @@ target_set=0
 link=1
 ref=
 allow_downgrade=${PRAUKRON_ALLOW_DOWNGRADE:-${PROKRON_ALLOW_DOWNGRADE:-0}}
+# The Wayfinder extension is installed only on request: `with` adds it, `without`
+# removes it, and an installation that has it keeps it on upgrade.
+wayfinder=
 upgraded=
 staged=
 
@@ -25,6 +28,10 @@ while [ $# -gt 0 ]; do
     new|existing) mode=$1 ;;
     --no-link) link=0 ;;
     --allow-downgrade) allow_downgrade=1 ;;
+    --with-wayfinder|--without-wayfinder)
+      [ -z "$wayfinder" ] || [ "$wayfinder" = "${1#--}" ] || { echo "Choose one of --with-wayfinder and --without-wayfinder" >&2; exit 2; }
+      wayfinder=${1#--}
+      ;;
     --ref)
       [ $# -ge 2 ] && [ -n "$2" ] || { echo "--ref needs a tag or branch" >&2; exit 2; }
       ref=$2
@@ -32,12 +39,12 @@ while [ $# -gt 0 ]; do
       ;;
     --ref=*) ref=${1#--ref=} ;;
     -h|--help)
-      echo "Usage: install.sh [new|existing] [target-directory] [--no-link] [--ref <tag|branch>] [--allow-downgrade]"
+      echo "Usage: install.sh [new|existing] [target-directory] [--no-link] [--ref <tag|branch>] [--allow-downgrade] [--with-wayfinder|--without-wayfinder]"
       exit 0
       ;;
     -*)
       echo "Unknown option: $1" >&2
-      echo "Usage: install.sh [new|existing] [target-directory] [--no-link] [--ref <tag|branch>] [--allow-downgrade]" >&2
+      echo "Usage: install.sh [new|existing] [target-directory] [--no-link] [--ref <tag|branch>] [--allow-downgrade] [--with-wayfinder|--without-wayfinder]" >&2
       exit 2
       ;;
     *)
@@ -45,7 +52,7 @@ while [ $# -gt 0 ]; do
       # mode, and silently installing somewhere unintended is the worst answer.
       if [ "$target_set" -eq 1 ]; then
         echo "Unexpected argument: $1" >&2
-        echo "Usage: install.sh [new|existing] [target-directory] [--no-link] [--ref <tag|branch>] [--allow-downgrade]" >&2
+        echo "Usage: install.sh [new|existing] [target-directory] [--no-link] [--ref <tag|branch>] [--allow-downgrade] [--with-wayfinder|--without-wayfinder]" >&2
         exit 2
       fi
       target=$1
@@ -186,6 +193,7 @@ if [ "$downloaded" -eq 1 ]; then
   printf 'Installing praukron %s (%s)\n' "$incoming" "$ref"
   set -- "$mode" "$target"
   [ "$link" -eq 1 ] || set -- "$@" --no-link
+  [ -z "$wayfinder" ] || set -- "$@" "--$wayfinder"
   status=0
   PRAUKRON_ALLOW_DOWNGRADE=$allow_downgrade sh "$source_dir/install.sh" "$@" || status=$?
   exit "$status"
@@ -269,6 +277,55 @@ install_guidance() {
   fi
 }
 
+# The Wayfinder extension (ADR-131): three upstream skills, byte for byte, with
+# Praukron's tracker document, upstream's licence and the record of the import.
+# Each path is a guidance key, so an edited copy is kept on upgrade (ADR-040).
+wayfinder_keys=".agents/skills/wayfinder/SKILL.md .agents/skills/wayfinder/agents/openai.yaml
+.agents/skills/grilling/SKILL.md .agents/skills/grilling/agents/openai.yaml
+.agents/skills/research/SKILL.md .agents/skills/research/agents/openai.yaml
+$home/wayfinder/LICENSE $home/wayfinder/UPSTREAM.md $home/wayfinder/TRACKER.md"
+wayfinder_dirs=".agents/skills/wayfinder/agents .agents/skills/wayfinder .agents/skills/grilling/agents
+.agents/skills/grilling .agents/skills/research/agents .agents/skills/research $home/wayfinder"
+wayfinder_source() {
+  case $1 in
+    .agents/skills/wayfinder/*) printf '%s' "$source_dir/vendor/wayfinder/skills/engineering/wayfinder/${1#.agents/skills/wayfinder/}" ;;
+    .agents/skills/grilling/*) printf '%s' "$source_dir/vendor/wayfinder/skills/productivity/grilling/${1#.agents/skills/grilling/}" ;;
+    .agents/skills/research/*) printf '%s' "$source_dir/vendor/wayfinder/skills/engineering/research/${1#.agents/skills/research/}" ;;
+    */TRACKER.md) printf '%s' "$source_dir/templates/wayfinder/TRACKER.md" ;;
+    *) printf '%s' "$source_dir/vendor/wayfinder/${1##*/}" ;;
+  esac
+}
+wayfinder_was=$(previous_sum "$home/wayfinder/TRACKER.md")
+if [ -z "$wayfinder" ] && [ -n "$wayfinder_was" ]; then
+  wayfinder=with-wayfinder
+elif [ "$wayfinder" = without-wayfinder ] && [ -z "$wayfinder_was" ]; then
+  wayfinder=
+fi
+if [ "$wayfinder" = without-wayfinder ]; then
+  # Remove only what this installer wrote and nobody changed since; refuse
+  # before writing anything when a copy was edited.
+  edited=
+  for key in $wayfinder_keys; do
+    was=$(previous_sum "$key")
+    if [ -n "$was" ] && { [ -L "$target/$key" ] || { [ -e "$target/$key" ] && { [ ! -f "$target/$key" ] || [ "$was" != "$(sum_of "$target/$key")" ]; }; }; }; then
+      edited="$edited  $key
+"
+    fi
+  done
+  if [ -n "$edited" ]; then
+    printf 'Cannot remove the Wayfinder extension; these files were edited:\n%s' "$edited" >&2
+    printf 'Delete or restore them, then run the installer again. Nothing was changed.\n' >&2
+    exit 1
+  fi
+elif [ "$wayfinder" = with-wayfinder ]; then
+  for path in $wayfinder_dirs; do
+    if [ -L "$target/$path" ] || { [ -e "$target/$path" ] && [ ! -d "$target/$path" ]; }; then
+      echo "Cannot install into linked or non-directory path: $target/$path" >&2
+      exit 1
+    fi
+  done
+fi
+
 for path in "$home" "$chronicle" "$chronicle/ADR" "$commands" "$runtime" \
   "$runtime/praukron" .claude .claude/commands .opencode .opencode/commands \
   .agents .agents/skills .agents/skills/praukron; do
@@ -335,6 +392,18 @@ for command in init work decide checkpoint resume coordinate baseline; do
 done
 install_guidance "$source_dir/.agents/skills/praukron/SKILL.md" \
   ".agents/skills/praukron/SKILL.md"
+if [ "$wayfinder" = with-wayfinder ]; then
+  for key in $wayfinder_keys; do
+    install_guidance "$(wayfinder_source "$key")" "$key"
+  done
+elif [ "$wayfinder" = without-wayfinder ]; then
+  for key in $wayfinder_keys; do
+    [ -z "$(previous_sum "$key")" ] || [ ! -f "$target/$key" ] || rm -f "$target/$key"
+  done
+  for path in $wayfinder_dirs; do
+    rmdir "$target/$path" 2>/dev/null || true
+  done
+fi
 
 # The runtime is code, not a record: replace it on every install so a repository
 # never runs a stale compiler against a current chronicle.
@@ -517,8 +586,20 @@ install_block() {
     rm -f "$block"
   fi
 }
-install_block AGENTS.md "$source_dir/AGENTS.md" '<!-- project-praukron:start -->' \
-  '<!-- project-praukron:end -->' 'AGENTS.md#praukron' 'AGENTS.md (Praukron block)'
+if [ "$wayfinder" = with-wayfinder ]; then
+  # With the extension, the block also points Wayfinder at its tracker document.
+  agents_block="$target/$runtime/agents-block.tmp"
+  awk -v e='<!-- project-praukron:end -->' -v src="$source_dir/templates/wayfinder/agent-skills.md" '
+    index($0, e) && !done { while ((getline line < src) > 0) print line; done = 1 }
+    { print }
+  ' "$source_dir/AGENTS.md" > "$agents_block"
+  install_block AGENTS.md "$agents_block" '<!-- project-praukron:start -->' \
+    '<!-- project-praukron:end -->' 'AGENTS.md#praukron' 'AGENTS.md (Praukron block)'
+  rm -f "$agents_block"
+else
+  install_block AGENTS.md "$source_dir/AGENTS.md" '<!-- project-praukron:start -->' \
+    '<!-- project-praukron:end -->' 'AGENTS.md#praukron' 'AGENTS.md (Praukron block)'
+fi
 
 # Claude Code reads CLAUDE.md, which imports AGENTS.md and carries the
 # Claude-specific entry order (ADR-047).
@@ -573,6 +654,11 @@ fi
 
 
 printf 'Praukron installed in %s\n' "$target"
+if [ "$wayfinder" = with-wayfinder ]; then
+  printf 'Wayfinder extension installed; its tracker document is %s/wayfinder/TRACKER.md\n' "$home"
+elif [ "$wayfinder" = without-wayfinder ]; then
+  printf 'Wayfinder extension removed; map records stay in the chronicle.\n'
+fi
 if [ -n "$linked" ]; then
   printf 'The command is `praukron`, linked in %s\n' "$linked"
   if [ "$windows" -eq 1 ]; then
