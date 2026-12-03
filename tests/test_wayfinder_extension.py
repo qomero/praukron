@@ -726,6 +726,37 @@ class TestTrackerDocument(unittest.TestCase):
         for conflict in range(1, 14):
             self.assertIn(f"| C{conflict} |", self.text)
 
+    def test_domain_modeling_is_skipped_and_every_other_missing_skill_still_stops(self) -> None:
+        """AC-T-WF-FIX-02-01."""
+        self.assertIn("When `wayfinder` calls `domain-modeling`, when naming the destination or on a grilling ticket: "
+                      "**do not call it and do not stop**. Run `grilling` alone; write the terms it settles into the "
+                      "map's Notes (`edit-notes`) and the decisions into ADRs.", self.text)
+        self.assertIn("When `wayfinder` calls any other skill that is not installed, such as `prototype`, or any skill "
+                      "its Notes name: **stop and ask the owner how to proceed, and install nothing**.", self.text)
+        self.assertNotIn("a call to it stops and asks", self.text)
+
+    def test_the_outcome_changes_only_to_match_an_accepted_adr(self) -> None:
+        """AC-T-WF-FIX-02-02."""
+        self.assertIn("Once an ACCEPTED ADR carrying the owner's words changes the destination, edit the `Outcome:` "
+                      "line of the map in `.praukron/chronicle/MODULES.md` to match that ADR, run "
+                      "`.praukron/praukron validate`, then `.praukron/praukron compile && .praukron/praukron graph`, "
+                      "and add a journal line (`journal append`) naming the ADR. The Outcome is not edited in any "
+                      "other case.", self.text)
+
+    def test_a_grilling_ticket_is_claimed_and_proposed_before_the_owner_confirms(self) -> None:
+        """AC-T-WF-FIX-02-03."""
+        self.assertIn("Claim the ticket first. Then record the recommended answers as an ADR with "
+                      "`Status: PROPOSED` whose `Affects` names the ticket (`/praukron-decide`). Only then ask the "
+                      "owner to type the confirmation at a terminal", self.text)
+        self.assertIn("The command refuses on a ticket that is not `WIP` or has no such proposed ADR, and prints the "
+                      "proposal to the owner before its prompt.", self.text)
+
+    def test_work_on_a_map_acts_on_and_cites_each_open_response(self) -> None:
+        """AC-T-WF-FIX-02-04."""
+        self.assertIn("read the packet's `responses`: owner responses recorded on a closed ticket that no record "
+                      "cites yet. Act on each one, and cite its response id in the record that settles it",
+                      self.text)
+
     def test_installed_text_carries_no_decision_or_response_number(self) -> None:
         # Installed into other projects, where such a number would name their own record, or none.
         for path in (TRACKER, ROOT / "templates/wayfinder/agent-skills.md"):
