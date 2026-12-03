@@ -2321,7 +2321,7 @@ def render(project: Project, report: Report, compiled: dict, interactive: bool =
                 + '</div>')
 
     def map_block(module: dict) -> str:
-        # A map, as compiled: its fields and the module view's states (WF-T20).
+        # A map, as compiled: its fields and the module view's states.
         view = module["view"]
         fields = "".join(
             f'<p data-map-field="{key}"><strong>{label}</strong> {esc(module[key]) if module.get(key) else "—"}</p>'

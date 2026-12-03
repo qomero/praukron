@@ -1202,7 +1202,7 @@ def context(project: Project, task_id: str | None, role: str = "builder") -> dic
                         project.task(dependency).status
                         if project.task(dependency) else "MISSING"
                     ),
-                    # A ticket of a map: where the work came from (WF-T14).
+                    # A ticket of a map: where the work came from.
                     **_ticket_provenance(project, dependency),
                 }
                 for dependency in task.dependencies
@@ -1361,7 +1361,7 @@ def module_view(project: Project, module_id: str, result: Report | None = None) 
     blocked = [item(t, status=t.status, blockers=blockers.get(t.id, []))
                for t in tasks if t.status in ("TODO", "BLOCKED") and t.id not in ready]
     # A resolved ticket hands work on: each task outside the module that depends
-    # on it, with the ticket's decisions that govern it (WF-T14).
+    # on it, with the ticket's decisions that govern it.
     def handoff(ticket: Task) -> dict[str, object]:
         found = [{"id": t.id, "title": t.title, "status": t.status,
                   "decisions": [d for d in t.decisions if d in ticket.decisions], "authority": _pointer(t.source)}
