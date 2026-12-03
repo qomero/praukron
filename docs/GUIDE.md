@@ -977,6 +977,16 @@ The view lists the frontier (open tickets whose dependencies are done, by the
 same rule as the ready list), what is claimed, blocked, resolved and
 withdrawn, and the tickets to review because an assumption under them was
 revised or rejected, or a decision under a resolved one was superseded.
+A resolved ticket also lists the work it handed on (`handoff`): each task
+outside the map that depends on it, with the ticket's decisions that govern
+it. That task's packet marks the dependency as a ticket of the map.
+
+You do not need to open the view to see a map. `INDEX.md` lists each map
+under `## Maps` with its frontier, claimed, blocked and resolved counts. In
+the dashboard, open Work, then Phases, and find the map in the product
+hierarchy: its destination, notes, what is not yet specified, the frontier,
+the resolved tickets and what is out of scope. A grilling ticket waiting for
+your answer appears in Review with the command to run.
 
 A research or grilling ticket does not close when files outside `.praukron/`
 changed since its claim: keep notes and throwaway work under

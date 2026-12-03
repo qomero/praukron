@@ -1202,6 +1202,8 @@ def context(project: Project, task_id: str | None, role: str = "builder") -> dic
                         project.task(dependency).status
                         if project.task(dependency) else "MISSING"
                     ),
+                    # A ticket of a map: where the work came from.
+                    **_ticket_provenance(project, dependency),
                 }
                 for dependency in task.dependencies
             ],
@@ -1314,6 +1316,17 @@ def context(project: Project, task_id: str | None, role: str = "builder") -> dic
     return packet
 
 
+def _ticket_provenance(project: Project, task_id: str) -> dict[str, object]:
+    """For a dependency that is a task of a map: the map, the ticket type and
+    the ticket's governing decisions. Empty for any other task."""
+    task = project.task(task_id)
+    module = project.module(task.module or "") if task else None
+    if module is None or not module.is_map:
+        return {}
+    kind = project.ticket(task)
+    return {"map": module.id, **({"ticket": kind} if kind else {}), "decisions": task.decisions}
+
+
 def _superseded(project: Project) -> dict[str, list[str]]:
     """Each decision that is superseded, with the decisions superseding it."""
     found: dict[str, list[str]] = {}
@@ -1325,13 +1338,14 @@ def _superseded(project: Project) -> dict[str, list[str]]:
     return found
 
 
-def module_view(project: Project, module_id: str) -> dict[str, object]:
+def module_view(project: Project, module_id: str, result: Report | None = None) -> dict[str, object]:
     """One module as a map: its fields and its tasks by state, from the same
-    rules as the global ready list. Reads only; never changes a status."""
+    rules as the global ready list. Reads only; never changes a status.
+    `result` is the project's report when the caller already has it."""
     module = project.module(module_id)
     if module is None:
         raise KeyError(module_id)
-    result = report(project)
+    result = result or report(project)
     tasks = sorted(project.tasks_in_module(module_id), key=lambda t: t.id)
     ids = {t.id for t in tasks}
     blockers = {o.subject: o.blockers for o in result.obstacles if o.type == "DEPENDENCY_BLOCKER"}
@@ -1346,7 +1360,16 @@ def module_view(project: Project, module_id: str) -> dict[str, object]:
                for t in tasks if t.status == "WIP"]
     blocked = [item(t, status=t.status, blockers=blockers.get(t.id, []))
                for t in tasks if t.status in ("TODO", "BLOCKED") and t.id not in ready]
-    resolved = [item(t, evidence=t.evidence, decisions=t.decisions) for t in tasks if t.done]
+    # A resolved ticket hands work on: each task outside the module that depends
+    # on it, with the ticket's decisions that govern it.
+    def handoff(ticket: Task) -> dict[str, object]:
+        found = [{"id": t.id, "title": t.title, "status": t.status,
+                  "decisions": [d for d in t.decisions if d in ticket.decisions], "authority": _pointer(t.source)}
+                 for t in sorted(project.tasks, key=lambda t: t.id)
+                 if ticket.id in t.dependencies and t.id not in ids]
+        return {"handoff": found} if found else {}
+
+    resolved = [item(t, evidence=t.evidence, decisions=t.decisions, **handoff(t)) for t in tasks if t.done]
     withdrawn = [item(t, withdrawnBy=t.withdrawn_by) for t in tasks if t.withdrawn]
     # Tickets whose ground moved: an assumption naming them was revised or rejected
     # and not reconciled, or a resolved ticket's governing decision was superseded.
@@ -1406,7 +1429,8 @@ def module_view_text(view: dict[str, object]) -> str:
         ("Frontier", lambda t: head(t) + (" (owner)" if t["actor"] == "owner" else "")),
         ("Claimed", lambda t: head(t) + f" — {t['owner'] or 'unassigned'} since {t['claimed'] or 'unknown'}"),
         ("Blocked", lambda t: head(t) + f" — waits on {', '.join(t['blockers']) or t['status']}"),
-        ("Resolved", lambda t: head(t) + f" — {t['evidence'] or 'no evidence'}"),
+        ("Resolved", lambda t: head(t) + f" — {t['evidence'] or 'no evidence'}"
+         + "".join(f"; handed to {h['id']}" for h in t.get("handoff", []))),
         ("Withdrawn", lambda t: head(t) + f" — by {', '.join(t['withdrawnBy']) or 'no decision'}"),
     )
     for title, render in sections:
@@ -1416,3 +1440,28 @@ def module_view_text(view: dict[str, object]) -> str:
     lines.append(f"To review ({len(view['review'])}):")
     lines += [f"  {r['id']}: {'; '.join(r['reasons'])}" for r in view["review"]] or ["  none"]
     return "\n".join(lines) + "\n"
+
+
+def map_states(project: Project, result: Report | None = None) -> dict[str, dict[str, list[str]]]:
+    """Each map module's view as task ids, for INDEX.md and the dashboard.
+
+    Only modules marked as a map appear, so a chronicle without maps gets an
+    empty dict and every projection built from it stays as before. The states
+    come from `module_view`; nothing here selects a task a second way.
+    `awaitingOwner` holds the grilling tickets on the frontier or claimed that
+    no typed answer of the owner has closed yet."""
+    result = result or report(project)
+    states: dict[str, dict[str, list[str]]] = {}
+    for module in project.modules:
+        if not module.is_map:
+            continue
+        view = module_view(project, module.id, result)
+        state = {key: [t["id"] for t in view[name]] for key, name in (
+            ("frontier", "frontier"), ("claimed", "claimed"), ("blocked", "blocked"),
+            ("resolved", "resolved"), ("outOfScope", "withdrawn"))}
+        state["awaitingOwner"] = sorted(
+            t["id"] for t in [*view["frontier"], *view["claimed"]]
+            if t.get("ticket") == "grilling"
+            and not any(r.typed for r in project.responses_to(t["id"])))
+        states[module.id] = state
+    return states

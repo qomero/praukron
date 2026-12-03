@@ -1691,7 +1691,25 @@ their blockers; resolved, with evidence and governing decisions; withdrawn,
 with `withdrawnBy`; and `review`: a task named by an assumption that is
 `REVISED` or `REJECTED` and not reconciled, a `DONE` task whose governing ADR
 was superseded, and every task of the module that depends on one of them,
-each with its reasons. The view changes no status.
+each with its reasons. The view changes no status. A resolved ticket carries
+`handoff` when a task outside the module depends on it: each such task with
+its status and the ticket's decisions that govern it. A task packet's
+dependency that is a task of a map carries `map`, its `ticket` type and the
+ticket's `decisions`; any other dependency is listed as before.
+
+Maps appear where people and agents already read, and only when one exists,
+so a project without maps gets a byte-identical `INDEX.md` and dashboard
+page. `INDEX.md` has a `## Maps` section: each map module with its frontier,
+claimed, blocked and resolved counts and a pointer to `praukron context
+--module`. `project.json` carries, on each map module only, a `view` with the
+ids of its `frontier`, `claimed`, `blocked`, `resolved` and `outOfScope`
+(withdrawn) tasks, taken from the module view, and `awaitingOwner`: the
+grilling tickets on the frontier or claimed that no typed answer of the owner
+has met yet. In the dashboard, a map's block in the product hierarchy shows
+its destination (the Outcome), Notes, Not yet specified, frontier, resolved
+tickets and out of scope from that `view`, and Review lists each ticket of
+`awaitingOwner` with the command that answers it. The page adds no tab or
+workspace, and carries the interface copy for maps only when it shows one.
 
 ## 3. Entry modes
 

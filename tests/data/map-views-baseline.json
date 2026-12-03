@@ -1,0 +1,10 @@
+{
+  "about": "SHA-256 of INDEX.md and of the dashboard page that main rendered at 8b68be2 for the fixture of test_praukron.build_fixture, a project without maps, with the version replaced by <version> and the day fixed at 2026-12-03. A page or index change unrelated to maps must regenerate these from the main that carries it.",
+  "index": "316829c55b57c16f27dc87656207453ea013d43d5766367699305fc9a400cb07",
+  "page": {
+    "en": "6e3b331bd38c87a3a658c5186699e1806bc95c54fef30e2a4af844d4287ba67d",
+    "en-served": "58a3bf7b846643b9837371c43526bb1806f357c460de37f18e78c9743dcb9da5",
+    "vi": "312489e97c53983efad903e1406906ccb9c842e55ad71581cfbcdca3307076ef",
+    "vi-served": "3816205d6ee8d61b02b093a1fdf2da9256132f4829de74ed12a78d9bb286dcf8"
+  }
+}

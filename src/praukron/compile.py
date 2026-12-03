@@ -239,6 +239,7 @@ def agent_authority(project: Project) -> dict[str, object]:
 def as_json(project: Project) -> dict[str, object]:
     """The normalized shape. Every object keeps provenance where practical."""
     report = analytics.report(project)
+    maps = analytics.map_states(project, report)
     from . import mission, validate
     data = {
         "project": {
@@ -279,6 +280,8 @@ def as_json(project: Project) -> dict[str, object]:
                 "source": module.source.as_json(),
                 # Present only when authored, so a chronicle without maps compiles as before.
                 **module.map_fields(),
+                # A map's tasks by state, from the module view; maps only.
+                **({"view": maps[module.id]} if module.id in maps else {}),
             }
             for module in project.modules
         ],

@@ -40,6 +40,7 @@ events externalBlockers unresolvedFailures linkedTasks introducedBy triggerState
 affectingExecution affectingCriticalPath affectingGate
 supersedes relatedEvents failedEvents holders transitiveHuman future criterion
 failedCriteria waitsOn where logins files symbols
+frontier resolved outOfScope awaitingOwner
 '''.split())
 TECHNICAL_PATHS = frozenset({('tasks', 'debt'), ('operations', 'events', 'outcome')})
 IDENTIFIER_MAPS = frozenset({('mission', 'states'), ('mission', 'runtime'), ('execution', 'externalBlockers')})
@@ -597,13 +598,44 @@ CATALOGUES = {
 }
 
 
+# Interface copy that only a page showing a map uses. It joins the page's
+# catalogue only on such a page, so a page without maps stays byte-identical.
+_MAP_VI = {
+    'Map destination': 'Đích của bản đồ',
+    'Map notes': 'Ghi chú của bản đồ',
+    'Not yet specified': 'Chưa xác định',
+    'Map frontier': 'Biên của bản đồ',
+    'Resolved tickets': 'Phiếu đã giải quyết',
+    'Out of scope': 'Ngoài phạm vi',
+    'No ticket here.': 'Không có phiếu nào.',
+    'Grilling tickets waiting for your answer': 'Phiếu chất vấn chờ bạn trả lời',
+    'A grilling ticket closes only on your own answer, typed at a terminal.':
+        'Phiếu chất vấn chỉ đóng khi chính bạn trả lời, gõ tại terminal.',
+    'Answer at a terminal': 'Trả lời tại terminal',
+}
+MAP_CATALOGUES = {'en': {key: key for key in _MAP_VI}, 'vi': _MAP_VI}
+
+
+def catalogues(maps: bool = False) -> dict:
+    """The catalogues a page carries: with the map copy only when it shows a map."""
+    if not maps:
+        return CATALOGUES
+    return {code: {**catalog, 'messages': {**catalog['messages'], **MAP_CATALOGUES[code]}}
+            for code, catalog in CATALOGUES.items()}
+
+
 def language(code: str | None) -> str:
     return code if code in CATALOGUES else 'en'
 
 
+@lru_cache(maxsize=None)
+def _messages(lang: str) -> dict:
+    return catalogues(True)[language(lang)]['messages']
+
+
 @lru_cache(maxsize=1)
 def message_pattern():
-    keys = sorted(CATALOGUES['en']['messages'], key=len, reverse=True)
+    keys = sorted(_messages('en'), key=len, reverse=True)
     return re.compile(r'(?<![\w-])(?:' + '|'.join(message_expression(k) for k in keys) + r')(?![\w-])')
 
 
@@ -614,11 +646,11 @@ def message_expression(key):
 @lru_cache(maxsize=1)
 def count_templates():
     return [(key, re.compile(message_expression(key).replace(r'\d+', r'(\d+)')))
-            for key in CATALOGUES['en']['messages'] if re.search(r'\{\w+\}', key)]
+            for key in _messages('en') if re.search(r'\{\w+\}', key)]
 
 
 def translated_message(source, lang):
-    messages = CATALOGUES[language(lang)]['messages']
+    messages = _messages(lang)
     key = ' '.join(source.split())
     if key in messages:
         return messages[key]
@@ -721,11 +753,12 @@ class Localizer(HTMLParser):
         self.output.append('<!' + decl + '>')
 
 
-def localize(page: str, lang: str, recorded: str | None = None, project: str = '') -> str:
+def localize(page: str, lang: str, recorded: str | None = None, project: str = '',
+             maps: bool = False) -> str:
     parser = Localizer(lang)
     parser.feed(page)
     parser.flush()
-    data = {'catalogues': CATALOGUES, 'texts': parser.sources, 'attributes': parser.attributes,
+    data = {'catalogues': catalogues(maps), 'texts': parser.sources, 'attributes': parser.attributes,
             'recorded': recorded, 'rendered': language(lang), 'storageKey': 'praukron-language:' + unmark(project)}
     island = json.dumps(data, ensure_ascii=True).replace('</', '<\\/')
     runtime = '<script type="application/json" id="i18n-data">' + island + '</script><script>' + SCRIPT + '</script>'
