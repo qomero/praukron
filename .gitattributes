@@ -5,3 +5,6 @@
 .praukron/chronicle/INDEX.md linguist-generated=true
 .praukron/praukron.cmd -text
 # praukron:end
+# Vendored third-party files keep upstream bytes on every system.
+vendor/wayfinder/skills/** -text
+vendor/wayfinder/LICENSE -text
