@@ -8,12 +8,14 @@ repository root.
 
 Installed with `install.sh --with-wayfinder` and removed with
 `install.sh --without-wayfinder`. The skills it serves are listed in
-`.praukron/wayfinder/UPSTREAM.md`.
+`.praukron/wayfinder/UPSTREAM.md`. Each skill's `SKILL.md` is installed twice,
+byte-identical: under `.agents/skills/`, read by hosts that use that
+directory, such as Codex, and under `.claude/skills/`, read by Claude Code.
 
 ## Precedence
 
 Upstream text yields to `AGENTS.md`. The vendored `SKILL.md` files under
-`.agents/skills/` hold no authority in this project. When a
+`.agents/skills/` and `.claude/skills/` hold no authority in this project. When a
 vendored skill and this document disagree, this document wins; when this
 document and `AGENTS.md`, an accepted ADR, a contract or the owner's words
 disagree, those win, in the order `AGENTS.md` gives. Do not

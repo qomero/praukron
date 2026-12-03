@@ -22,13 +22,19 @@ Praukron's tracker document (`templates/wayfinder/TRACKER.md`, installed as
 
 | Upstream path | Path here | Installed as | Bytes | SHA-256 |
 |---|---|---|---|---|
-| `skills/engineering/wayfinder/SKILL.md` | `skills/engineering/wayfinder/SKILL.md` | `.agents/skills/wayfinder/SKILL.md` | 12408 | `0c9fa96791aebf3b7d654cf35c6aadde97d81f57c17b07d13b27c14d9c46561f` |
+| `skills/engineering/wayfinder/SKILL.md` | `skills/engineering/wayfinder/SKILL.md` | `.agents/skills/wayfinder/SKILL.md`, `.claude/skills/wayfinder/SKILL.md` | 12408 | `0c9fa96791aebf3b7d654cf35c6aadde97d81f57c17b07d13b27c14d9c46561f` |
 | `skills/engineering/wayfinder/agents/openai.yaml` | `skills/engineering/wayfinder/agents/openai.yaml` | `.agents/skills/wayfinder/agents/openai.yaml` | 144 | `88bc81a11a6d52ac67aeaa76b8b619e387020d47c5133a4dd4927fd15c4ad073` |
-| `skills/productivity/grilling/SKILL.md` | `skills/productivity/grilling/SKILL.md` | `.agents/skills/grilling/SKILL.md` | 2077 | `a146842ed93ca43d833550fa9adf02e58cb63c83fea9d4b4522995b82242d4e2` |
+| `skills/productivity/grilling/SKILL.md` | `skills/productivity/grilling/SKILL.md` | `.agents/skills/grilling/SKILL.md`, `.claude/skills/grilling/SKILL.md` | 2077 | `a146842ed93ca43d833550fa9adf02e58cb63c83fea9d4b4522995b82242d4e2` |
 | `skills/productivity/grilling/agents/openai.yaml` | `skills/productivity/grilling/agents/openai.yaml` | `.agents/skills/grilling/agents/openai.yaml` | 113 | `1411d7df7d99b7e621a1ff8283c8133cc2464be63d064e52d8ce169c6800ee9b` |
-| `skills/engineering/research/SKILL.md` | `skills/engineering/research/SKILL.md` | `.agents/skills/research/SKILL.md` | 832 | `1f629e18ab899412683bc6a1c4efb4339999e27c2fdac328f26ee10a8c031d33` |
+| `skills/engineering/research/SKILL.md` | `skills/engineering/research/SKILL.md` | `.agents/skills/research/SKILL.md`, `.claude/skills/research/SKILL.md` | 832 | `1f629e18ab899412683bc6a1c4efb4339999e27c2fdac328f26ee10a8c031d33` |
 | `skills/engineering/research/agents/openai.yaml` | `skills/engineering/research/agents/openai.yaml` | `.agents/skills/research/agents/openai.yaml` | 94 | `9b4c470d63221c1f68f22df70b83e2f12401b317babe0d1b7b5f24a974474d0d` |
 | `LICENSE` | `LICENSE` | `.praukron/wayfinder/LICENSE` | 1068 | `0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5` |
+
+Each `SKILL.md` is installed in two places, byte-identical in both.
+`.agents/skills/` is read by agent hosts that use that directory, such as
+Codex; `.claude/skills/` is where Claude Code reads skills. Each
+`agents/openai.yaml` is for the hosts that read `.agents/skills/` and is
+installed only there.
 
 `.gitattributes` marks these files `-text`, so Git never changes their line
 endings on any system.

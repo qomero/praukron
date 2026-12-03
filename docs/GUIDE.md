@@ -1000,11 +1000,14 @@ praukron respond T-DISCOVERY-03 GUIDE --confirm
 
 To plan with upstream's Wayfinder skill itself, install it with the
 extension: `install.sh --with-wayfinder` (or `… | sh -s -- --with-wayfinder`).
-It adds the `wayfinder`, `grilling` and `research` skills under
-`.agents/skills/`, unchanged from upstream, and the tracker document
+It adds the `wayfinder`, `grilling` and `research` skills, unchanged from
+upstream, under `.agents/skills/`, which hosts such as Codex read, and each
+skill's `SKILL.md` under `.claude/skills/`, which Claude Code reads. A skill
+of the same name you already keep under `.claude/skills/` is left alone, and
+the installer tells you so. It also adds the tracker document
 `.praukron/wayfinder/TRACKER.md` that tells them how this project charts a map,
 adds, wires, claims and resolves tickets, and rules one out of scope, as exact
-commands. It also adds an `## Agent skills` pointer to the Praukron block of
+commands, and an `## Agent skills` pointer to the Praukron block of
 `AGENTS.md`. Upgrades keep it, and keep any of these files you edited.
 `install.sh --without-wayfinder` removes it again; your maps stay in the
 chronicle. Where the skills came from, their licence and what they call is in

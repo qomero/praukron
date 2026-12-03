@@ -1785,7 +1785,8 @@ under `.praukron/upgrade/` for review (ADR-040). The Praukron block in
 One extension is installed only on request. `--with-wayfinder`
 installs three upstream skills, `wayfinder`, `grilling` and `research`, kept
 byte-identical at a pinned commit in `vendor/wayfinder/`, into
-`.agents/skills/`; Praukron's tracker document, upstream's licence and the
+`.agents/skills/`, which hosts such as Codex read, and each skill's `SKILL.md`
+also into `.claude/skills/`, which Claude Code reads; Praukron's tracker document, upstream's licence and the
 import record (`UPSTREAM.md`) into `.praukron/wayfinder/`; and an
 `## Agent skills` pointer to the tracker document at the end of the Praukron
 block in `AGENTS.md`. Each of these is guidance under the rule above, so an
@@ -1793,8 +1794,11 @@ edited copy survives an upgrade. An installation that has the extension keeps
 it on every later install. `--without-wayfinder` removes the files and the
 pointer, and refuses, writing nothing, when one of the files was edited. The
 chronicle is never touched, so every map record stays valid and readable.
-Without the flag nothing of the extension is installed and the installation is
-byte-identical to one from a source without it.
+A file at one of the `.claude/skills/` paths that the installer did not write
+is the project's own skill of that name: it is never overwritten or removed,
+the extension's version is staged under `.praukron/upgrade/`, and the
+installer says so. Without the flag nothing of the extension is installed and
+the installation is byte-identical to one from a source without it.
 
 ## 4. Working lifecycle
 

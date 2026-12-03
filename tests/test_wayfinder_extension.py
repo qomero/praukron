@@ -1,5 +1,6 @@
 """The Wayfinder extension: three vendored upstream skills, the Praukron tracker
-document, and their opt-in installation (AC-T-WF-INTEG-01).
+document, and their opt-in installation (AC-T-WF-INTEG-01), with each skill's
+`SKILL.md` also where Claude Code reads skills (AC-T-WF-INTEG-02).
 
 The operations are not re-implemented here: each test runs the recipes of
 `templates/wayfinder/TRACKER.md` exactly as the document words them, with only
@@ -57,8 +58,16 @@ OWN = {
     "NOTICE": "764fe85395a378342e2a823d39a693c81509e033fc7791c3d8e64e7bb65ce14d",
     "TRADEMARKS.md": "8843405739b4dde3e2a40d4b738ef6d38f851655d5aa5c9f9174c31510adba18",
 }
-EXTENSION = sorted([target for _, target in UPSTREAM.values()]
+# The second copy of each SKILL.md, where Claude Code reads skills; openai.yaml has none.
+CLAUDE = {
+    "skills/engineering/wayfinder/SKILL.md": ".claude/skills/wayfinder/SKILL.md",
+    "skills/productivity/grilling/SKILL.md": ".claude/skills/grilling/SKILL.md",
+    "skills/engineering/research/SKILL.md": ".claude/skills/research/SKILL.md",
+}
+EXTENSION = sorted([target for _, target in UPSTREAM.values()] + list(CLAUDE.values())
                    + [".praukron/wayfinder/UPSTREAM.md", ".praukron/wayfinder/TRACKER.md"])
+# The installer before Claude Code's copies, for the byte-for-byte comparison without opt-in.
+BEFORE = "f14af97"
 POINTER = "## Agent skills"
 END = "<!-- project-praukron:end -->"
 # Paths a map's operations may change; everything else in the project must stay as it was.
@@ -78,6 +87,11 @@ def tree(root: Path) -> dict[str, bytes]:
         if path.is_file() and not (relative == ".git" or relative.startswith(".git/")):
             found[relative] = path.read_bytes()
     return found
+
+
+def under(root: Path, directory: str) -> list[str]:
+    """The files below one directory of a project, by relative path."""
+    return sorted(p for p in tree(root) if p.startswith(directory + "/"))
 
 
 def changed(before: dict[str, bytes], after: dict[str, bytes]) -> list[str]:
@@ -395,6 +409,7 @@ class TestInstallation(ExtensionCase):
         output = self.project.install()
         for path in EXTENSION:
             self.assertFalse((self.root / path).exists(), path)
+        self.assertFalse((self.root / ".claude/skills").exists())
         agents = (self.root / "AGENTS.md").read_text(encoding="utf-8")
         self.assertNotIn(POINTER, agents)
         self.assertEqual(agents, (ROOT / "AGENTS.md").read_text(encoding="utf-8"))
@@ -411,12 +426,32 @@ class TestInstallation(ExtensionCase):
         tree_without, printed_without = self.outputs(without_files)
         self.assertEqual(changed(tree_without, tree_with), [])
         self.assertEqual(printed_with, printed_without)
+        self.assertEqual(under(self.root, ".claude/skills"), [])
+
+    def test_without_opt_in_every_output_is_that_of_the_installer_before_claude_skills(self) -> None:
+        """AC-T-WF-INTEG-02-02: the source as it is, against the same source with main's installer before this change."""
+        old = subprocess.run([GIT, "-C", str(ROOT), "show", f"{BEFORE}:install.sh"], capture_output=True)
+        if old.returncode != 0:
+            self.skipTest(f"{BEFORE} is not in this clone (a shallow checkout)")
+        current, previous = self.source("current", True), self.source("previous", True)
+        (previous / "install.sh").write_bytes(old.stdout)
+        self.assertNotIn(b".claude/skills", old.stdout)
+        tree_current, printed_current = self.outputs(current)
+        tree_previous, printed_previous = self.outputs(previous)
+        self.assertEqual(changed(tree_previous, tree_current), [])
+        self.assertEqual(printed_current, printed_previous)
+        self.assertEqual(under(self.root, ".claude/skills"), [])
 
     def test_with_opt_in_the_files_the_tracker_and_the_pointer_come_together(self) -> None:
         output = self.enable()
         self.assertIn("Wayfinder extension installed", output)
         for upstream, (digest, target) in UPSTREAM.items():
             self.assertEqual(sha256(self.root / target), digest, target)
+        # AC-T-WF-INTEG-02-01: each SKILL.md also where Claude Code reads it, and nothing else there.
+        for upstream, target in CLAUDE.items():
+            self.assertEqual(sha256(self.root / target), UPSTREAM[upstream][0], target)
+            self.assertEqual((self.root / target).read_bytes(), (self.root / UPSTREAM[upstream][1]).read_bytes())
+        self.assertEqual(under(self.root, ".claude/skills"), sorted(CLAUDE.values()))
         self.assertEqual((self.root / ".praukron/wayfinder/TRACKER.md").read_bytes(), TRACKER.read_bytes())
         self.assertEqual((self.root / ".praukron/wayfinder/UPSTREAM.md").read_bytes(),
                          (VENDOR / "UPSTREAM.md").read_bytes())
@@ -459,6 +494,102 @@ class TestInstallation(ExtensionCase):
         self.assertEqual(changed(before, tree(self.root)), [])
 
 
+class TestClaudeSkills(ExtensionCase):
+    """AC-T-WF-INTEG-02-03, -04: Claude Code's copies follow the extension's upgrade and removal rules."""
+
+    def vendored(self, target: str) -> bytes:
+        upstream = next(u for u, t in CLAUDE.items() if t == target)
+        return (VENDOR / upstream).read_bytes()
+
+    def test_an_installation_from_before_gains_them_and_keeps_an_edited_copy(self) -> None:
+        self.enable()
+        # The installation as the installer before this change left it: no copies, no manifest rows.
+        shutil.rmtree(self.root / ".claude/skills")
+        manifest = self.root / ".praukron/runtime/GUIDANCE"
+        rows = manifest.read_text(encoding="utf-8").splitlines(keepends=True)
+        manifest.write_text("".join(r for r in rows if ".claude/skills/" not in r), encoding="utf-8")
+
+        self.project.install()
+        self.assertEqual(under(self.root, ".claude/skills"), sorted(CLAUDE.values()))
+        for upstream, target in CLAUDE.items():
+            self.assertEqual(sha256(self.root / target), UPSTREAM[upstream][0], target)
+            self.assertIn(f" {target}\n", manifest.read_text(encoding="utf-8"))
+
+        skill = self.root / ".claude/skills/research/SKILL.md"
+        edited = skill.read_bytes() + b"\nLocal note.\n"
+        skill.write_bytes(edited)
+        output = self.project.install()
+        self.assertEqual(skill.read_bytes(), edited)
+        staged = self.root / ".praukron/upgrade/.claude/skills/research/SKILL.md"
+        self.assertEqual(staged.read_bytes(), self.vendored(".claude/skills/research/SKILL.md"))
+        self.assertIn("Guidance kept because it was edited", output)
+        self.assertIn("  .claude/skills/research/SKILL.md\n", output)
+        # The edited copy blocks removal, and nothing changes.
+        before = tree(self.root)
+        refused = self.project.install("--without-wayfinder", expect=1)
+        self.assertIn(".claude/skills/research/SKILL.md", refused)
+        self.assertEqual(changed(before, tree(self.root)), [])
+
+    def test_a_skill_the_installer_did_not_write_is_never_overwritten_or_removed(self) -> None:
+        own = self.root / ".claude/skills/grilling/SKILL.md"
+        own.parent.mkdir(parents=True)
+        mine = b"---\nname: grilling\ndescription: The project's own.\n---\n\nAsk one question at a time.\r\n"
+        own.write_bytes(mine)
+        other = self.root / ".claude/skills/mine/SKILL.md"
+        other.parent.mkdir(parents=True)
+        other.write_bytes(b"---\nname: mine\n---\n")
+
+        output = self.enable()
+        self.assertEqual(own.read_bytes(), mine)
+        self.assertIn("Skills kept because this installer did not write them", output)
+        self.assertIn("  .claude/skills/grilling/SKILL.md\n", output)
+        self.assertEqual((self.root / ".praukron/upgrade/.claude/skills/grilling/SKILL.md").read_bytes(),
+                         self.vendored(".claude/skills/grilling/SKILL.md"))
+        self.assertNotIn(".claude/skills/grilling/", (self.root / ".praukron/runtime/GUIDANCE").read_text(encoding="utf-8"))
+        for target in (".claude/skills/wayfinder/SKILL.md", ".claude/skills/research/SKILL.md"):
+            self.assertEqual((self.root / target).read_bytes(), self.vendored(target))
+        # A later install keeps it too.
+        self.project.install()
+        self.assertEqual(own.read_bytes(), mine)
+
+        self.chart()
+        output = self.project.install("--without-wayfinder")
+        self.assertIn("Wayfinder extension removed", output)
+        self.assertEqual(own.read_bytes(), mine)
+        self.assertEqual(other.read_bytes(), b"---\nname: mine\n---\n")
+        self.assertEqual(under(self.root, ".claude/skills"),
+                         [".claude/skills/grilling/SKILL.md", ".claude/skills/mine/SKILL.md"])
+        for path in EXTENSION:
+            if path != ".claude/skills/grilling/SKILL.md":
+                self.assertFalse((self.root / path).exists(), path)
+        self.validate()
+        self.assertEqual(self.project.view("M-EXPORT")["module"]["id"], "M-EXPORT")
+
+    def test_linked_or_non_directory_paths_are_refused_before_anything_is_written(self) -> None:
+        outside = self.dir / "outside"
+        outside.mkdir()
+        cases = {".claude/skills/research": "file", ".claude/skills": "link", ".claude/skills/wayfinder": "link"}
+        for path, kind in cases.items():
+            with self.subTest(path=path, kind=kind):
+                entry = self.root / path
+                entry.parent.mkdir(parents=True, exist_ok=True)
+                if entry.is_dir() and not entry.is_symlink():
+                    entry.rmdir()
+                if kind == "file":
+                    entry.write_bytes(b"not a directory\n")
+                else:
+                    try:
+                        os.symlink(outside, entry, target_is_directory=True)
+                    except (OSError, NotImplementedError):
+                        self.skipTest("this system cannot create a symbolic link")
+                before = tree(self.root)
+                refused = self.project.install("--with-wayfinder", expect=1)
+                self.assertIn("Cannot install into linked or non-directory path", refused)
+                self.assertEqual(changed(before, tree(self.root)), [])
+                self.assertEqual(list(outside.iterdir()), [])
+                entry.unlink()
+
+
 class TestRemoval(ExtensionCase):
     """AC-T-WF-INTEG-01-06: after the extension is removed, every map record is valid and retrievable."""
 
@@ -478,6 +609,7 @@ class TestRemoval(ExtensionCase):
         for path in EXTENSION:
             self.assertFalse((self.root / path).exists(), path)
         for directory in (".agents/skills/wayfinder", ".agents/skills/grilling", ".agents/skills/research",
+                          ".claude/skills/wayfinder", ".claude/skills/grilling", ".claude/skills/research",
                           ".praukron/wayfinder"):
             self.assertFalse((self.root / directory).exists(), directory)
         self.assertEqual((self.root / "AGENTS.md").read_bytes(), (ROOT / "AGENTS.md").read_bytes())
@@ -520,8 +652,13 @@ class TestVendoredFiles(unittest.TestCase):
             with self.subTest(path=upstream):
                 row = next(line for line in record.splitlines() if line.startswith(f"| `{upstream}` |"))
                 self.assertIn(f"`{digest}`", row)
-                self.assertIn(f"`{target}`", row)
+                installed = row.split(" | ")[2]
+                self.assertEqual(installed, ", ".join(f"`{path}`" for path in (target, CLAUDE.get(upstream)) if path))
                 self.assertIn(f"| {(VENDOR / upstream).stat().st_size} |", row)
+        # Which host reads which copy (AC-T-WF-INTEG-02-05).
+        prose = re.sub(r"\s+", " ", record)
+        self.assertIn("`.claude/skills/` is where Claude Code reads skills", prose)
+        self.assertIn("`.agents/skills/` is read by agent hosts that use that directory", prose)
 
     def test_the_record_lists_every_call_and_leaves_the_licence_decision_to_the_owner(self) -> None:
         record = (VENDOR / "UPSTREAM.md").read_text(encoding="utf-8")
