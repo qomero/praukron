@@ -30,6 +30,7 @@ command works from any subdirectory.
 | Skip the `PATH` launcher | `… \| sh -s -- --no-link` |
 | A specific release, or unreleased `main` | `… \| sh -s -- --ref v0.5.0` · `--ref main` |
 | Go back to an older release on purpose | `… \| sh -s -- --ref v0.4.6 --allow-downgrade` |
+| Add, or remove, the Wayfinder planning skills ([Planning with a map](#planning-with-a-map)) | `… \| sh -s -- --with-wayfinder` · `--without-wayfinder` |
 
 Without the launcher, every `praukron` below is `.praukron/praukron`. Both always
 work; the launcher just saves typing.
@@ -996,6 +997,19 @@ own answer, typed at a terminal:
 ```sh
 praukron respond T-DISCOVERY-03 GUIDE --confirm
 ```
+
+To plan with upstream's Wayfinder skill itself, install it with the
+extension: `install.sh --with-wayfinder` (or `… | sh -s -- --with-wayfinder`).
+It adds the `wayfinder`, `grilling` and `research` skills under
+`.agents/skills/`, unchanged from upstream, and the tracker document
+`.praukron/wayfinder/TRACKER.md` that tells them how this project charts a map,
+adds, wires, claims and resolves tickets, and rules one out of scope, as exact
+commands. It also adds an `## Agent skills` pointer to the Praukron block of
+`AGENTS.md`. Upgrades keep it, and keep any of these files you edited.
+`install.sh --without-wayfinder` removes it again; your maps stay in the
+chronicle. Where the skills came from, their licence and what they call is in
+`.praukron/wayfinder/UPSTREAM.md`. The skills expect an agent host with a
+Skill tool and subagents.
 
 ### Which code each task touched
 
