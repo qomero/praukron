@@ -45,12 +45,9 @@ licence or copyright header of its own. Praukron's own `LICENSE`, `NOTICE` and
 
 The owner reviewed the licence and decided on 2026-12-03: the six upstream
 skill files listed above are vendored under their MIT licence, and the
-upstream notice, `LICENSE`, is kept unchanged.
-
-<!-- licence-decision-citation: pending -->
-**Citation: pending.** The reference to the owner's recorded decision goes
-here, in place of this paragraph and the marker above, once its form for a
-public repository is settled.
+upstream notice, `LICENSE`, is kept unchanged. The decision is recorded in
+the project's private chronicle; this public repository carries no reference
+number for it.
 
 ## What the three skills call
 

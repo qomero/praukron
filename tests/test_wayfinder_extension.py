@@ -531,7 +531,12 @@ class TestVendoredFiles(unittest.TestCase):
                        "`## Agent skills`"):
             with self.subTest(called=called):
                 self.assertIn(called, record)
-        self.assertIn("<!-- licence-decision-citation: pending -->", record)
+        decision = re.sub(r"\s+", " ", record.split("## Owner's licence decision", 1)[1].split("\n## ", 1)[0])
+        for fact in ("2026-12-03", "six upstream skill files", "MIT licence", "kept unchanged",
+                     "recorded in the project's private chronicle"):
+            self.assertIn(fact, decision)
+        # The public repository carries no response or decision number.
+        self.assertIsNone(re.search(r"\b(R|ADR)-\d+", record))
 
     def test_upstream_licence_is_beside_the_files_and_praukron_notices_are_unchanged(self) -> None:
         notice = (VENDOR / "LICENSE").read_text(encoding="utf-8")
