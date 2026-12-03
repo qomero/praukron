@@ -9,6 +9,7 @@ installed. Nothing here writes.
 from __future__ import annotations
 
 import re
+from pathlib import Path
 
 from . import compile as compiler
 from .analytics import _pointer
@@ -227,12 +228,35 @@ def _assumptions(project: Project, task_id: str) -> list[dict[str, object]]:
 _TASK_ID = re.compile(r"T-[A-Za-z0-9.\-]*[A-Za-z0-9]")
 
 
-def parse_target(target: str) -> tuple[str, str | None]:
-    """A path, or `path#Qualified.symbol`, checked by the reference path rule."""
+def through_link(root: Path | str, path: str) -> bool:
+    """True when a directory on the repository-relative `path` is a symbolic
+    link whose target is outside `root`, so reading `path` would read outside
+    the repository. The last part of `path` may itself be a link: that is the
+    link's own path, inside the repository, and only a read of its target
+    leaves it (T-CIL-SEC-01)."""
+    if path in ("", "."):
+        return False
+    base = Path(root)
+    try:
+        (base / path).parent.resolve().relative_to(base.resolve())
+    except ValueError:
+        return True
+    except (OSError, RuntimeError):  # a link loop never leads anywhere to read
+        return False
+    return False
+
+
+def parse_target(target: str, root: Path | str | None = None) -> tuple[str, str | None]:
+    """A path, or `path#Qualified.symbol`, checked by the reference path rule.
+
+    With `root`, a path through a directory that is a symbolic link out of
+    the repository is refused as well."""
     path, _, symbol = target.partition("#")
     while path.startswith("./"):
         path = path[2:]
     problem = reference_path_problem(path)
+    if problem is None and root is not None and through_link(root, path):
+        problem = "the path leads outside the repository through a symbolic link"
     if problem:
         raise TargetError(f"invalid-reference-path: {target}: {problem}")
     if "#" in target and not symbol:
@@ -272,7 +296,7 @@ def lookup(project: Project, target: str) -> dict[str, object]:
         }
     if _TASK_ID.fullmatch(target):
         raise TargetError(f"unknown-task: {target}: no such task")
-    path, symbol = parse_target(target)
+    path, symbol = parse_target(target, project.root)
     # This repository only, and a bare symbol name is never an identity, so a
     # `Symbols:` anchor, which names no file, never matches.
     found = [r for r in references

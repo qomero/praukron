@@ -667,7 +667,8 @@ lines to seed its code query.
 
 CodeGraph, like any graph provider, is a third-party program. Praukron does
 not control or inspect what it sends over the network, telemetry included;
-check its documentation and settings and decide for yourself. Praukron itself
+handling that is yours: check its documentation and settings and decide for
+yourself. Praukron itself
 sends nothing, and nothing in [Which code each task touched](#which-code-each-task-touched)
 uses a provider.
 
@@ -722,6 +723,13 @@ The index is the library's SQLite store at `.praukron/engine/graph.db`. It is
 derived output like `.praukron/compiled/`: the directory carries its own
 `.gitignore` that ignores everything in it, no record cites it, `validate`,
 `compile`, `context` and `retrieve` never read it, and it is safe to delete.
+
+Praukron hands the library the repository root and nothing it read from a
+file. The library walks the files itself: it reads and indexes every file that
+Git does not ignore and that is not hidden, whatever the file holds. Praukron
+keeps no list of secret files, so keep a file that holds a secret out of the
+index by ignoring it in Git, with `.gitignore` or, for this checkout only,
+`.git/info/exclude`. The same rule keeps it out of a capture.
 The first `engine index` reads every file; later runs refresh only what
 changed. `export` reads that index, and its `counts` are the library's own:
 files, symbols, nodes, edges, and import, non-import and resolved edges. The
@@ -1016,6 +1024,13 @@ how many untracked files were left out; in a repository without a
 `"untrackedLeftOut":2` and recorded `vendor/kept.pyc`. Anything else you do not
 want captured, such as build output, belongs in `.gitignore`.
 
+Neither a capture nor `ref add` records any part of a file's content: a
+capture records paths and the names of changed Python functions, classes and
+methods, and `ref add` records what you give it. Praukron keeps no list of
+secret files; a file that holds one stays out of a capture, and out of the
+graph index, when Git ignores it. A tracked symbolic link is recorded by its
+own path, and its target is never read for symbols.
+
 **Reading them.** `refs` answers both directions and reads only the compiled
 records:
 
@@ -1036,6 +1051,13 @@ T-BILL-02 — Round totals to cents [DONE] — TASKS.md#T-BILL-02
 | The tasks behind one symbol | `praukron refs 'src/billing/invoice.py#format_total'` |
 | The same as data, every field included | add `--json` |
 | A reference and the records it replaced | `praukron ref history CR-T-BILL-02-04` |
+
+A path you give `refs`, `why`, `engine map` or `engine query` must stay inside
+the repository: an absolute path, a `..` segment, a drive letter, a backslash
+(and so a UNC path), or a path through a directory that is a symbolic link out
+of the repository is refused with `invalid-reference-path`. `engine query`
+reports the refusal as the answer's status and diagnostic instead of an exit
+status.
 
 **Renamed, deleted and uncertain artifacts.** References are never rewritten,
 so a lookup of an old path still returns them, and says where the file went:

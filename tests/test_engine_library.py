@@ -164,6 +164,40 @@ class RealLibraryTest(unittest.TestCase):
         self.assertEqual(json.loads(target.read_text(encoding="utf-8")), document)
         self.assertIn(f"{counts['nodes']} nodes and {counts['edges']} edges", out)
 
+    def test_ignored_and_hidden_files_are_not_indexed(self) -> None:
+        """AC-T-CIL-SEC-01-02: Git's ignore rules and hidden files decide what the
+        library reads; every other file is indexed, whatever it holds."""
+        (self.root / ".gitignore").write_text("*.env\nsecrets/\n", encoding="utf-8")
+        exclude = self.root / ".git" / "info" / "exclude"
+        exclude.parent.mkdir(parents=True, exist_ok=True)
+        exclude.write_text("excluded.py\n", encoding="utf-8")
+        files = {"local.env": "def ignored_by_suffix():\n    return 1\n",
+                 "secrets/keys.py": "def ignored_by_directory():\n    return 1\n",
+                 "excluded.py": "def ignored_by_info_exclude():\n    return 1\n",
+                 ".hidden/leak.py": "def hidden_directory():\n    return 1\n",
+                 ".leak.py": "def hidden_file():\n    return 1\n",
+                 "pkg/settings.py": "def kept_settings():\n    return 1\n"
+                                    "# password = hunter2-correct-horse\n"}
+        for name, text in files.items():
+            path = self.root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
+        code, out, err = run(self.root, "engine", "index", "--json")
+        self.assertEqual(code, 0, err)
+        code, out, err = run(self.root, "engine", "export")
+        self.assertEqual(code, 0, err)
+        graph = json.loads(out)
+        names = {n.get("name") for n in graph["nodes"]}
+        paths = {n.get("path") for n in graph["nodes"]}
+        for name in ("local.env", "secrets/keys.py", "excluded.py", ".hidden/leak.py", ".leak.py"):
+            self.assertNotIn(name, paths)
+        for name in ("ignored_by_suffix", "ignored_by_directory", "ignored_by_info_exclude",
+                     "hidden_directory", "hidden_file"):
+            self.assertNotIn(name, names)
+        # Not ignored and not hidden: read and indexed, as the documentation says.
+        self.assertIn("kept_settings", names)
+        self.assertIn("pkg/settings.py", paths)
+
     def test_map_joins_the_index_to_task_references_by_source(self) -> None:
         """AC-T-GRAPH-JOIN-01-01, -02 and -04 on an index the library wrote."""
         from test_code_references import reference

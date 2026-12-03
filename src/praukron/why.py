@@ -184,7 +184,7 @@ def why(project: Project, root: Path, target: str) -> Dict[str, Any]:
         raise refs.TargetError(f"invalid-why-target: {target}: name a file, path#symbol or directory; "
                                f"for a task use `praukron refs {target}`")
     raw = target.rstrip("/") if "#" not in target else target
-    path, symbol = refs.parse_target(raw or ".")
+    path, symbol = refs.parse_target(raw or ".", root)
     if path == ".":
         path = ""
     kind = "symbol" if symbol else ("directory" if (not path or (root / path).is_dir()) else "file")
