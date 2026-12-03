@@ -790,6 +790,7 @@ The heading's title is free text on one line.
 | `Replaces` | no | The reference this one replaces. The replaced record stays in the file. |
 | `Withdrawn` | no | A date and a reason. A withdrawn record stays in the file. |
 | `Evidence` | no | What shows the reference is true. |
+| `Uncertainty` | no | Why this artifact's identity with another is not shown, naming the other artifacts or records. Written by a capture; see below. |
 
 `Verification` and `Authorization` are independent: a verified reference is not
 thereby authorized, and an observed change is not thereby approved. `Relation`
@@ -800,6 +801,23 @@ of an artifact survives its rename or deletion.
 An artifact is identified by its repository, its path and, for a symbol, its
 qualified name. A line range and a bare symbol name are never an identity. Two
 artifacts that share only a name stay two artifacts.
+
+Identity across a change is never guessed (T-CIL-SCOPE-03). A file keeps its
+identity across a rename only when Git's rename detection reports it, and a
+symbol only when the extractor finds its qualified name on both sides of one
+file's change; otherwise the earlier and later artifacts stay separate records.
+For a path or `path#symbol`, `refs` also returns what became of it: `renamedTo`
+and `renamedFrom` (`--json`), each with the path on the other side, the record
+whose `Was` says so, its task, revision and evidence, and for `renamedFrom` the
+ids of the earlier path's references; a symbol lookup also lists its file's
+rename, marked `file`, which does not show that the symbol is there. `deleted`
+is true, with `deletedBy` naming the record, when the latest current observed
+record that creates or deletes the artifact deletes it, or, for a symbol, when
+its file's later record does; records count in the order they were written.
+A reference named in another record's `Uncertainty` carries `uncertainWith`,
+the ids naming it, so both sides of a doubt show it. The text prints `DELETED
+— recorded by CR-…`, `renamed to …` and `renamed from …` under the heading, and
+`· was …` and `· UNCERTAIN: …` on each reference.
 
 A task's `Files:` and `Symbols:` anchors stay valid and are never rewritten.
 Each compiles as a planned reference with `Source: manual` and no relation; a
@@ -965,12 +983,13 @@ Each changed file is one record, `Recorded` by the task's owner:
 - Base: 286b9a7…
 - Head: 9c1e0f…
 - Was: src/pay/ledger.py
-- Evidence: git diff 286b9a7c0d1e to 9c1e0f2a3b4c: renamed
+- Evidence: git diff 286b9a7c0d1e to 9c1e0f2a3b4c: renamed from src/pay/ledger.py (git diff -M: R091)
 ```
 
 An added file `creates`; a modified file `modifies`; a deleted file `deletes`
 with `Lifecycle: deleted`; a renamed file (Git's rename detection, `-M`)
-`modifies` its new path with `Was` the old one. A change of type or mode is a
+`modifies` its new path with `Was` the old one, and its `Evidence` keeps
+Git's own report (`R091`: renamed at 91 % similarity). A change of type or mode is a
 modification, and a rename whose new file is still untracked is a deletion and
 an addition. `Base` is the claim commit (or `--base`) and `Head` the commit
 checked out at the close (or `--head`), both in full. A change already in
@@ -1144,8 +1163,18 @@ file's rules, with one difference: a deleted symbol's name is read from the
 base, so its `Revision` is `Base`, and in a renamed file its `Path` is the old
 path. Every recorded name is therefore in the source at the recorded
 revision, or in the working tree when there is no `Revision`. `Lines` is the
-range on the side the name was read from, a hint only. A renamed symbol is
-one deletion and one creation. A symbol already recorded as observed for
+range on the side the name was read from, a hint only. A modified symbol of a
+renamed file has `Was: <old path>#<name>`. A renamed symbol is one deletion and
+one creation.
+
+A capture never joins a deletion to a creation. Each record of a deleted file
+and a created file that share only their file name, and of a deleted symbol and
+a created symbol in the same file or with the same qualified name (a rename, a
+move to another file, a split or a merge), carries `Uncertainty: identity not
+shown: …` naming up to three of the others. So does a record of an artifact
+that a current observed record changed at a `Head` that is neither an ancestor
+nor a descendant of this capture's head here, or is not a commit here (two
+branches that changed it differently), naming that record. A symbol already recorded as observed for
 the task with the same path, name and relation is counted in
 `alreadyRecorded` and not recorded again.
 

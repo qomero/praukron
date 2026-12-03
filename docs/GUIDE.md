@@ -964,6 +964,29 @@ T-BILL-02 — Round totals to cents [DONE] — TASKS.md#T-BILL-02
 | The same as data, every field included | add `--json` |
 | A reference and the records it replaced | `praukron ref history CR-T-BILL-02-04` |
 
+**Renamed, deleted and uncertain artifacts.** References are never rewritten,
+so a lookup of an old path still returns them, and says where the file went:
+
+```console
+$ praukron refs src/billing/ledger.py
+src/billing/ledger.py — referenced by 1 tasks through 1 references
+renamed to src/billing/books.py — CR-T-BILL-04-01 (T-BILL-04) · evidence: git diff b9578382ce06 to 932b20c3958a: renamed from src/billing/ledger.py (git diff -M: R095)
+…
+```
+
+The link comes only from Git's rename detection, and its evidence is Git's
+own report. A lookup of the new path lists the rename under `renamedFrom` with
+the earlier references. A file or symbol whose latest observed record deletes
+it (or deletes its file) is marked `DELETED — recorded by CR-…` (`deleted`,
+`deletedBy` in `--json`), and its earlier references and tasks stay. When a
+change deletes one file and creates another with the same name, or deletes and
+creates symbols in one file or under one qualified name (a rename, a move, a
+split or a merge), nothing shows that they are one artifact: each stays its own
+record and carries `Uncertainty:`, shown as `UNCERTAIN: identity not shown: …`.
+The same is recorded when another record changed the artifact on a line of
+work that is neither an ancestor nor a descendant of this one; that earlier
+record is shown with `uncertainWith`.
+
 A path lookup also brings each task's governing decisions, acceptance criteria
 and assumptions, each with the record to open. An agent does not need to run
 `refs` to start: `praukron context <task>` and `praukron retrieve <task>` carry

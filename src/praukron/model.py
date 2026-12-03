@@ -530,6 +530,9 @@ class Reference:
     evidence: str | None = None
     # The reason of the scope extension that added this planned reference (T-CIL-SCOPE-04).
     extension: str | None = None
+    # Why identity with another artifact is not shown (T-CIL-SCOPE-03): a deletion
+    # and a creation in one change, or a change on a diverging line of work.
+    uncertainty: str | None = None
     # Read from a task's `Files:` or `Symbols:` anchor, not from CODE.md.
     legacy: bool = False
 
@@ -566,7 +569,7 @@ class Reference:
             "base": self.base, "head": self.head, "lines": self.lines,
             "confidence": self.confidence_value, "was": self.was, "replaces": self.replaces,
             "withdrawn": self.withdrawn, "evidence": self.evidence, "extension": self.extension,
-            "legacy": self.legacy,
+            "uncertainty": self.uncertainty, "legacy": self.legacy,
         }
 
 

@@ -78,7 +78,8 @@ code) and `Authorization` (whether the task may make the change) are separate.
 # Record field order, as SPEC §2.9 lists the fields.
 ORDER = ("Task", "Repository", "Path", "Symbol", "Kind", "Class", "Relation", "Scope", "Lifecycle",
          "Verification", "Authorization", "Authorized by", "Source", "Provider", "Recorded", "Updated", "Revision",
-         "Base", "Head", "Lines", "Confidence", "Was", "Replaces", "Withdrawn", "Evidence", "Extension")
+         "Base", "Head", "Lines", "Confidence", "Was", "Replaces", "Withdrawn", "Evidence", "Extension",
+         "Uncertainty")
 # A planned reference with one of these relations is a change the task may need permission for.
 CHANGES = ("creates", "modifies", "deletes")
 

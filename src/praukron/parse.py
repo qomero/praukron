@@ -615,6 +615,7 @@ def parse_references(path: Path, name: str | None = None) -> list[Reference]:
             withdrawn=optional("Withdrawn"),
             evidence=optional("Evidence"),
             extension=optional("Extension"),
+            uncertainty=optional("Uncertainty"),
         ))
     return found
 
