@@ -1005,7 +1005,7 @@ def lineage(project: Project, task) -> dict[str, object]:
         "thesis": project.thesis.statement or None,
         "phase": task.phase or None,
         "module": (
-            {"id": module.id, "name": module.name, "outcome": module.outcome}
+            {"id": module.id, "name": module.name, "outcome": module.outcome, **module.map_fields()}
             if module else None
         ),
     }
@@ -1312,3 +1312,107 @@ def context(project: Project, task_id: str | None, role: str = "builder") -> dic
             ],
         }
     return packet
+
+
+def _superseded(project: Project) -> dict[str, list[str]]:
+    """Each decision that is superseded, with the decisions superseding it."""
+    found: dict[str, list[str]] = {}
+    for decision in project.decisions:
+        for earlier in decision.supersedes:
+            found.setdefault(earlier, []).append(decision.id)
+        if decision.status.upper().startswith("SUPERSEDED"):
+            found.setdefault(decision.id, [])
+    return found
+
+
+def module_view(project: Project, module_id: str) -> dict[str, object]:
+    """One module as a map: its fields and its tasks by state, from the same
+    rules as the global ready list. Reads only; never changes a status."""
+    module = project.module(module_id)
+    if module is None:
+        raise KeyError(module_id)
+    result = report(project)
+    tasks = sorted(project.tasks_in_module(module_id), key=lambda t: t.id)
+    ids = {t.id for t in tasks}
+    blockers = {o.subject: o.blockers for o in result.obstacles if o.type == "DEPENDENCY_BLOCKER"}
+
+    def item(task: Task, **extra) -> dict[str, object]:
+        return {"id": task.id, "title": task.title, **({"ticket": task.ticket} if task.ticket else {}),
+                "authority": _pointer(task.source), **extra}
+
+    ready = set(result.ready)
+    frontier = [item(t, actor="owner" if t.owner_held else "agent") for t in tasks if t.id in ready]
+    claimed = [item(t, owner=t.owner, claimed=t.claimed, **({"blockers": blockers[t.id]} if t.id in blockers else {}))
+               for t in tasks if t.status == "WIP"]
+    blocked = [item(t, status=t.status, blockers=blockers.get(t.id, []))
+               for t in tasks if t.status in ("TODO", "BLOCKED") and t.id not in ready]
+    resolved = [item(t, evidence=t.evidence, decisions=t.decisions) for t in tasks if t.done]
+    withdrawn = [item(t, withdrawnBy=t.withdrawn_by) for t in tasks if t.withdrawn]
+    # Tickets whose ground moved: an assumption naming them was revised or rejected
+    # and not reconciled, or a resolved ticket's governing decision was superseded.
+    reasons: dict[str, list[str]] = {}
+    for assumption in project.assumptions:
+        if assumption.status in ("REVISED", "REJECTED") and not assumption.reconciled_by:
+            for task_id in dict.fromkeys([*assumption.tasks, *assumption.references]):
+                if task_id in ids:
+                    reasons.setdefault(task_id, []).append(f"assumption {assumption.id} is {assumption.status}")
+    superseded = _superseded(project)
+    for task in tasks:
+        if task.done:
+            for decision in task.decisions:
+                if decision in superseded:
+                    by = ", ".join(superseded[decision])
+                    reasons.setdefault(task.id, []).append(
+                        f"governing {decision} is superseded" + (f" by {by}" if by else ""))
+    dependents: dict[str, list[str]] = {}
+    for task in tasks:
+        for dependency in task.dependencies:
+            dependents.setdefault(dependency, []).append(task.id)
+    for source in sorted(reasons):
+        queue, seen = list(dependents.get(source, [])), set()
+        while queue:
+            current = queue.pop(0)
+            if current in seen:
+                continue
+            seen.add(current)
+            reasons.setdefault(current, []).append(f"depends on {source}, listed for review")
+            queue += dependents.get(current, [])
+    review = [{"id": task_id, "reasons": list(dict.fromkeys(found))} for task_id, found in sorted(reasons.items())]
+    return {
+        "module": {"id": module.id, "name": module.name, "phase": module.phase, "outcome": module.outcome,
+                   "map": module.map, "notes": module.notes, "notYetSpecified": module.unspecified,
+                   "authority": _pointer(module.source)},
+        "frontier": frontier,
+        "claimed": claimed,
+        "blocked": blocked,
+        "resolved": resolved,
+        "withdrawn": withdrawn,
+        "review": review,
+    }
+
+
+def module_view_text(view: dict[str, object]) -> str:
+    """The module view as plain lines, in the same order as its JSON."""
+    module = view["module"]
+    lines = [f"{module['id']} — {module['name']} ({module['phase']}" + (f", map: {module['map']}" if module["map"] else "") + ")",
+             f"Outcome: {module['outcome']}",
+             f"Notes: {module['notes'] or 'none'}",
+             f"Not yet specified: {module['notYetSpecified'] or 'none'}"]
+
+    def head(task: dict) -> str:
+        return f"  {task['id']}" + (f" [{task['ticket']}]" if "ticket" in task else "") + f": {task['title']}"
+
+    sections = (
+        ("Frontier", lambda t: head(t) + (" (owner)" if t["actor"] == "owner" else "")),
+        ("Claimed", lambda t: head(t) + f" — {t['owner'] or 'unassigned'} since {t['claimed'] or 'unknown'}"),
+        ("Blocked", lambda t: head(t) + f" — waits on {', '.join(t['blockers']) or t['status']}"),
+        ("Resolved", lambda t: head(t) + f" — {t['evidence'] or 'no evidence'}"),
+        ("Withdrawn", lambda t: head(t) + f" — by {', '.join(t['withdrawnBy']) or 'no decision'}"),
+    )
+    for title, render in sections:
+        entries = view[title.lower()]
+        lines.append(f"{title} ({len(entries)}):")
+        lines += [render(t) for t in entries] or ["  none"]
+    lines.append(f"To review ({len(view['review'])}):")
+    lines += [f"  {r['id']}: {'; '.join(r['reasons'])}" for r in view["review"]] or ["  none"]
+    return "\n".join(lines) + "\n"

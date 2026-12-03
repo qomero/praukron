@@ -25,7 +25,7 @@ from pathlib import Path
 
 from . import compile as compiler
 from .layout import AUTHORITY_DIR, COMPILED_DIR
-from .model import GITHUB_LOGIN, RESPONSE_ACTIONS, RESPONSE_STATUS, VERIFY
+from .model import GITHUB_LOGIN, RESPONSE_ACTIONS, RESPONSE_STATUS, TYPED_VIA, VERIFY
 
 FILE = "RESPONSES.md"
 HEADER = (
@@ -262,14 +262,23 @@ def refresh(root: Path) -> None:
 
 def append(root: Path, items: list[Item], via: str = "cli", date: str | None = None,
            recompile: bool = True, verify: bool = False, approve_only: bool = False,
-           delegate: str | None = None) -> list[str]:
+           delegate: str | None = None, typed: bool = False) -> list[str]:
     """Append every item as one batch, or none of them. Returns the new ids.
 
     With `delegate`, each item is a VERIFY an agent records on the owner's
     authority: refused unless a grant of `verify` in AUTHORITY.md covers the
-    task and names that agent, and never when that agent built the task."""
+    task and names that agent, and never when that agent built the task.
+
+    `typed` is set only by `praukron respond` at a terminal after the owner
+    typed the target to confirm; only then may `via` be the typed
+    confirmation that closes a grilling ticket (TYPED_VIA)."""
     if not items:
         raise RespondError("nothing to record")
+    if "\n" in via or "\r" in via:
+        raise RespondError("--via must be one line")
+    if " ".join(via.split()).lower() == TYPED_VIA and not (typed and delegate is None):
+        raise RespondError(f"Via '{TYPED_VIA}' is recorded only by `praukron respond <task> GUIDE --confirm` "
+                           "at a terminal, never relayed or piped")
     items = [Item(i.target.strip(), i.action.strip().upper(), i.text.rstrip("\n")) for i in items]
     if delegate is not None and date not in (None, _dt.date.today().isoformat()):
         raise RespondError("a delegated VERIFY is dated today: --date is not accepted with --delegate")

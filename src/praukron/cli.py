@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 
 from . import analytics, compile as compiler, dashboard, index, layout, mermaid, migrate, retrieve, validate
-from .model import Project
+from .model import TYPED_VIA, Project
 from .parse import ParseError
 
 VERSION = layout.version()
@@ -307,6 +307,20 @@ def cmd_explain(root: Path, args: argparse.Namespace) -> int:
 
 def cmd_context(root: Path, args: argparse.Namespace) -> int:
     project = _load(root)
+    if args.module:
+        if args.task:
+            return _fail("give a task or --module, not both")
+        try:
+            view = analytics.module_view(project, args.module)
+        except KeyError:
+            return _fail(f"No such module: {args.module}")
+        if args.text:
+            print(analytics.module_view_text(view), end="")
+        else:
+            print(json.dumps(view, indent=2) if args.pretty else json.dumps(view, separators=(",", ":")))
+        return 0
+    if args.text:
+        return _fail("--text goes with --module")
     try:
         packet = analytics.context(project, args.task, args.role)
     except KeyError:
@@ -455,6 +469,26 @@ def cmd_respond(root: Path, args: argparse.Namespace) -> int:
             items = [respond.Item(e["target"], e["action"], e["text"]) for e in entries]
         except (OSError, ValueError, KeyError, TypeError) as error:
             return _fail(f"--batch must be a JSON list of target, action, text: {error}")
+    elif args.confirm:
+        # The owner's answer, typed and confirmed at a terminal: what closes a grilling ticket.
+        if not args.target or (args.action or "").upper() != "GUIDE" or args.text_file or args.date:
+            return _fail("--confirm applies only to `respond <task> GUIDE`, typed at a terminal")
+        if not _in_person():
+            return _fail("--confirm is recorded only interactively: run it yourself at a terminal")
+        try:
+            print(f"Recording the answer to {args.target} as GitHub user {respond.identity()}.")
+            text = input("Your answer: ").strip()
+            typed = input(f"Type {args.target} to confirm: ").strip()
+        except (EOFError, respond.RespondError) as error:
+            return _fail(str(error) or "cancelled")
+        if typed != args.target:
+            return _fail("not confirmed; nothing was recorded")
+        try:
+            ids = respond.append(root, [respond.Item(args.target, "GUIDE", text)], via=TYPED_VIA, typed=True)
+        except respond.RespondError as error:
+            return _fail(str(error))
+        print(f"Recorded {', '.join(ids)} in RESPONSES.md; compiled views refreshed.")
+        return 0
     elif args.action == "VERIFY":
         if not args.target:
             return _fail("give the Authority: owner task to verify")
@@ -1098,6 +1132,13 @@ def build_parser() -> argparse.ArgumentParser:
     set_criterion = criterion_commands.add_parser("set", help="set one criterion state and evidence")
     write_options(set_criterion, "criterion.set")
     set_criterion.set_defaults(handler=cmd_criterion_set, write_operation="criterion.set")
+    from . import module_update
+
+    modules = subparsers.add_parser("module", help="structured module writes")
+    module_commands = modules.add_subparsers(dest="module_command", required=True)
+    update_module = module_commands.add_parser("update", help="rewrite a module's Notes or Not yet specified")
+    write_options(update_module, "module.update")
+    update_module.set_defaults(handler=module_update.command, write_operation="module.update")
     requests = subparsers.add_parser("acr", help="record Acceptance Change Requests")
     request_commands = requests.add_subparsers(dest="acr_command", required=True)
     add_request = request_commands.add_parser("add", help="record a change request against a frozen criterion")
@@ -1166,6 +1207,8 @@ def build_parser() -> argparse.ArgumentParser:
     answer.add_argument("--by", help=argparse.SUPPRESS)
     answer.add_argument("--text-file", help="read the response text from a file instead of stdin")
     answer.add_argument("--batch", help="a JSON list of {target, action, text}, written all or nothing")
+    answer.add_argument("--confirm", action="store_true",
+                        help="GUIDE only: type the answer and the task id at a terminal (closes a grilling ticket)")
     answer.add_argument("--via", default="cli", help="how it arrived: cli, dashboard, or relayed by …")
     answer.add_argument("--date", help="YYYY-MM-DD; defaults to today")
     answer.add_argument("--delegate", metavar="AGENT",
@@ -1205,6 +1248,9 @@ def build_parser() -> argparse.ArgumentParser:
     packet.add_argument("task", nargs="?", help="omit for the project orientation packet")
     # A coordinator's packet carries its own conventions from COORDINATION.md (ADR-075).
     packet.add_argument("--role", choices=("builder", "reviewer", "coordinator"), default="builder")
+    packet.add_argument("--module", metavar="M", help="a module's view instead: fields, frontier, claimed, "
+                        "blocked, resolved, withdrawn, and tickets to review")
+    packet.add_argument("--text", action="store_true", help="with --module: plain text instead of JSON")
     packet.add_argument("--pretty", action="store_true", help="indent the JSON for reading")
     packet.set_defaults(handler=cmd_context)
 

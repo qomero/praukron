@@ -277,6 +277,8 @@ def as_json(project: Project) -> dict[str, object]:
                 "outcome": module.outcome,
                 "tasks": [task.id for task in project.tasks_in_module(module.id)],
                 "source": module.source.as_json(),
+                # Present only when authored, so a chronicle without maps compiles as before.
+                **module.map_fields(),
             }
             for module in project.modules
         ],
@@ -309,6 +311,7 @@ def as_json(project: Project) -> dict[str, object]:
                 "source": task.source.as_json(),
                 # Present only on a WITHDRAWN task, so older output is unchanged.
                 **({"withdrawnBy": task.withdrawn_by} if task.withdrawn or task.withdrawn_by else {}),
+                **({"ticket": task.ticket} if task.ticket else {}),
             }
             for task in project.tasks
         ],

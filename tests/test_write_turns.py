@@ -416,8 +416,12 @@ def without_additions(value):
 
 
 def without_withdrawn(schema: dict) -> dict:
-    """task update less the WITHDRAWN status and its withdrawnBy field, both additive."""
+    """task update less the WITHDRAWN status and its withdrawnBy field, both additive; and
+    less the map fields (T-WF-EPIST-01), additive too: task add's ticket, task update's
+    addDependencies and removeDependencies."""
     schema = json.loads(json.dumps(schema))
+    for added in ("ticket", "addDependencies", "removeDependencies"):
+        schema.get("properties", {}).pop(added, None)
     fields = schema.get("properties", {}).get("set", {}).get("properties", {})
     if "withdrawnBy" in fields:
         fields.pop("withdrawnBy")

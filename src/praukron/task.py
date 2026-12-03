@@ -7,7 +7,7 @@ from pathlib import Path
 
 from . import contract, mutate
 from .layout import AUTHORITY_DIR
-from .model import DOMAINS, TASK_AUTHORITIES, VALIDATIONS, Project
+from .model import DOMAINS, MAP_KINDS, OWNER_TICKETS, TASK_AUTHORITIES, TICKET_TYPES, VALIDATIONS, Project
 
 SCHEMA = {
     "type": "object", "additionalProperties": False,
@@ -22,6 +22,8 @@ SCHEMA = {
         "files": {"type": "array", "description": "File paths"},
         "symbols": {"type": "array", "description": "Symbol names"},
         "authority": {"type": "string", "enum": list(TASK_AUTHORITIES)},
+        "ticket": {"type": "string", "enum": list(TICKET_TYPES),
+                   "description": "Only for a task of a module marked Map: wayfinder; prototype and task need authority owner"},
         "contract": contract.DEFINITION_SCHEMA,
         "ac": {"type": "string"},
     },
@@ -60,6 +62,15 @@ def add(root: Path, payload: dict, *, dry_run: bool = False) -> dict:
                 raise mutate.WriteError("duplicate-id", f"id already exists: {payload['id']}", "id")
             if payload["module"] not in {m.id for m in project.modules}:
                 raise mutate.WriteError("unknown-module", f"no module named {payload['module']}", "module")
+            if "ticket" in payload:
+                if not project.module(payload["module"]).is_map:
+                    raise mutate.WriteError(
+                        "ticket-outside-map", f"{payload['module']} is not marked Map: {MAP_KINDS[0]}; "
+                        "a ticket belongs only to a task of a map module", "ticket")
+                if payload["ticket"] in OWNER_TICKETS and payload.get("authority") != "owner":
+                    raise mutate.WriteError(
+                        "ticket-needs-owner", f"a {payload['ticket']} ticket may change the repository, so only "
+                        "the owner closes it; include authority owner", "authority")
             for dependency in payload["dependencies"]:
                 if dependency not in {t.id for t in project.tasks}:
                     raise mutate.WriteError("unknown-dependency", f"no task named {dependency}", "dependencies")
@@ -83,6 +94,8 @@ def add(root: Path, payload: dict, *, dry_run: bool = False) -> dict:
                      f"- Module: {payload['module']}", f"- Domain: {payload['domain']}"]
             if "authority" in payload:
                 lines.append(f"- Authority: {payload['authority']}")
+            if "ticket" in payload:
+                lines.append(f"- Ticket: {payload['ticket']}")
             lines += [f"- Validation: {payload.get('validation', 'UNTESTED')}",
                      "- Dependencies: " + (", ".join(payload["dependencies"]) or "none"),
                      "- Owner: unassigned", f"- AC: {ac}", "- Evidence: —",

@@ -20,7 +20,10 @@ from .model import (
     COORDINATION_ROLES,
     CRITERION_STATES,
     IMPACTS,
+    MAP_KINDS,
     NOTIFY_CHANNELS,
+    OWNER_TICKETS,
+    TICKET_TYPES,
     POLICY_GROUPS,
     RESPONSE_ACTIONS,
     RESPONSE_STATUS,
@@ -639,6 +642,7 @@ def assumption_findings(project: Project) -> list[Finding]:
         if not r.text.strip():
             error("incomplete-response", "response holds no quoted text")
 
+    findings += _map_findings(project)
     for task in project.tasks:
         if task.authority is None:
             continue
@@ -1111,3 +1115,28 @@ def check(project: Project, *, snapshot: Snapshot | None = None) -> list[Finding
 
 def errors(findings: list[Finding]) -> list[Finding]:
     return [finding for finding in findings if finding.severity == "error"]
+
+
+def _map_findings(project: Project) -> list[Finding]:
+    """`Map:` on a module and `Ticket:` on its tasks; silent where neither is authored."""
+    findings: list[Finding] = []
+    for module in project.modules:
+        if module.map is not None and module.map not in MAP_KINDS:
+            findings.append(Finding("error", "invalid-module-map",
+                                    f"Map '{module.map}' is not one of {', '.join(MAP_KINDS)}",
+                                    f"{module.source.file}#{module.id}"))
+    for task in project.tasks:
+        if task.ticket is None:
+            continue
+        where = f"{task.source.file}#{task.id}"
+        module = project.module(task.module or "")
+        if task.ticket not in TICKET_TYPES:
+            findings.append(Finding("error", "invalid-ticket",
+                                    f"Ticket '{task.ticket}' is not one of {', '.join(TICKET_TYPES)}", where))
+        elif module is None or not module.is_map:
+            findings.append(Finding("error", "ticket-outside-map",
+                                    f"a Ticket belongs only to a task of a module marked Map: {MAP_KINDS[0]}", where))
+        elif task.ticket in OWNER_TICKETS and not task.owner_held:
+            findings.append(Finding("error", "ticket-needs-owner",
+                                    f"a {task.ticket} ticket is Authority: owner", where))
+    return findings

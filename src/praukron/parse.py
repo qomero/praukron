@@ -116,6 +116,9 @@ def parse_modules(path: Path) -> list[Module]:
         modules.append(Module(
             id=module_id, name=match.group(2).strip(), phase=fields["Phase"],
             outcome=fields["Outcome"], source=Source(path.name, module_id),
+            map=(fields.get("Map") or "").strip().lower() or None,
+            notes=_named(fields.get("Notes")),
+            unspecified=_named(fields.get("Not yet specified")),
         ))
     return modules
 
@@ -173,6 +176,7 @@ def parse_tasks(path: Path, modules: list[Module] | None = None, name: str | Non
                 frozen=fields.get("Frozen") or None,
                 claimed_at=fields.get("Claimed at") or None,
                 withdrawn_by=_list(fields.get("Withdrawn by")),
+                ticket=(fields.get("Ticket") or "").strip().lower() or None,
             )
         )
     return tasks

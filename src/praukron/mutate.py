@@ -100,6 +100,14 @@ GUIDANCE = {
         "EXAMPLE: echo '{\"id\":\"T-ONE\",\"expectRevision\":\"<16 hex>\",\"set\":{\"status\":\"WIP\","
         "\"owner\":\"me\"}}' | praukron task update --input -",
     ),
+    "module.update": (
+        "WHEN: rewrite a module's Notes or Not yet specified (a map's standing notes and what is still unknown).",
+        "WHEN NOT: to change a module's id, name, phase, outcome or Map field (edit MODULES.md and validate).",
+        "RETURNS: one JSON line with ok, recordId, source, revision. A stale expectRevision is refused with "
+        "currentRevision and the current section; retry with that revision.",
+        "EXAMPLE: echo '{\"id\":\"M-ONE\",\"expectRevision\":\"<16 hex>\",\"set\":{\"notes\":\"Read the audit.\"}}' "
+        "| praukron module update --input -",
+    ),
     "acr.add": (
         "WHEN: a criterion of a WIP or DONE task's frozen contract is wrong; record an Acceptance Change "
         "Request for the owner to decide (ADR-076).",
@@ -184,7 +192,7 @@ NEXT_STEP = {
     "different-contract": "the task already names a contract; change it through an Acceptance Change Request",
     "mixed-newlines": "fix the task section's line endings by hand, then retry",
     "duplicate-field": "remove the repeated field from the task by hand, then retry",
-    "empty-set": "set at least one of status, owner, claimed, evidence or validation, or give addGovernedBy",
+    "empty-set": "set at least one of status, owner, claimed, evidence or validation, or give addGovernedBy, addDependencies or removeDependencies",
     "no-change": "nothing to do; the record already has these values",
     "unfrozen-contract": "edit the criterion in ACCEPTANCE.md directly; no request is needed before WIP",
     "invalid-change": "give exactly one of set, withdraw and replace (see `--schema`)",
@@ -203,6 +211,14 @@ NEXT_STEP = {
     "duplicate-extension": "give a reason of its own; the earlier extension and its references stand",
     "already-planned": "remove it from artifacts; the task's current plan already names that change",
     "provenance-kept": "send only recordedBy (and recordedOn) with set; use replace to record a new origin",
+    "self-dependency": "name another task; a task never depends on itself",
+    "dependency-cycle": "leave that dependency out; the cycle names the path that would close",
+    "dependencies-frozen": "dependencies change only while the task is TODO; record a new task for new ground",
+    "ticket-outside-map": "use a module marked Map: wayfinder, or leave out ticket",
+    "ticket-needs-owner": "add authority owner; a prototype or task ticket is closed only by the owner",
+    "grilling-unanswered": "ask the owner to answer at a terminal with `praukron respond <task> GUIDE --confirm`, then retry",
+    "ticket-changed-files": "revert the named files, or move the change to a prototype or task ticket, then retry",
+    "ticket-capture-unavailable": "claim the ticket with task update in a Git work tree so its close can be captured",
 }
 
 

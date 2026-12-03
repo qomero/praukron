@@ -10,7 +10,7 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Callable
 
-from . import acr, compile as compiler, contract, criterion, journal, mutate, ref, task, task_update
+from . import acr, compile as compiler, contract, criterion, journal, module_update, mutate, ref, task, task_update
 from .layout import AUTHORITY_DIR
 from .model import Project
 from .snapshot import Snapshot
@@ -35,6 +35,11 @@ def _criterion_target(project, payload):
     return ("expectRevision", found[0].source) if found and not found[0].is_global else None
 
 
+def _module_target(project, payload):
+    found = project.module(payload.get("id")) if isinstance(payload.get("id"), str) else None
+    return ("expectRevision", found.source) if found else None
+
+
 def _reference_target(project, payload):
     found = next((r for r in project.references if r.id == payload.get("id")), None)
     return ("expectRevision", found.source) if found else None
@@ -47,6 +52,7 @@ OPERATIONS = {
     "task add": Operation(task.SCHEMA, task.add),
     "contract add": Operation(contract.SCHEMA, contract.add, _task_target("expectTaskRevision", "task")),
     "task update": Operation(task_update.SCHEMA, task_update.update, _task_target("expectRevision", "id")),
+    "module update": Operation(module_update.SCHEMA, module_update.update, _module_target),
     "acr add": Operation(acr.SCHEMA, acr.add),
     "ref add": Operation(ref.ADD_SCHEMA, ref.add),
     "ref set": Operation(ref.SET_SCHEMA, ref.set_reference, _reference_target),

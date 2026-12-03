@@ -949,6 +949,36 @@ large codebases. The README's
 [How the code relates to itself](../README.md#how-the-code-relates-to-itself)
 shows the layers in the order a question will fall through them.
 
+### Planning with a map
+
+When the work is still a set of open questions, mark a module as a map by
+adding `- Map: wayfinder` to it in `MODULES.md`, with `- Notes:` (what every
+session on the map should know) and `- Not yet specified:` (what is still
+unknown). Each question is a task of that module with `ticket` set to
+`research`, `prototype`, `grilling` or `task` in `task add`; a `prototype` or
+`task` ticket needs `authority` `owner`. Wire a question found later into an
+existing `TODO` ticket with `addDependencies` (and `removeDependencies`) in
+`task update`, and rewrite the notes with `praukron module update`.
+
+```sh
+praukron context --module M-DISCOVERY          # the map as JSON
+praukron context --module M-DISCOVERY --text   # the same, as plain lines
+```
+
+The view lists the frontier (open tickets whose dependencies are done, by the
+same rule as the ready list), what is claimed, blocked, resolved and
+withdrawn, and the tickets to review because an assumption under them was
+revised or rejected, or a decision under a resolved one was superseded.
+
+A research or grilling ticket does not close when files outside `.praukron/`
+changed since its claim: keep notes and throwaway work under
+`.praukron/evidence/`, or revert. A grilling ticket closes only on the owner's
+own answer, typed at a terminal:
+
+```sh
+praukron respond T-DISCOVERY-03 GUIDE --confirm
+```
+
 ### Which code each task touched
 
 A task that is claimed and closed through `task update` (or `batch apply`) in

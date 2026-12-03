@@ -824,7 +824,7 @@ into why the model is shaped this way.
 
 ## What is verified, and what is not
 
-**Implemented and tested.** The compiler and its twenty-five commands, acceptance
+**Implemented and tested.** The compiler and its twenty-six commands, acceptance
 contracts with evidence, phases, gates, computed obstacles, the critical path,
 the dashboard with its lanes, force and 3D views, the execution/operations split, technical debt, the index and retrieval, optional CodeGraph, the optional embedded graph library's `engine` commands with `engine impact`, `why`, the context packet, assumptions, owner responses and the served review page, agent authority and delegated verification, and task–code references with their capture from Git at a task's close. 1329 unit tests plus an installer
 regression suite, and deleting the compiled directory reproduces every generated

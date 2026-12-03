@@ -702,7 +702,7 @@ def warning(task_id: str, count: int) -> str:
 
 
 def plan(project: Project, root: Path, task, base: str, head_commit: str, *, working_tree: bool,
-         actor: str, named: bool = False) -> tuple[dict, dict, list[str]]:
+         actor: str, named: bool = False, changed: list[str] | None = None) -> tuple[dict, dict, list[str]]:
     """The CODE.md change for one capture, the reply's `capture` member, and the new ids.
 
     `named` is true when the caller named both revisions (`scope capture
@@ -718,9 +718,12 @@ def plan(project: Project, root: Path, task, base: str, head_commit: str, *, wor
 
     Raises GitUnavailable when Git cannot answer. Returns no change when every
     changed file and symbol is already recorded as observed for the task with
-    the same relation, so a second capture adds only what is new.
+    the same relation, so a second capture adds only what is new. `changed`,
+    when given, receives every changed path the capture saw, recorded or not.
     """
     found, skipped, left_out = changes(root, base, None if working_tree else head_commit)
+    if changed is not None:
+        changed.extend(c.path for c in found)
     every_observed = _observed(project, task.id)
     # A named capture settles the task's unresolved records: they never count as
     # recorded, and the record written for the same artifact replaces each one.
@@ -907,8 +910,10 @@ def claim_commit(root: Path) -> tuple[str | None, dict]:
     return commit, {"status": "recorded", "commit": commit}
 
 
-def at_close(project: Project, root: Path, task, owner: str | None) -> tuple[dict, dict]:
-    """The capture a DONE write makes by itself; never raises."""
+def at_close(project: Project, root: Path, task, owner: str | None,
+             changed: list[str] | None = None) -> tuple[dict, dict]:
+    """The capture a DONE write makes by itself; never raises. `changed` receives
+    every path the capture saw changed outside `.praukron/`."""
     if not task.claimed_at:
         return {}, skipped("the task has no Claimed at commit")
     try:
@@ -916,7 +921,8 @@ def at_close(project: Project, root: Path, task, owner: str | None) -> tuple[dic
         # A full commit id needs no lookup of its own; a missing one is named below.
         base = task.claimed_at if _SHA.fullmatch(task.claimed_at) else resolve(root, task.claimed_at)
         try:
-            planned, info, _ = plan(project, root, task, base, current, working_tree=True, actor=actor(owner))
+            planned, info, _ = plan(project, root, task, base, current, working_tree=True, actor=actor(owner),
+                                    changed=changed)
         except GitUnavailable:
             resolve(root, base)
             raise
