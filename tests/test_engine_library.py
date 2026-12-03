@@ -90,7 +90,7 @@ class RealLibraryTest(unittest.TestCase):
         self.assertEqual(code, 0, err)
         first = json.loads(out)
         self.assertEqual(first["action"], "indexed")
-        self.assertEqual(first["stats"]["files"], 5)
+        self.assertEqual(first["stats"]["files"], 7)
         self.assertEqual(first["stats"]["parse_errors"], 0)
         db = engine.index_path(self.root)
         self.assertTrue(db.is_file())
@@ -304,6 +304,27 @@ class RealLibraryTest(unittest.TestCase):
         later = json.loads(run(self.root, "engine", "search", "normalize", "--json")[1])
         self.assertTrue(later["results"][0]["olderThanFile"])
         self.assertEqual(db.read_bytes(), before, "a search wrote the index")
+
+    # The engine indexes both methods with no parent (only their qname names the type), so neither resolves.
+    @unittest.expectedFailure
+    def test_go_and_rust_methods_resolve_under_their_type(self) -> None:
+        """A Go method with a receiver and a Rust method in an `impl` block resolve
+        as Type.method: the match needs the engine to give each method its type as parent."""
+        from test_code_references import reference
+
+        (self.chronicle / "CODE.md").write_text("# Code references\n\n" + "\n".join([
+            reference("CR-T-ONE-01", "T-ONE", "store.go", Symbol="Store.Open", Kind="method"),
+            reference("CR-T-ONE-02", "T-ONE", "lib.rs", Symbol="Engine::open", Kind="method"),
+        ]), encoding="utf-8")
+        self.before = snapshot(self.chronicle)
+        self.assertEqual(run(self.root, "engine", "index")[0], 0)
+        code, out, err = run(self.root, "engine", "map", "T-ONE", "--json")
+        self.assertEqual((code, err), (0, ""))
+        match = {r["id"]: r["match"] for r in json.loads(out)["references"]}
+        self.assertTrue(match["CR-T-ONE-01"]["matched"], match["CR-T-ONE-01"])
+        self.assertTrue(match["CR-T-ONE-02"]["matched"], match["CR-T-ONE-02"])
+        self.assertEqual([n["symbol"] for n in match["CR-T-ONE-01"]["nodes"]], ["Store.Open"])
+        self.assertEqual([n["symbol"] for n in match["CR-T-ONE-02"]["nodes"]], ["Engine.open"])
 
     def test_a_failing_call_is_one_line(self) -> None:
         library = engine.load(Path(os.environ[engine.ENV_VAR]))

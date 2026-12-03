@@ -254,6 +254,50 @@ def _check(project, items: list[Item], verify: bool, delegate: str | None = None
     return grants
 
 
+def _decision_text(root: Path, decision) -> str:
+    """An ADR's `Decision`: its `- Decision:` field, or else its `## Decision` section."""
+    from .parse import _fields
+
+    try:
+        text = (root / AUTHORITY_DIR / decision.source.file).read_text(encoding="utf-8")
+    except OSError:
+        return ""
+    field = (_fields(text).get("Decision") or "").strip()
+    if field:
+        return field
+    section = re.search(r"(?ms)^## Decision[ \t]*\n(.*?)(?=^## |\Z)", text)
+    return " ".join(section.group(1).split()) if section else ""
+
+
+def grilling_preview(root: Path, target: str) -> list[str] | None:
+    """What the owner reads before typing the answer to a grilling ticket.
+
+    Returns None when the target is not a grilling ticket, so `--confirm`
+    behaves as it always did. Refuses, writing nothing, unless the ticket is
+    WIP and at least one proposed ADR names it in `Affects`; otherwise returns
+    the lines to print: the ticket's title and each such ADR's id, title and
+    Decision."""
+    project = compiler.load(root)
+    task = project.task(target.strip())
+    if task is None or task.ticket != "grilling":
+        return None
+    if task.status != "WIP":
+        raise RespondError(f"{task.id} is {task.status}, not WIP: the ticket must be claimed first; "
+                           "nothing was recorded")
+    pattern = rf"(?<![A-Za-z0-9-]){re.escape(task.id)}(?![A-Za-z0-9])"
+    proposed = [d for d in project.decisions
+                if d.status.strip().upper().startswith("PROPOSED")
+                and any(re.search(pattern, item) for item in d.affects)]
+    if not proposed:
+        raise RespondError(f"no ADR with Status: PROPOSED names {task.id} in Affects: record the recommended "
+                           "answers as a proposed ADR first; nothing was recorded")
+    lines = [f"{task.id}: {task.title}"]
+    for decision in proposed:
+        lines.append(f"{decision.id}: {decision.title}")
+        lines.append(f"  Decision: {_decision_text(root, decision) or 'not stated'}")
+    return lines
+
+
 def _errors(project) -> set[tuple[str, str, str]]:
     from .mutate import _errors as errors
 

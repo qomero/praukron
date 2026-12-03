@@ -476,6 +476,14 @@ def cmd_respond(root: Path, args: argparse.Namespace) -> int:
         if not _in_person():
             return _fail("--confirm is recorded only interactively: run it yourself at a terminal")
         try:
+            # A grilling ticket is answered only once claimed and once a proposed
+            # ADR holds the recommended answers; the owner reads them first.
+            preview = respond.grilling_preview(root, args.target)
+        except (respond.RespondError, ParseError) as error:
+            return _fail(str(error))
+        try:
+            for line in preview or []:
+                print(line)
             print(f"Recording the answer to {args.target} as GitHub user {respond.identity()}.")
             text = input("Your answer: ").strip()
             typed = input(f"Type {args.target} to confirm: ").strip()
