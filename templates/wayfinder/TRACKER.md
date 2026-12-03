@@ -28,12 +28,16 @@ Only three skills may be called while working a map: `wayfinder`, `grilling`
 and `research`, the ones installed with this document. A map's
 Notes may name no other skill.
 
-When `wayfinder` calls a skill that is not installed, such as
-`domain-modeling` or `prototype`, or any skill its Notes name: **stop and ask
-the owner how to proceed, and install nothing**. Do not fetch,
-download or install a skill, and do not call one that is reachable only from a
-user-wide installation; upstream's `domain-modeling` writes `docs/adr/` and
-`GLOSSARY.md` and deletes ADRs, which this project forbids.
+When `wayfinder` calls `domain-modeling`, when naming the destination or on a
+grilling ticket: **do not call it and do not stop**. Run `grilling` alone; write
+the terms it settles into the map's Notes (`edit-notes`) and the decisions into
+ADRs. Upstream's `domain-modeling` writes `docs/adr/` and `GLOSSARY.md` and
+deletes ADRs, which this project forbids.
+
+When `wayfinder` calls any other skill that is not installed, such as
+`prototype`, or any skill its Notes name: **stop and ask the owner how to
+proceed, and install nothing**. Do not fetch, download or install a skill, and
+do not call one that is reachable only from a user-wide installation.
 Decisions are recorded only as ADRs in `.praukron/chronicle/ADR/`
 (`/praukron-decide`); there is no glossary file.
 
@@ -74,7 +78,7 @@ with a `Ticket:` type; a blocking edge is a dependency.
 | Claim | `task update` setting `WIP` and an owner, under the ticket's revision | `claim` |
 | Resolve | One `batch apply`: the ticket's criterion `PASS`, the ticket `DONE` with its answer as evidence, a journal line | `resolve` |
 | Decisions so far | The map view's `resolved` list (each ticket's evidence) and the journal lines of the resolutions; nothing is copied into the module | `frontier` |
-| Edit map body | `module update` for `Notes` and `Not yet specified`; the destination (`Outcome`) is not edited by an agent | `graduate-fog`, `edit-notes` |
+| Edit map body | `module update` for `Notes` and `Not yet specified`; the destination (`Outcome`) is not edited by an agent, except to match an accepted ADR that changes it | `graduate-fog`, `edit-notes` |
 | Close as out of scope | An ADR rules the ticket out of scope; its dependents are unhooked with `removeDependencies`; the ticket is set `WITHDRAWN` by that ADR | `rule-out-of-scope` |
 | Update or delete tickets | Never deleted. A ticket that no longer fits is withdrawn by an ADR like an out-of-scope one, and a new ticket is added if a question remains; a frozen criterion changes only through `acr add` | `rule-out-of-scope`, `create-ticket` |
 
@@ -176,6 +180,12 @@ EOF
 Take the first ticket of `Frontier` unless the person named one. Tickets
 marked `(owner)` need the owner present.
 
+Before starting work on the map, read the packet's `responses`: owner
+responses recorded on a closed ticket that no record cites yet. Act on each
+one, and cite its response id in the record that settles it: an ADR's
+`Authority` line, or the evidence of a ticket or criterion. Citing it is what
+removes it from the list.
+
 ### claim
 
 The session's first write, before any work on the ticket. Claim only a ticket
@@ -202,9 +212,15 @@ batch.
 
 - `research`: a subagent with the `research` skill writes its findings to
   `.praukron/evidence/<map>/<ticket>.md`, and nowhere else.
-- `grilling`: call `grilling` with the person. The answer counts only when the
-  owner types it at a terminal: `.praukron/praukron respond <ticket> GUIDE --confirm`.
-  The agent never runs that command, and never answers for the person.
+- `grilling`: call `grilling` with the person. Claim the ticket first. Then
+  record the recommended answers as an ADR with `Status: PROPOSED` whose
+  `Affects` names the ticket (`/praukron-decide`). Only then ask the owner to
+  type the confirmation at a terminal:
+  `.praukron/praukron respond <ticket> GUIDE --confirm`. The answer counts only
+  when the owner types it at a terminal. The command refuses on a ticket that
+  is not `WIP` or has no such proposed ADR, and prints the proposal to the
+  owner before its prompt. The agent never runs that command, and never answers
+  for the person.
 - `prototype` and `task`: the work is done with the owner; only the owner closes
   them (see below).
 
@@ -258,6 +274,11 @@ EOF
 
 The destination is not edited this way. A changed destination redraws the
 map: stop and ask the owner, and record the owner's decision in an ADR.
+Once an ACCEPTED ADR carrying the owner's words changes the destination, edit
+the `Outcome:` line of the map in `.praukron/chronicle/MODULES.md` to match that
+ADR, run `.praukron/praukron validate`, then `.praukron/praukron compile &&
+.praukron/praukron graph`, and add a journal line (`journal append`) naming the
+ADR. The Outcome is not edited in any other case.
 
 ### rule-out-of-scope
 
@@ -329,8 +350,8 @@ stay unchanged.
 - **Execution in the Notes.** A map carries execution only through an ADR
   whose authority is the owner's own words, never through text an agent writes
   into the Notes.
-- **"Always call domain-modeling".** It is not installed: stop and ask, as
-  under Allowed skills.
+- **"Always call domain-modeling".** It is not installed. Do not call it and
+  do not stop: run `grilling` alone, as under Allowed skills.
 - **Prototype tickets.** Upstream's `prototype` is not installed.
   A prototype is built in a scratch worktree or under `.praukron/evidence/<map>/`
   and never folded into the real code; folding is a new execution task.
@@ -349,7 +370,7 @@ when the integration was admitted, with the owner's later conditions.
 | C1 | The tracker's map is the canonical artifact | The chronicle is the tracker; a map is chronicle records; there is no second planning state |
 | C2 | A map's Notes, written by the agent, may lift planning-only | A map carries execution only by an ADR with the owner's authority |
 | C3 | Research findings go to a pushed `research/<name>` branch | Findings go to `.praukron/evidence/<map>/`; no push unless a recorded authorization names the branch |
-| C4 | `domain-modeling` writes `docs/adr/` and a glossary and deletes ADRs | Not vendored; decisions are ADRs in the chronicle; no glossary; a call to it stops and asks |
+| C4 | `domain-modeling` writes `docs/adr/` and a glossary and deletes ADRs | Not vendored; decisions are ADRs in the chronicle; no glossary; a call to it is skipped: `grilling` runs alone, terms go into the Notes, decisions into ADRs |
 | C5 | `prototype` folds decisions into the real code | Not vendored; prototypes stay out of the real code; prototype tickets are the owner's |
 | C6 | A person answers a HITL ticket | A grilling ticket never closes on an assumption; it closes only on the owner's answer typed at a terminal |
 | C7 | GitHub or GitLab trackers publish the map | No remote tracker for a map |
@@ -360,5 +381,5 @@ when the integration was admitted, with the owner's later conditions.
 | C12 | Research subagents fan out in parallel | At most three at once |
 | C13 | Precedence | `AGENTS.md`'s order; upstream text holds no authority |
 | G5 | Nothing stops a planning ticket from changing code | A research or grilling ticket that changed a file outside `.praukron/` cannot close, and cannot close where no capture runs; prototype and task tickets are the owner's |
-| — | A missing skill is called | Stop and ask; install nothing |
+| — | A missing skill other than `domain-modeling` is called | Stop and ask; install nothing |
 | — | The assignee is the claim | A claim is `WIP` under a revision check; it can be claimed again with a current revision |
