@@ -584,4 +584,68 @@ grep -Fq 'Guidance kept because it was edited' "$refs/output"
 (cd "$refs" && .praukron/praukron validate >/dev/null && .praukron/praukron refs T-001 > "$refs/refs-output")
 grep -Fq '0 references' "$refs/refs-output"
 
+# Installing into the checkout the installer runs from: some sources are their
+# own targets, and the Agent skills pointer must not be added twice.
+self="$fixture/self"
+mkdir -p "$self"
+(cd "$root" && tar -cf - --exclude ./.git .) | (cd "$self" && tar -xf -)
+rm -rf "$self/.praukron/chronicle" "$self/.praukron/compiled" "$self/.praukron/runtime" \
+  "$self/.praukron/upgrade" "$self/.praukron/recovery" "$self/.praukron/backup"
+(cd "$self" && sh ./install.sh existing "$self" --no-link --with-wayfinder > "$self/output" 2>&1) || {
+  cat "$self/output" >&2; echo "installing into its own checkout failed" >&2; exit 1; }
+test -s "$self/.praukron/runtime/GUIDANCE"
+test -f "$self/.praukron/wayfinder/TRACKER.md"
+snapshot "$self" > "$fixture/self-first"
+(cd "$self" && sh ./install.sh existing "$self" --no-link --with-wayfinder > "$self/output" 2>&1) || {
+  cat "$self/output" >&2; echo "a second install into its own checkout failed" >&2; exit 1; }
+snapshot "$self" | cmp "$fixture/self-first" - || {
+  echo "a second install into its own checkout changed files" >&2; exit 1; }
+agent_skills_in_block() {
+  awk '/<!-- project-praukron:start -->/,/<!-- project-praukron:end -->/' "$1" | grep -Fxc '## Agent skills' || true
+}
+test "$(agent_skills_in_block "$self/AGENTS.md")" -eq 1 || {
+  echo "the Agent skills pointer is not in its own checkout's block exactly once" >&2; exit 1; }
+
+# An edited block is kept, yet gains or loses the Agent skills pointer with the
+# extension; every other line stays as the project wrote it.
+pointer="$root/templates/wayfinder/agent-skills.md"
+kept="$fixture/kept-block"
+mkdir -p "$kept"
+printf '# Before\n' > "$kept/AGENTS.md"
+"$root/install.sh" existing "$kept" --no-link >/dev/null
+awk '/<!-- project-praukron:end -->/ { print "MY OWN RULE" } { print }' "$kept/AGENTS.md" > "$kept/AGENTS.tmp"
+printf '\n# After, with no final newline' >> "$kept/AGENTS.tmp"
+mv "$kept/AGENTS.tmp" "$kept/AGENTS.md"
+cp "$kept/AGENTS.md" "$fixture/kept-before"
+"$root/install.sh" existing "$kept" --no-link --with-wayfinder > "$kept/output"
+test "$(agent_skills_in_block "$kept/AGENTS.md")" -eq 1 || {
+  echo "an edited block did not gain the Agent skills pointer once" >&2; exit 1; }
+awk '/<!-- project-praukron:end -->/ { while ((getline line < src) > 0) print line } { print }' \
+  src="$pointer" "$fixture/kept-before" > "$fixture/kept-expected"
+printf '%s' "$(cat "$fixture/kept-expected")" > "$fixture/kept-expected.tmp"
+mv "$fixture/kept-expected.tmp" "$fixture/kept-expected"
+cmp "$fixture/kept-expected" "$kept/AGENTS.md" || {
+  echo "the kept AGENTS.md changed beyond the pointer" >&2; exit 1; }
+awk '/<!-- project-praukron:end -->/ { while ((getline line < src) > 0) print line } { print }' \
+  src="$pointer" "$root/AGENTS.md" | cmp - "$kept/.praukron/upgrade/AGENTS.md"
+grep -Fq 'Guidance kept because it was edited' "$kept/output"
+snapshot "$kept" > "$fixture/kept-first"
+"$root/install.sh" existing "$kept" --no-link --with-wayfinder > "$kept/output"
+snapshot "$kept" | cmp "$fixture/kept-first" - || {
+  echo "a second install changed the kept block" >&2; exit 1; }
+# Without the extension, exactly the shipped pointer's lines go.
+"$root/install.sh" existing "$kept" --no-link --without-wayfinder > "$kept/output"
+cmp "$fixture/kept-before" "$kept/AGENTS.md" || {
+  echo "removing the extension did not remove exactly the pointer" >&2; exit 1; }
+# A pointer that was itself edited is the project's: it stays.
+"$root/install.sh" existing "$kept" --no-link --with-wayfinder > "$kept/output"
+sed 's/^Upstream text yields to this file\.$/Upstream text yields to this file, mostly./' \
+  "$kept/AGENTS.md" > "$kept/AGENTS.tmp"
+mv "$kept/AGENTS.tmp" "$kept/AGENTS.md"
+grep -Fq 'yields to this file, mostly.' "$kept/AGENTS.md"
+cp "$kept/AGENTS.md" "$fixture/kept-own-pointer"
+"$root/install.sh" existing "$kept" --no-link --without-wayfinder > "$kept/output"
+cmp "$fixture/kept-own-pointer" "$kept/AGENTS.md" || {
+  echo "removing the extension changed an edited pointer" >&2; exit 1; }
+
 echo 'installer smoke: pass'
