@@ -443,7 +443,7 @@ def code_map(project: Project, root: Path, target: str, db: Path, library: bool)
     task = project.task(target)
     if task is None and refs._TASK_ID.fullmatch(target):
         raise refs.TargetError(f"unknown-task: {target}: no such task")
-    path, symbol = (None, None) if task is not None else refs.parse_target(target)
+    path, symbol = (None, None) if task is not None else refs.parse_target(target, root)
     index, graph = _graph_state(root, db, library)
     try:
         if task is not None:

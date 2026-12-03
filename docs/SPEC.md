@@ -335,7 +335,9 @@ optional implementation intelligence: nothing Praukron computes reads it, and
 its absence or failure degrades to a note naming the files to inspect.
 `praukron codegraph status|setup|doctor|uninit` manage it; setup asks before
 building the index and never changes agent configuration without an explicit
-flag and a confirmation.
+flag and a confirmation. CodeGraph is a third-party program: Praukron does not
+control or inspect what it sends over the network, telemetry included, and
+handling that is the user's responsibility.
 
 `praukron retrieve <task> --package [--expand] [--limit N] [--json]` builds a
 task's code context package (`codepack.py`): governance (governing and
@@ -860,6 +862,11 @@ praukron refs src/pay/ledger.py           # the tasks, decisions, criteria and a
 praukron refs src/pay/ledger.py#Ledger.post
 ```
 
+A path given to `refs`, `why`, `engine map` or `engine query` follows the
+`Path` rule above, and one that passes through a directory that is a symbolic
+link out of the repository is refused as well; the link's own path is not.
+`engine query` reports the refusal as the answer's status and diagnostic.
+
 `praukron why <path>[#symbol]` (ADR-103) walks the same records the other
 way for a reader asking why code is as it is: the tasks whose current
 references reach a symbol, a file or a directory, oldest first by claim or
@@ -1040,6 +1047,14 @@ untracked files the list left out as `untrackedLeftOut`, omitted when none
 were. The list holds nothing else (`build`, `dist`, `target` and `vendor` are
 source directories in some projects), and a tracked file is always recorded,
 whatever its path, unless Git's own rules ignore it.
+
+A capture records paths and, for Python files, the names of the functions,
+classes and methods a change touched; a reference write records what its
+payload names. Neither records any part of a file's content, whatever the
+file holds. Praukron keeps no list of secret files: a file that holds a secret
+is kept out of a capture, and out of the graph index (§2.10), by ignoring it
+in Git. A symbol is read from the file itself, never through a symbolic link:
+a tracked link is recorded by its own path and its target is not read.
 
 A change is attributed to the task only when it lies between `Base` and
 `Head`, the working tree included. When another task may also have made it,
@@ -1356,6 +1371,14 @@ at any time. No record cites it. `validate`, `compile`, `context`, `retrieve`
 and `refs` never read it, and nothing in the index decides a question a record
 answers. `engine export` refuses to write its output inside
 `.praukron/chronicle/`.
+
+**What it reads.** Praukron hands the library the repository root and the
+index path, nothing else. The library walks the files below the root itself
+and reads and indexes every file that Git does not ignore and that is not
+hidden, whatever the file holds; Praukron does not look inside a file before
+it is indexed and keeps no list of secret files. A file that holds a secret is
+kept out of the index by ignoring it in Git (`.gitignore`, or
+`.git/info/exclude` for one checkout).
 
 **Sources kept apart.** The export names its `source`, `graph-library`, and
 the library, engine and engine commit it came from. Task–code references

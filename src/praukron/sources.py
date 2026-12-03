@@ -585,12 +585,18 @@ def ask(root: Path, source: str, operation: str, subject: str, *, limit: int = 2
     if operation not in SUPPORTS[source]:
         return unsupported(source, operation, subject, indexed_revision=revision)
     try:
+        if source in (ENGINE, DEFINITIONS) and intent(root, subject) in (FILE, SYMBOL):
+            # A path is checked as a reference path is, though these sources read
+            # only the index: one outside the repository is refused (T-CIL-SEC-01).
+            from . import refs
+
+            refs.parse_target(subject.replace("\\", "/"), root)
         if source == ENGINE:
             return _ask_engine(root, engine_api, operation, subject, limit, db, revision)
         if source == DEFINITIONS:
             return _ask_definitions(root, subject, limit, db, revision)
         if source in (AGENT, REFERENCES):
-            return _ask_references(project, source, subject, limit, revision)
+            return _ask_references(project, source, subject, limit, revision, root)
         return _ask_search(root, subject, limit, db, revision)
     except Exception as error:  # a fault in a source never ends the command
         return normalize(source, operation, subject, status=UNAVAILABLE, indexed_revision=revision,
@@ -654,7 +660,7 @@ def _ask_definitions(root: Path, subject: str, limit: int, db: Path, revision: O
 
 
 def _ask_references(project: Optional[Callable[[], Any]], source: str, subject: str, limit: int,
-                    revision: Optional[str]) -> Answer:
+                    revision: Optional[str], root: Optional[Path] = None) -> Answer:
     from . import compile as compiler, refs
 
     if project is None:
@@ -672,7 +678,7 @@ def _ask_references(project: Optional[Callable[[], Any]], source: str, subject: 
             governed.update(a for a in decision.affects or [] if loaded.task(a) is not None)
         found = [r for r in references if r.task in governed]
     else:
-        path, symbol = refs.parse_target(subject)
+        path, symbol = refs.parse_target(subject, root)
         found = [r for r in references if r.artifact is not None and r.repository is None and r.path == path
                  and (symbol is None or r.symbol == symbol)]
     if source == AGENT:
@@ -972,7 +978,7 @@ def route(root: Path, operation: str, subject: str, *, limit: int = 20, engine_a
         step = _step(REFERENCES, REFERENCES_OP)
         started = clock()
         try:
-            answer = _ask_references(reader, REFERENCES, target, limit, None)
+            answer = _ask_references(reader, REFERENCES, target, limit, None, root)
         except Exception as error:  # a fault in a source never ends the command
             answer = normalize(REFERENCES, REFERENCES_OP, target, status=UNAVAILABLE,
                                diagnostics=[f"{REFERENCES} failed: {_one_line(error)}"])
