@@ -541,6 +541,8 @@ def cmd_retrieve(root: Path, args: argparse.Namespace) -> int:
     project = _load(root)
     if args.budget < 0:
         return _fail("--budget must be 0 (no budget) or a positive number of tokens")
+    if args.package:
+        return _package(project, root, args)
     pack = retrieve.retrieve(project, analytics.report(project), root, " ".join(args.query), args.budget)
     if args.code:
         pack.implementation = retrieve.implementation(project, pack, root)
@@ -548,6 +550,27 @@ def cmd_retrieve(root: Path, args: argparse.Namespace) -> int:
         print(json.dumps(pack.as_json(), indent=2))
     else:
         print(pack.render(), end="")
+    return 0
+
+
+def _package(project, root: Path, args: argparse.Namespace) -> int:
+    """`retrieve <task> --package`: the task's code context package (codepack.py)."""
+    from . import codepack
+
+    if len(args.query) != 1 or project.task(args.query[0]) is None:
+        return _fail("--package takes one task id, such as `praukron retrieve T-123 --package`")
+    for name in ("first_budget", "expanded_budget", "package_budget"):
+        if getattr(args, name) <= 0:
+            return _fail(f"--{name.replace('_', '-')} must be a positive number of tokens")
+    if args.limit is not None and args.limit < 0:
+        return _fail("--limit must be 0 (no limit) or a positive number of artifacts")
+    pkg = codepack.build(project, analytics.report(project), root, args.query[0], first=args.first_budget,
+                         expanded=args.expanded_budget, package=args.package_budget, limit=args.limit,
+                         expand=args.expand)
+    if args.json:
+        print(json.dumps(pkg, indent=2, ensure_ascii=False))
+    else:
+        print(codepack.render(pkg), end="")
     return 0
 
 
@@ -927,6 +950,18 @@ def build_parser() -> argparse.ArgumentParser:
         "--code", action="store_true",
         help="after the project context, add code structure from CodeGraph if installed",
     )
+    # The code context package of one task: governance first, code second, bounded.
+    fetch.add_argument("--package", action="store_true",
+                       help="a task's bounded code context package: governance, scope, risk, code, provenance")
+    fetch.add_argument("--expand", action="store_true", help="with --package: add the governing records verbatim")
+    fetch.add_argument("--limit", type=int, metavar="N",
+                       help="with --package: at most N code artifacts (default 20; 0 for no limit)")
+    fetch.add_argument("--first-budget", type=int, default=1000, metavar="TOKENS",
+                       help="with --package: the first retrieval's budget (default 1000)")
+    fetch.add_argument("--expanded-budget", type=int, default=4000, metavar="TOKENS",
+                       help="with --package --expand: the expansion's budget (default 4000)")
+    fetch.add_argument("--package-budget", type=int, default=8000, metavar="TOKENS",
+                       help="with --package: the whole package's budget (default 8000)")
     fetch.set_defaults(handler=cmd_retrieve)
 
     lookup = subparsers.add_parser(

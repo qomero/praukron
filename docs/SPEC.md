@@ -337,6 +337,34 @@ its absence or failure degrades to a note naming the files to inspect.
 building the index and never changes agent configuration without an explicit
 flag and a confirmation.
 
+`praukron retrieve <task> --package [--expand] [--limit N] [--json]` builds a
+task's code context package (`codepack.py`): governance (governing and
+affecting decisions with their standing, active assumptions, the acceptance
+criteria, authority constraints), planned and observed scope with their
+comparison, risk signals, the code parts (entry points, relevant symbols,
+dependencies, execution paths, relevant tests), provenance and retrieval
+metrics. It extends `retrieve` because it is the same request, a task's
+context, at a different shape; output of `retrieve` without `--package`, and of
+`context`, is unchanged. Budgets default to 1,000 tokens for the first
+retrieval, 4,000 for the expansion (the governing records verbatim, as
+`retrieve <task>` returns them) and 8,000 for the package; tokens are
+estimated as `index.tokens` does, over the compact JSON without `metrics`.
+Over a budget, expanded records (not the task or its contract), graph items,
+risk signals and comparison findings are removed, in that order; governance,
+the task's own scope (its exact matches) and provenance are never removed, and
+a package that still does not fit says `overBudget`. Duplicates are always
+removed: an artifact appears once. A cut package sets `truncated` and lists
+`continue` commands. With no `--limit`, at most twenty code artifacts are
+returned (the task's scope first, then the code parts in turn) and
+`artifacts.rest` names the command for the rest; `--limit 0` lifts the cap. No
+request returns the graph itself, only code that touches the task's own to the
+depth `engine impact` follows. Each code part names its source (`engine`, the
+index read with `sqlite3`) and the index's recorded revision and freshness, or
+is `unavailable` with a reason when there is no readable index. Code-derived
+items are `untrusted`: in text they are JSON lines inside a fenced block under
+an `UNTRUSTED DATA` label, and nothing in them is executed or followed. The
+graph library is never loaded and the index is never refreshed.
+
 ```text
 INDEX.md        routing layer (generated)
 chronicle/      canonical project memory: WHAT, WHY, STATE, NEXT, DEBT

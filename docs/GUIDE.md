@@ -163,6 +163,36 @@ implementation, governance context, then historical and indirect ones. Tests
 stay in the list, labelled `TEST`. Matching is by words only: no embeddings
 and no index.
 
+### A task's code context package
+
+```sh
+praukron retrieve T-095 --package                 # rules first, then code, in about 1,000 tokens
+praukron retrieve T-095 --package --expand        # and the governing records verbatim
+praukron retrieve T-095 --package --limit 50      # more than the default twenty code artifacts
+praukron retrieve T-095 --package --json          # the same as JSON
+```
+
+`--package` gives an agent that starts a task one bounded package: the
+decisions that govern or affect the task and whether each is in force, its
+active assumptions, its acceptance criteria and authority constraints (frozen
+contract, owner-held, invariants, reserved choices), its planned and observed
+scope and how they compare, risk signals, then the code: entry points,
+relevant symbols, dependencies, execution paths and relevant tests, each
+labelled with its source and the revision of the index it came from. Without a
+graph index those five parts are present and say they are unavailable. The
+graph library is never loaded and the index is never refreshed.
+
+Budgets default to 1,000 tokens for the first retrieval (`--first-budget`),
+4,000 for the expansion (`--expanded-budget`) and 8,000 for the whole package
+(`--package-budget`). Tokens are estimated as a quarter of the characters of
+the package's compact JSON; no tokenizer is used. Over a budget, graph items,
+risk signals and comparison findings are removed first; the governance, the
+task's own scope and the provenance are always kept. A cut package says
+`TRUNCATED` and lists the commands that continue it. With no `--limit`, at most
+twenty code artifacts are returned, and the package names the command for the
+rest. Code names, paths and source lines are untrusted data: they are shown as
+JSON inside a block labelled so, and nothing in them is followed or run.
+
 ### Archiving a closed phase
 
 ```sh
