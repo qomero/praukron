@@ -148,6 +148,30 @@ class TestDirectOverlap(OverlapCase):
         self.assertIn("direct symbol overlap: T-TWO (pkg/service.py#Catalog.add) and T-THREE "
                       "(pkg/service.py#Catalog)", self.text())
 
+    def test_withdrawn_superseded_and_other_repository_references_are_left_out(self):
+        cases = {
+            "withdrawn": [reference("CR-T-THREE-01", "T-THREE", "pkg/util.py",
+                                    Withdrawn="2026-01-03 · no longer needed")],
+            "superseded": [reference("CR-T-THREE-01", "T-THREE", "pkg/util.py"),
+                           reference("CR-T-THREE-02", "T-THREE", "main.py", Replaces="CR-T-THREE-01")],
+            "other repository": [reference("CR-T-THREE-01", "T-THREE", "pkg/util.py", Repository="billing")],
+        }
+        for name, records in cases.items():
+            with self.subTest(name):
+                self.code(reference("CR-T-TWO-01", "T-TWO", "pkg/util.py"), *records)
+                self.assertEqual(self.overlap()["direct"], [])
+
+    def test_a_renamed_files_former_path_counts_as_its_path(self):
+        self.code(
+            reference("CR-T-TWO-01", "T-TWO", "pkg/helpers.py", Scope="observed", Source="git_diff",
+                      Was="pkg/util.py"),
+            reference("CR-T-THREE-01", "T-THREE", "pkg/util.py"),
+        )
+        result = self.overlap()
+        self.assertEqual([(f["kind"], f["tasks"], f["path"]) for f in result["direct"]],
+                         [("file", ["T-TWO", "T-THREE"], "pkg/util.py")])
+        self.assertEqual([r["id"] for r in result["direct"][0]["references"]["T-TWO"]], ["CR-T-TWO-01"])
+
     def test_tasks_not_in_progress_and_separate_files_are_not_reported(self):
         self.code(
             reference("CR-T-TWO-01", "T-TWO", "pkg/util.py"),
@@ -212,6 +236,25 @@ class TestDependencyOverlap(OverlapCase):
         text = self.text()
         self.assertIn("direct file overlap: T-TWO and T-THREE", text)
         self.assertIn("dependency overlap: unknown", text)
+
+    def test_dependency_is_one_edge_not_a_longer_path(self):
+        # main -> Catalog.add -> normalize: two edges apart, so no dependency overlap.
+        self.code(
+            reference("CR-T-TWO-01", "T-TWO", "main.py", Symbol="main", Kind="function"),
+            reference("CR-T-THREE-01", "T-THREE", "pkg/util.py", Symbol="normalize", Kind="function"),
+        )
+        result = self.overlap()
+        self.assertEqual((result["dependency"]["state"], result["dependency"]["findings"]), ("derived", []))
+
+    def test_code_both_tasks_reference_is_not_reported_again_as_dependency(self):
+        # slug calls normalize; T-THREE references the whole file, so slug is its code too.
+        self.code(
+            reference("CR-T-TWO-01", "T-TWO", "pkg/util.py", Symbol="slug", Kind="function"),
+            reference("CR-T-THREE-01", "T-THREE", "pkg/util.py"),
+        )
+        result = self.overlap()
+        self.assertEqual([(f["kind"], f["path"]) for f in result["direct"]], [("file", "pkg/util.py")])
+        self.assertEqual(result["dependency"]["findings"], [])
 
     def test_the_index_is_read_not_refreshed(self):
         self.records()

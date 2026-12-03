@@ -63,8 +63,8 @@ def _side(reference: Reference) -> Dict[str, Any]:
 
 
 def _counted(reference: Reference) -> bool:
-    return (reference.artifact is not None and reference.repository is None
-            and not reference.withdrawn)
+    # Withdrawn and superseded references are already left out by `refs.is_current`.
+    return reference.artifact is not None and reference.repository is None
 
 
 def _direct(order: List[str], own: Dict[str, List[Reference]]) -> List[Dict[str, Any]]:
@@ -131,7 +131,7 @@ def _dependency(index: codemap.Index, root: Path, order: List[str],
             edges: Dict[Tuple[str, str], Dict[str, Any]] = {}
             behind: List[Reference] = []
             for entry in reached.values():
-                if entry["depth"] != 1:
+                if entry["depth"] == 0:  # the depended-on task's own code; `_reach` stops at one edge
                     continue
                 on = [r for r, c in chains[dependent] if _lies_on_only(entry, r, c, chains[depended])]
                 if not on:
