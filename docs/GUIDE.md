@@ -982,6 +982,13 @@ A resolved ticket also lists the work it handed on (`handoff`): each task
 outside the map that depends on it, with the ticket's decisions that govern
 it. That task's packet marks the dependency as a ticket of the map.
 
+An owner response on a ticket that is already closed appears in no task
+packet, so the view lists it under `responses` (the text form under
+"Unsettled owner responses") with its id, target, action, date and text,
+until something of the map settles it: an ADR whose `Authority` line names
+the response, or the evidence of one of the map's tasks or criteria. The key
+is absent when no such response is left.
+
 You do not need to open the view to see a map. `INDEX.md` lists each map
 under `## Maps` with its frontier, claimed, blocked and resolved counts. In
 the dashboard, open Work, then Phases, and find the map in the product
@@ -997,6 +1004,13 @@ own answer, typed at a terminal:
 ```sh
 praukron respond T-DISCOVERY-03 GUIDE --confirm
 ```
+
+The command refuses, and records nothing, unless the ticket is claimed
+(`WIP`): claim it first. It also refuses until at least one ADR with
+`Status: PROPOSED` names the ticket in `Affects`: record the recommended
+answers as a proposed ADR first. Otherwise it prints the ticket's title and
+each such ADR's id, title and `Decision`, then asks for your answer. For a
+target that is not a grilling ticket it asks at once, as before.
 
 To plan with upstream's Wayfinder skill itself, install it with the
 extension: `install.sh --with-wayfinder` (or `… | sh -s -- --with-wayfinder`).

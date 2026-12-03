@@ -1401,6 +1401,25 @@ def module_view(project: Project, module_id: str, result: Report | None = None) 
             reasons.setdefault(current, []).append(f"depends on {source}, listed for review")
             queue += dependents.get(current, [])
     review = [{"id": task_id, "reasons": list(dict.fromkeys(found))} for task_id, found in sorted(reasons.items())]
+    # Owner responses on a closed task of the module that nothing has settled:
+    # no ADR's `Authority` line and no evidence of the module's tasks or their
+    # criteria names the response. They appear in no task packet once the task
+    # is closed, so the map lists them.
+    closed_ids = {t.id for t in tasks if t.closed}
+    citing = [d.authority or "" for d in project.decisions]
+    for task in tasks:
+        citing.append(task.evidence or "")
+        contract = project.contracts.get(task.contract or "")
+        if contract is not None:
+            citing.append(contract.evidence or "")
+            citing += [c.evidence or "" for c in contract.criteria]
+    cited = "\n".join(text for text in citing if text)
+    unsettled = [
+        {"id": r.id, "target": r.target, "action": r.action, "date": r.date, "text": r.text}
+        for r in project.responses
+        if r.target in closed_ids and not r.delegated
+        and not re.search(rf"(?<![A-Za-z0-9-]){re.escape(r.id)}(?![A-Za-z0-9])", cited)
+    ]
     return {
         "module": {"id": module.id, "name": module.name, "phase": module.phase, "outcome": module.outcome,
                    "map": module.map, "notes": module.notes, "notYetSpecified": module.unspecified,
@@ -1411,6 +1430,7 @@ def module_view(project: Project, module_id: str, result: Report | None = None) 
         "resolved": resolved,
         "withdrawn": withdrawn,
         "review": review,
+        **({"responses": unsettled} if unsettled else {}),
     }
 
 
@@ -1439,6 +1459,10 @@ def module_view_text(view: dict[str, object]) -> str:
         lines += [render(t) for t in entries] or ["  none"]
     lines.append(f"To review ({len(view['review'])}):")
     lines += [f"  {r['id']}: {'; '.join(r['reasons'])}" for r in view["review"]] or ["  none"]
+    if view.get("responses"):
+        lines.append(f"Unsettled owner responses ({len(view['responses'])}):")
+        lines += [f"  {r['id']} {r['action']} on {r['target']} ({r['date'] or 'undated'}): {r['text']}"
+                  for r in view["responses"]]
     return "\n".join(lines) + "\n"
 
 

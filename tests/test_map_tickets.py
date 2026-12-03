@@ -167,6 +167,67 @@ class TestModuleView(MapCase):
         self.assertEqual([t for t in after if not t.startswith("T-M")], before)
 
 
+class TestUnsettledResponses(MapCase):
+    """AC-T-WF-FIX-03-01, -02: a map lists owner responses on its closed tickets that nothing cites."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        add_map(self.root)
+        self.before = json.dumps(analytics.module_view(self.load(), "M-MAP"))
+        self.before_text = self.run_cli("context", "--module", "M-MAP", "--text")[1]
+        with mock.patch("praukron.respond.identity", return_value="the-owner"):
+            # On a DONE and on a WITHDRAWN ticket: unsettled. On an open ticket: its packet shows it.
+            self.done = respond.append(self.root, [respond.Item("T-MA", "GUIDE", "Prefer CSV.")], via="cli",
+                                       date="2026-12-02")[0]
+            self.withdrawn = respond.append(self.root, [respond.Item("T-MF", "GUIDE", "Drop it.")], via="cli",
+                                            date="2026-12-03")[0]
+            respond.append(self.root, [respond.Item("T-MB", "GUIDE", "Read the audit.")], via="cli")
+
+    def responses(self) -> list[dict]:
+        return analytics.module_view(self.load(), "M-MAP").get("responses", [])
+
+    def test_a_response_on_a_closed_ticket_that_nothing_cites_is_listed(self) -> None:
+        self.assertEqual(self.responses(), [
+            {"id": self.done, "target": "T-MA", "action": "GUIDE", "date": "2026-12-02", "text": "Prefer CSV."},
+            {"id": self.withdrawn, "target": "T-MF", "action": "GUIDE", "date": "2026-12-03", "text": "Drop it."},
+        ])
+        code, text, err = self.run_cli("context", "--module", "M-MAP", "--text")
+        self.assertEqual(code, 0, err)
+        self.assertIn(f"Unsettled owner responses (2):\n  {self.done} GUIDE on T-MA (2026-12-02): Prefer CSV.\n", text)
+        code, out, err = self.run_cli("context", "--module", "M-MAP")
+        self.assertEqual(json.loads(out)["responses"], self.responses())
+
+    def test_a_cited_response_leaves_the_list_and_the_output_is_as_before(self) -> None:
+        tasks = self.authority / "TASKS.md"
+        tasks.write_text(tasks.read_text(encoding="utf-8").replace(
+            "- Evidence: Read three sources.", f"- Evidence: Read three sources; owner guidance {self.done}."),
+            encoding="utf-8")
+        self.assertEqual([r["id"] for r in self.responses()], [self.withdrawn])
+        (self.authority / "ADR" / "ADR-002.md").write_text(
+            "# ADR-002: Withdraw the ticket\n- Date: 2026-12-03\n- Status: ACCEPTED\n- Supersedes: none\n"
+            f"- Affects: T-MA, T-MF\n- Authority: {self.withdrawn} and {self.done}\n- Context: Not needed.\n"
+            "- Decision: Withdraw it.\n", encoding="utf-8")
+        self.assertNotIn("responses", analytics.module_view(self.load(), "M-MAP"))
+        # With the task's evidence as it was, the ADR alone settles both: the view is as before.
+        tasks.write_text(tasks.read_text(encoding="utf-8").replace(f"; owner guidance {self.done}.", "."),
+                         encoding="utf-8")
+        self.assertEqual(json.dumps(analytics.module_view(self.load(), "M-MAP")), self.before)
+        self.assertEqual(self.run_cli("context", "--module", "M-MAP", "--text")[1], self.before_text)
+
+    def test_a_criterion_evidence_cites_a_response(self) -> None:
+        acceptance = self.authority / "ACCEPTANCE.md"
+        acceptance.write_text(acceptance.read_text(encoding="utf-8").replace(
+            "- `AC-T-MA-01` — Given a question, When it is answered, Then it is recorded.\n  `INSPECTION` · `NOT_RUN`\n",
+            "- `AC-T-MA-01` — Given a question, When it is answered, Then it is recorded.\n  `INSPECTION` · `PASS`\n"
+            f"  - Evidence: as {self.done} says.\n"), encoding="utf-8")
+        self.assertEqual([r["id"] for r in self.responses()], [self.withdrawn])
+
+    def test_a_module_without_such_responses_has_no_key(self) -> None:
+        self.assertNotIn("responses", analytics.module_view(self.load(), "M-FOUNDATION"))
+        code, text, _ = self.run_cli("context", "--module", "M-FOUNDATION", "--text")
+        self.assertNotIn("Unsettled owner responses", text)
+
+
 class TestDependencies(MapCase):
     """AC-T-WF-EPIST-01-03."""
 
@@ -466,6 +527,7 @@ class TestTypedAnswer(MapCase):
     def setUp(self) -> None:
         super().setUp()
         add_map(self.root, tickets=ticket("T-GR", "WIP", "grilling"), criteria="PASS")
+        propose(self.root)
 
     def test_no_agent_write_records_the_typed_via(self) -> None:
         responses = self.authority / "RESPONSES.md"
@@ -497,6 +559,80 @@ class TestTypedAnswer(MapCase):
         self.assertEqual((response.action, response.via, response.text, response.typed),
                          ("GUIDE", TYPED_VIA, "Use staging.", True))
         self.assertFalse([f for f in validate.check(self.load()) if f.severity == "error"])
+        self.assertLess(out.index("T-GR: Ticket T-GR"), out.index("Recording the answer"))
+        self.assertIn("ADR-002: Answer the ticket\n  Decision: Use staging for every export.\n", out)
+
+
+PROPOSAL = """# ADR-002: Answer the ticket
+- Date: 2026-12-02
+- Status: PROPOSED
+- Supersedes: none
+- Affects: T-GR
+- Context: The ticket asks where exports run.
+- Decision: Use staging for every export.
+"""
+
+
+def propose(root: Path, text: str = PROPOSAL, name: str = "ADR-002.md") -> None:
+    (root / layout.AUTHORITY_DIR / "ADR" / name).write_text(text, encoding="utf-8")
+
+
+class TestConfirmNeedsClaimAndProposal(MapCase):
+    """AC-T-WF-FIX-03-03, -04, -05: the typed confirmation refuses an unclaimed ticket or one with no proposal."""
+
+    def confirm(self, target: str = "T-GR", answers: tuple[str, ...] = ("Use staging.", "T-GR")):
+        return self.run_cli("respond", target, "guide", "--confirm", tty=True, answers=answers)
+
+    def assert_nothing_written(self, before: bytes | None) -> None:
+        responses = self.authority / "RESPONSES.md"
+        self.assertEqual(responses.read_bytes() if responses.exists() else None, before)
+
+    def test_an_unclaimed_ticket_is_refused_before_the_prompt(self) -> None:
+        add_map(self.root, tickets=ticket("T-GR", "TODO", "grilling"))
+        propose(self.root)
+        with mock.patch("builtins.input", side_effect=AssertionError("prompted")):
+            code, out, err = self.run_cli("respond", "T-GR", "guide", "--confirm", tty=True)
+        self.assertEqual(code, 1)
+        self.assertIn("must be claimed first", err)
+        self.assertNotIn("Your answer", out)
+        self.assert_nothing_written(None)
+
+    def test_a_claimed_ticket_without_a_proposed_adr_is_refused(self) -> None:
+        add_map(self.root, tickets=ticket("T-GR", "WIP", "grilling"))
+        accepted = PROPOSAL.replace("Status: PROPOSED", "Status: ACCEPTED")
+        for text in (None, accepted, PROPOSAL.replace("Affects: T-GR", "Affects: T-GRX")):
+            with self.subTest(text=text):
+                if text:
+                    propose(self.root, text)
+                code, out, err = self.confirm(answers=())
+                self.assertEqual(code, 1)
+                self.assertIn("record the recommended answers as a proposed ADR first", err)
+                self.assertNotIn("Recording the answer", out)
+                self.assert_nothing_written(None)
+
+    def test_the_owner_reads_the_proposal_then_answers(self) -> None:
+        add_map(self.root, tickets=ticket("T-GR", "WIP", "grilling"))
+        propose(self.root)
+        propose(self.root, "# ADR-003: A second proposal\n- Date: 2026-12-02\n- Status: PROPOSED\n"
+                           "- Supersedes: none\n- Affects: T-ONE, T-GR\n- Context: More.\n\n"
+                           "## Decision\n\nKeep the export\nversioned.\n", "ADR-003.md")
+        code, out, err = self.confirm()
+        self.assertEqual(code, 0, err)
+        prompt = out.index("Recording the answer")
+        for line in ("T-GR: Ticket T-GR\n", "ADR-002: Answer the ticket\n  Decision: Use staging for every export.\n",
+                     "ADR-003: A second proposal\n  Decision: Keep the export versioned.\n"):
+            self.assertLess(out.index(line), prompt)
+        response = self.load().responses[-1]
+        self.assertEqual((response.target, response.text, response.typed), ("T-GR", "Use staging.", True))
+
+    def test_a_target_that_is_not_a_grilling_ticket_behaves_as_before(self) -> None:
+        add_map(self.root, tickets=ticket("T-RS", "TODO", "research"))
+        for target in ("T-RS", "T-TWO"):
+            with self.subTest(target=target):
+                code, out, err = self.confirm(target, answers=("Go on.", target))
+                self.assertEqual(code, 0, err)
+                self.assertTrue(out.startswith(f"Recording the answer to {target}"), out)
+                self.assertEqual(self.load().responses[-1].target, target)
 
 
 # Every character str.splitlines() breaks a line on, besides LF and CR.

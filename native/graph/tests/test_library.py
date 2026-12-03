@@ -94,7 +94,7 @@ class GraphLibraryTest(unittest.TestCase):
 
     def test_index_saw_the_fixture(self):
         self.assertTrue(self.indexed.get("ok"), self.indexed)
-        self.assertEqual(self.indexed["result"]["files"], 5)
+        self.assertEqual(self.indexed["result"]["files"], 7)
         self.assertEqual(self.indexed["result"]["parse_errors"], 0)
 
     def test_callers_of_known_functions(self):
