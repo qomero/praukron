@@ -200,6 +200,18 @@ if [ "$downloaded" -eq 1 ]; then
   exit "$status"
 fi
 
+# Installing into the checkout the installer runs from makes some sources and
+# targets the same file; copying a file onto itself fails, so skip that copy.
+same_file() {
+  [ -e "$1" ] && [ -e "$2" ] &&
+    [ "$(CDPATH= cd "$(dirname "$1")" && pwd -P)/$(basename "$1")" = \
+      "$(CDPATH= cd "$(dirname "$2")" && pwd -P)/$(basename "$2")" ]
+}
+
+copy_file() {
+  same_file "$1" "$2" || cp "$1" "$2"
+}
+
 copy_new() {
   source_file=$1
   target_file=$2
@@ -432,15 +444,15 @@ fi
 mkdir -p "$target/$runtime/praukron"
 for module in __init__ layout model parse domain freeze validate analytics views index compile snapshot migrate \
   mermaid drawings mission review i18n view3d shell dashboard retrieve recall refs codegraph engine codemap search sources impact codepack overlap why authority respond mutate journal task symbols scope scope_compare task_update module_update contract criterion acr ref batch archive archive_recovery serve cli; do
-  cp "$source_dir/src/praukron/$module.py" "$target/$runtime/praukron/$module.py"
+  copy_file "$source_dir/src/praukron/$module.py" "$target/$runtime/praukron/$module.py"
 done
-cp "$source_dir/VERSION" "$target/$runtime/VERSION"
-cp "$source_dir/.praukron/praukron" "$target/$home/praukron"
+copy_file "$source_dir/VERSION" "$target/$runtime/VERSION"
+copy_file "$source_dir/.praukron/praukron" "$target/$home/praukron"
 chmod +x "$target/$home/praukron"
 # Windows cannot run the POSIX entry above; PowerShell and cmd find this one
 # beside it. It ships on every platform, so a repository shared between
 # systems works on each.
-cp "$source_dir/.praukron/praukron.cmd" "$target/$home/praukron.cmd"
+copy_file "$source_dir/.praukron/praukron.cmd" "$target/$home/praukron.cmd"
 if [ -L "$target/.prokron" ]; then
   # Compatibility entry: old launchers run the current runtime on the same
   # records, rather than continuing to run an obsolete copy.
@@ -556,12 +568,70 @@ fi
 # A Praukron block shares a file with the project's own rules: AGENTS.md for
 # every agent, CLAUDE.md for Claude Code. Only the text between the markers is
 # ever compared or replaced; everything around it is left exactly as it was.
+extract_block() {
+  # $1 file, $2 start marker, $3 end marker: the first block, markers included;
+  # status 3 when it has no end marker.
+  awk -v s="$2" -v e="$3" '
+    index($0, s) && !seen { on = 1; seen = 1 }
+    on { print }
+    on && index($0, e) { on = 0; closed = 1 }
+    END { if (!closed) exit 3 }
+  ' "$1"
+}
+
+# The Agent skills pointer of the Wayfinder extension. In a kept, edited block,
+# `insert` adds it just before the end marker when the block has no
+# `## Agent skills` line, and `remove` deletes its lines only when they equal
+# the shipped pointer byte for byte. Status 0 only when the file changed.
+pointer="$source_dir/templates/wayfinder/agent-skills.md"
+pointer_action=
+edit_pointer() {
+  # $1 file, $2 start marker, $3 end marker.
+  [ -n "$pointer_action" ] && [ -f "$pointer" ] || return 1
+  # A file whose last line has no newline keeps it that way.
+  final_newline=1
+  [ -z "$(tail -c 1 "$1")" ] || final_newline=0
+  awk -v s="$2" -v e="$3" -v src="$pointer" -v action="$pointer_action" -v nl="$final_newline" '
+    BEGIN { while ((getline line < src) > 0) p[++n] = line }
+    { l[++m] = $0 }
+    END {
+      if (!n) exit 1
+      for (i = 1; i <= m; i++) {
+        if (!start && index(l[i], s)) start = i
+        if (start && !end && index(l[i], e)) end = i
+      }
+      if (!end) exit 1
+      if (action == "insert") {
+        for (i = start; i < end; i++) if (l[i] == "## Agent skills" || l[i] == "## Agent skills\r") exit 1
+        for (i = 1; i <= m; i++) {
+          if (i == end) for (j = 1; j <= n; j++) o[++k] = p[j]
+          o[++k] = l[i]
+        }
+      } else {
+        for (i = start + 1; i + n <= end; i++) {
+          same = 1
+          for (j = 1; j <= n && same; j++) if (l[i + j - 1] != p[j]) same = 0
+          if (same) { at = i; break }
+        }
+        if (!at) exit 1
+        for (i = 1; i <= m; i++) if (i < at || i >= at + n) o[++k] = l[i]
+      }
+      for (i = 1; i < k; i++) print o[i]
+      if (nl) print o[k]; else printf "%s", o[k]
+    }
+  ' "$1" > "$1.praukron-new" || { rm -f "$1.praukron-new"; return 1; }
+  cat "$1.praukron-new" > "$1"
+  rm -f "$1.praukron-new"
+}
+
 install_block() {
   # $1 file (relative), $2 source block, $3 start marker, $4 end marker,
   # $5 manifest key, $6 label for the output.
   file="$target/$1"
   # Retain the legacy marker and manifest key when upgrading an existing
-  # block. Unmodified blocks can be replaced; edited blocks stay byte-exact.
+  # block. Unmodified blocks can be replaced. An edited block is kept and the
+  # new one staged; only the Agent skills pointer ($pointer, $pointer_action)
+  # is added to or removed from it, and every other line stays byte-exact.
   start_marker=$3
   end_marker=$4
   old_start=$(printf '%s' "$3" | sed 's/praukron/prokron/g')
@@ -579,12 +649,7 @@ install_block() {
     record "$(sum_of "$2")" "$5"
   else
     block="$target/$runtime/block.tmp"
-    awk -v s="$3" -v e="$4" '
-      index($0, s) && !seen { on = 1; seen = 1 }
-      on { print }
-      on && index($0, e) { on = 0; closed = 1 }
-      END { if (!closed) exit 3 }
-    ' "$file" > "$block" && complete=1 || complete=0
+    extract_block "$file" "$3" "$4" > "$block" && complete=1 || complete=0
     if [ "$complete" -eq 1 ] && cmp -s "$2" "$block"; then
       record "$(sum_of "$block")" "$5"
     else
@@ -601,27 +666,40 @@ install_block() {
         upgraded="$upgraded  $6
 "
       else
-        stage "$2" "$1"
-        [ -z "$was" ] || record "$was" "$5"
+        if [ "$complete" -eq 1 ] && edit_pointer "$file" "$3" "$4" &&
+          extract_block "$file" "$3" "$4" > "$block" && cmp -s "$2" "$block"; then
+          # The pointer was all that differed: the kept block is now the new one.
+          record "$(sum_of "$block")" "$5"
+        else
+          stage "$2" "$1"
+          [ -z "$was" ] || record "$was" "$5"
+        fi
       fi
     fi
     rm -f "$block"
   fi
 }
 if [ "$wayfinder" = with-wayfinder ]; then
-  # With the extension, the block also points Wayfinder at its tracker document.
+  # With the extension, the block also points Wayfinder at its tracker document,
+  # unless it already does (installing into the checkout the installer runs from).
   agents_block="$target/$runtime/agents-block.tmp"
-  awk -v e='<!-- project-praukron:end -->' -v src="$source_dir/templates/wayfinder/agent-skills.md" '
+  awk -v s='<!-- project-praukron:start -->' -v e='<!-- project-praukron:end -->' \
+    -v src="$source_dir/templates/wayfinder/agent-skills.md" '
+    index($0, s) { on = 1 }
+    on && ($0 == "## Agent skills" || $0 == "## Agent skills\r") { done = 1 }
     index($0, e) && !done { while ((getline line < src) > 0) print line; done = 1 }
     { print }
   ' "$source_dir/AGENTS.md" > "$agents_block"
+  pointer_action=insert
   install_block AGENTS.md "$agents_block" '<!-- project-praukron:start -->' \
     '<!-- project-praukron:end -->' 'AGENTS.md#praukron' 'AGENTS.md (Praukron block)'
   rm -f "$agents_block"
 else
+  [ "$wayfinder" != without-wayfinder ] || pointer_action=remove
   install_block AGENTS.md "$source_dir/AGENTS.md" '<!-- project-praukron:start -->' \
     '<!-- project-praukron:end -->' 'AGENTS.md#praukron' 'AGENTS.md (Praukron block)'
 fi
+pointer_action=
 
 # Claude Code reads CLAUDE.md, which imports AGENTS.md and carries the
 # Claude-specific entry order (ADR-047).
