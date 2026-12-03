@@ -43,10 +43,14 @@ licence or copyright header of its own. Praukron's own `LICENSE`, `NOTICE` and
 
 ## Owner's licence decision
 
-<!-- licence-decision: pending -->
-**Not yet recorded.** Vendoring waits for the owner's own licence review. When
-the owner has recorded it, its citation goes here, replacing this paragraph
-and the marker above. No agent writes or words that decision.
+The owner reviewed the licence and decided on 2026-12-03: the six upstream
+skill files listed above are vendored under their MIT licence, and the
+upstream notice, `LICENSE`, is kept unchanged.
+
+<!-- licence-decision-citation: pending -->
+**Citation: pending.** The reference to the owner's recorded decision goes
+here, in place of this paragraph and the marker above, once its form for a
+public repository is settled.
 
 ## What the three skills call
 

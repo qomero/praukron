@@ -531,7 +531,7 @@ class TestVendoredFiles(unittest.TestCase):
                        "`## Agent skills`"):
             with self.subTest(called=called):
                 self.assertIn(called, record)
-        self.assertIn("<!-- licence-decision: pending -->", record)
+        self.assertIn("<!-- licence-decision-citation: pending -->", record)
 
     def test_upstream_licence_is_beside_the_files_and_praukron_notices_are_unchanged(self) -> None:
         notice = (VENDOR / "LICENSE").read_text(encoding="utf-8")
