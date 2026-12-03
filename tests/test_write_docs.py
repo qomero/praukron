@@ -94,7 +94,7 @@ class RefusalText(unittest.TestCase):
 
     def test_every_refusal_code_has_a_next_step(self):
         codes = set()
-        for name in ("mutate", "journal", "criterion", "task", "contract", "task_update", "acr", "cli"):
+        for name in ("mutate", "journal", "criterion", "task", "contract", "task_update", "module_update", "acr", "cli"):
             source = (ROOT / "src" / "praukron" / f"{name}.py").read_text(encoding="utf-8")
             codes |= set(re.findall(r'WriteError\(\s*"([a-z-]+)"', source))
         missing = codes - set(mutate.NEXT_STEP) - INLINE_STEP

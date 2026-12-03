@@ -210,6 +210,12 @@ class TestCoordinatorCommand(unittest.TestCase):
         # Archiving responses and briefs (T-ARCH-LARGE-01) changed one phrase since.
         agents = agents.replace("ADRs and conventions never move",
                                 "`RESPONSES.md`, `COORDINATION.md` and ADRs never move")
+        # Maps (T-WF-EPIST-01) added one write and one sentence since.
+        agents = agents.replace("and seven validated, atomic", "and six validated, atomic")
+        agents = re.sub(r"(?m)^\.praukron/praukron module update .*\n", "", agents)
+        agents = agents.replace(" A map's research or grilling ticket does not\nclose over a change outside "
+                                "`.praukron/`; a grilling ticket closes only on the\nowner's "
+                                "`respond <task> GUIDE --confirm`.", "")
         (old / "AGENTS.md").write_text(agents, encoding="utf-8")
         self.assertEqual(len(_block(agents).encode()), OLD_BLOCK_BYTES)
         for path in (COMMAND, ".claude/commands/praukron-coordinate.md", ".opencode/commands/praukron-coordinate.md"):

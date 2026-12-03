@@ -61,7 +61,7 @@ out of date; run `dashboard` only when a person needs the page. The tool writes 
 `respond` (the owner's responses); `archive plan|apply|restore <phase>` (owner
 only: moves a COMPLETE phase's, or P-NONE's, eligible closed records, verbatim,
 into `chronicle/archive/<phase>/`, where they stay authority and the write
-commands cannot change them; ADRs and conventions never move); and six validated, atomic structured writes (ADR-068, amended by ADR-074, ADR-076, ADR-086). Use these
+commands cannot change them; ADRs and conventions never move); and seven validated, atomic structured writes (ADR-068, amended by ADR-074, ADR-076, ADR-086). Use these
 instead of editing `TASKS.md`, `ACCEPTANCE.md` or `JOURNAL.md`:
 
 ```sh
@@ -70,6 +70,7 @@ instead of editing `TASKS.md`, `ACCEPTANCE.md` or `JOURNAL.md`:
 .praukron/praukron task add --input -         # a task and its new contract
 .praukron/praukron contract add --input -     # the contract of a TODO task
 .praukron/praukron task update --input -      # update fields or addGovernedBy (ADR-074)
+.praukron/praukron module update --input -    # a module's Notes or Not yet specified
 .praukron/praukron acr add --input -          # an Acceptance Change Request for a frozen criterion
 .praukron/praukron batch apply --input -      # several of these at once, all or nothing
 ```
@@ -99,7 +100,9 @@ revision read once serves every operation on that record in the batch, even
 after an earlier operation changed it.
 `criterion set` records state/evidence on any task, including `WIP`.
 Writes cannot set `HUMAN_VERIFIED`, close `Authority: owner` tasks, edit criterion
-text/class, or touch `archive/`. Add contracts only to `TODO` tasks; for frozen
+text/class, or touch `archive/`. A map's research or grilling ticket does not
+close over a change outside `.praukron/`; a grilling ticket closes only on the
+owner's `respond <task> GUIDE --confirm`. Add contracts only to `TODO` tasks; for frozen
 criteria, use `acr add`; the owner decides.
 
 For any other direct edit of a chronicle file, do not read the whole file. Read

@@ -389,7 +389,8 @@ record these commands do not cover.
 | `praukron criterion set` | `ACCEPTANCE.md` | one criterion's state and its one-line evidence |
 | `praukron task add` | `TASKS.md`, optionally `ACCEPTANCE.md` | appends a task, and its new contract in the same write |
 | `praukron contract add` | `ACCEPTANCE.md`, `TASKS.md` | appends a contract and sets the task's `AC:` |
-| `praukron task update` | `TASKS.md`, `CODE.md` at `DONE` | `Status`, `Owner`, `Claimed`, `Evidence`, `Validation` of one task; appends to `Governed by` (ADR-068, ADR-074); `Claimed at` when it claims, and the observed references it captures when it closes (§2.9, ADR-092) |
+| `praukron task update` | `TASKS.md`, `CODE.md` at `DONE` | `Status`, `Owner`, `Claimed`, `Evidence`, `Validation` of one task; appends to `Governed by` (ADR-068, ADR-074); `Dependencies` while the task is `TODO`; `Claimed at` when it claims, and the observed references it captures when it closes (§2.9, ADR-092) |
+| `praukron module update` | `MODULES.md` | `Notes` and `Not yet specified` of one module (§2.12) |
 | `praukron acr add` | `ACCEPTANCE.md` | appends one `### ACR-<n>` request to the `## Acceptance Change Requests` log (ADR-076) |
 | `praukron ref add` | `CODE.md` | appends one task–code reference, creating the file from its template header when absent (§2.9) |
 | `praukron ref set` | `CODE.md` | one reference's verification, lifecycle or evidence in place, or an appended record that withdraws or replaces it; settling an unresolved attribution always appends (§2.9) |
@@ -454,6 +455,14 @@ again.
   mandatory criterion of the task's contract at `PASS` and recorded evidence. An
   `Authority: owner` task is never set `DONE` (`owner-held`), and no command sets
   `HUMAN_VERIFIED`.
+- `task update` adds and removes dependencies of a `TODO` task with
+  `addDependencies` and `removeDependencies` (task ids), rewriting only its
+  `Dependencies:` line. Ids already listed, or not listed, are skipped and
+  reported in `alreadyListed` and `notListed`. Each refusal has its own code: an
+  unknown id (`unknown-dependency`), the task itself (`self-dependency`), a
+  change that would close a cycle (`dependency-cycle`, with the path), a task
+  that is not `TODO` (`dependencies-frozen`), and a stale revision
+  (`stale-revision`).
 - `task update` sets `WITHDRAWN` (§2.1) only with `set.withdrawnBy`, a list of
   existing ADR ids written as `- Withdrawn by:`, or on a task that already
   names them (`withdrawn-without-decision`, `unknown-decision`).
@@ -467,7 +476,8 @@ again.
   payload field sets it. When the update moves a task with `Claimed at` to
   `DONE`, the same write captures its observed files into `CODE.md` (§2.9); the
   task and its references are written together or not at all.
-- Capture never refuses or delays a write. The reply of a claim or a close
+- Capture never refuses or delays a write, except the close of a map's
+  research or grilling ticket (§2.12). The reply of a claim or a close
   carries a `capture` member: at a claim `{"status":"recorded","commit":…}`,
   `{"status":"kept","commit":…}` for a task claimed before, or
   `{"status":"skipped","reason":…}`; at a close `{"status":"captured",
@@ -1618,6 +1628,47 @@ another delegate, does not cover the task, or was not in force on its date
 (on the day of a revocation it still counts, since a date cannot order the
 two); a delegated `VERIFY` whose delegate built the task; and
 `DELEGATE_VERIFIED` without a delegated `VERIFY`.
+
+### 2.12 Maps and tickets
+
+A module marked `- Map: wayfinder` is a map: a plan of what is not yet known.
+Its tasks are tickets, each holding one question, and a blocking edge is an
+ordinary dependency. Three optional module fields carry the map:
+`Map:`, `Notes:` (what every session on the map should know) and `Not yet
+specified:` (what is still unknown, written loosely). `project.json`, every task
+packet's `lineage.module` and the module view carry them, each only when
+authored, so a chronicle without them compiles exactly as before.
+`praukron module update` rewrites `Notes` or `Not yet specified` under a
+revision check; `none` clears one. It runs inside `batch apply` too.
+
+A task of a map may carry `- Ticket:` with one of `research`, `prototype`,
+`grilling` or `task`, set by `task add` (`ticket`). Any other value is refused,
+and so is a ticket outside a map (`ticket-outside-map`). A `prototype` or
+`task` ticket may change the repository, so it needs `Authority: owner`
+(`ticket-needs-owner`) and only the owner closes it. `validate` reports the same
+three rules for a hand-written record.
+
+The write that sets a `research` or `grilling` ticket `DONE` is refused
+when the capture it makes (§2.9) shows a changed file outside `.praukron/`
+(`ticket-changed-files`, with `files`), and when the capture cannot run
+(`ticket-capture-unavailable`): nothing is written. A `grilling` ticket is also
+refused `DONE` (`grilling-unanswered`) until a response to it was recorded with
+`Via: cli (terminal, typed confirmation)`. Only `praukron respond <task> GUIDE
+--confirm` writes that, at an interactive terminal after the owner typed the
+answer and then the task id; `respond` refuses that `Via` from any other
+path, so a relayed, piped or batched response never counts. Like `VERIFY`, the
+check does not stop a program that imitates a terminal. Every other task
+closes exactly as before.
+
+`praukron context --module <M>` returns one module as a map, as JSON (`--text`
+for plain lines): its fields; the frontier (its `TODO` tasks whose dependencies
+are all `DONE`, by the rule of the global ready list, sorted by id, each with
+`actor` `owner` or `agent`); claimed (`WIP`, with owner and date); blocked, with
+their blockers; resolved, with evidence and governing decisions; withdrawn,
+with `withdrawnBy`; and `review`: a task named by an assumption that is
+`REVISED` or `REJECTED` and not reconciled, a `DONE` task whose governing ADR
+was superseded, and every task of the module that depends on one of them,
+each with its reasons. The view changes no status.
 
 ## 3. Entry modes
 

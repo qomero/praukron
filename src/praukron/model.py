@@ -64,6 +64,16 @@ GITHUB_LOGIN = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$"
 RESPONSE_STATUS = {"CONFIRM": "CONFIRMED", "REVISE": "REVISED", "REJECT": "REJECTED"}
 # A task only a named person can finish.
 TASK_AUTHORITIES = ("owner",)
+# A module marked `Map: wayfinder` is a planning map; its tasks are tickets.
+MAP_KINDS = ("wayfinder",)
+TICKET_TYPES = ("research", "prototype", "grilling", "task")
+# Ticket types that may not change the repository; their DONE is refused over a change.
+PLANNING_TICKETS = ("research", "grilling")
+# Ticket types only the owner closes: they may change the repository.
+OWNER_TICKETS = ("prototype", "task")
+# How a response typed and confirmed by the owner at a terminal is recorded. Only
+# `praukron respond` at a terminal writes it; any other write that names it is refused.
+TYPED_VIA = "cli (terminal, typed confirmation)"
 # The per-project assumption policy (ADR-057): groups an agent may not assume.
 POLICY_GROUPS = ("permission", "security", "external-disclosure", "legal", "source-of-truth")
 NOTIFY_CHANNELS = ("host", "none")
@@ -202,6 +212,8 @@ class Task:
     claimed_at: str | None = None
     # The decisions that withdrew or superseded a WITHDRAWN task (`Withdrawn by`).
     withdrawn_by: list[str] = field(default_factory=list)
+    # The ticket type of a task in a map module (`Ticket:`), as authored.
+    ticket: str | None = None
 
     @property
     def owner_held(self) -> bool:
@@ -253,6 +265,19 @@ class Module:
     phase: str
     outcome: str
     source: Source
+    # Optional map fields: `Map:`, `Notes:` and `Not yet specified:`, as authored.
+    map: str | None = None
+    notes: str | None = None
+    unspecified: str | None = None
+
+    @property
+    def is_map(self) -> bool:
+        return self.map in MAP_KINDS
+
+    def map_fields(self) -> dict[str, str]:
+        """The optional map fields, each only when authored, so older output is unchanged."""
+        return {key: value for key, value in (("map", self.map), ("notes", self.notes),
+                                              ("notYetSpecified", self.unspecified)) if value}
 
 
 @dataclass
@@ -359,6 +384,11 @@ class Response:
     def delegated(self) -> bool:
         """A response an agent recorded on the owner's authority, never the owner's own."""
         return bool(self.delegate or self.grant)
+
+    @property
+    def typed(self) -> bool:
+        """Recorded at a terminal with the target typed to confirm it; never relayed."""
+        return self.via == TYPED_VIA and not self.delegated
 
     def as_json(self) -> dict[str, object]:
         data: dict[str, object] = {
@@ -804,6 +834,11 @@ class Project:
 
     def responses_to(self, target: str) -> list[Response]:
         return [r for r in self.responses if r.target == target]
+
+    def ticket(self, task: Task) -> str | None:
+        """The ticket type of a task in a map module; None for any other task."""
+        module = self.module(task.module or "")
+        return task.ticket if module is not None and module.is_map else None
 
     def brief_for(self, task_id: str) -> Brief | None:
         """The task's ACTIVE brief, else its last CLOSED one (ADR-075)."""

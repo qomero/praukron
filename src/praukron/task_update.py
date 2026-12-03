@@ -1,4 +1,4 @@
-"""Change a task's status, owner, claim, evidence, validation or governing ADRs in place (ADR-068, amended by ADR-074)."""
+"""Change a task's status, owner, claim, evidence, validation, governing ADRs or, while TODO, its dependencies (ADR-068, amended by ADR-074)."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from pathlib import Path
 
 from . import contract, freeze, mutate, scope
 from .layout import AUTHORITY_DIR
-from .model import VALIDATIONS, Project
+from .model import PLANNING_TICKETS, VALIDATIONS, Project
 from .parse import _fields
 
 SCHEMA = {
@@ -38,6 +38,10 @@ SCHEMA = {
         },
         "addGovernedBy": {"type": "array", "items": {"type": "string"},
                           "description": "Existing ADR ids to append to Governed by, in order; ids already listed are skipped and reported in alreadyGoverned; entries are never removed or reordered"},
+        "addDependencies": {"type": "array", "items": {"type": "string"},
+                            "description": "Existing task ids to append to Dependencies of a TODO task; ids already listed are skipped and reported in alreadyListed; the task itself and a resulting cycle are refused"},
+        "removeDependencies": {"type": "array", "items": {"type": "string"},
+                               "description": "Task ids to remove from Dependencies of a TODO task; ids not listed are skipped and reported in notListed"},
     },
     "required": ["id", "expectRevision"],
 }
@@ -149,6 +153,11 @@ def done_blockers(project: Project, task, evidence: str | None) -> list[mutate.W
     if not (evidence or "").strip():
         blockers.append(mutate.WriteError(
             "evidence-required", "DONE needs recorded evidence; include set.evidence", "evidence"))
+    if project.ticket(task) == "grilling" and not any(r.typed for r in project.responses_to(task.id)):
+        blockers.append(mutate.WriteError(
+            "grilling-unanswered", f"{task.id} is a grilling ticket: it closes only on the owner's answer, typed "
+            f"and confirmed at a terminal with `praukron respond {task.id} GUIDE --confirm`; a relayed or piped "
+            "response does not count", "status"))
     return blockers
 
 
@@ -165,18 +174,25 @@ def update(root: Path, payload: dict, *, dry_run: bool = False) -> dict:
     operation = "task.update"
     stale: dict = {}
     skipped: list[str] = []
+    listed: dict[str, list[str]] = {}
     capture: dict = {}
     try:
         mutate.validate_payload(payload, SCHEMA)
         task_id, expected, changes = payload["id"], payload["expectRevision"], payload.get("set", {})
         added = payload.get("addGovernedBy", [])
         contract.string_list(added, "addGovernedBy", "ADR-")
+        wired = payload.get("addDependencies", [])
+        unwired = payload.get("removeDependencies", [])
+        contract.string_list(wired, "addDependencies", "T-")
+        contract.string_list(unwired, "removeDependencies", "T-")
         if not re.fullmatch(r"[0-9a-f]{16}", expected):
             raise mutate.WriteError("invalid-value", "expectRevision must be 16 lowercase hex characters",
                                     "expectRevision")
-        if not changes and not added:
-            raise mutate.WriteError("empty-set", "set or addGovernedBy must change at least one field",
-                                    "addGovernedBy" if "addGovernedBy" in payload and "set" not in payload else "set")
+        if not changes and not added and not wired and not unwired:
+            raise mutate.WriteError(
+                "empty-set", "set, addGovernedBy, addDependencies or removeDependencies must change at least one field",
+                next((k for k in ("addGovernedBy", "addDependencies", "removeDependencies") if k in payload), "set")
+                if "set" not in payload else "set")
 
         def prepare(project: Project) -> mutate.Plan:
             task = next((t for t in project.tasks if t.id == task_id), None)
@@ -211,6 +227,10 @@ def update(root: Path, payload: dict, *, dry_run: bool = False) -> dict:
                 skipped[:] = [d for d in dict.fromkeys(added) if d in task.decisions]
                 if fresh:
                     edits["Governed by"] = ", ".join([*task.decisions, *fresh])
+            if wired or unwired:
+                dependencies = _rewire(project, task, wired, unwired, listed)
+                if dependencies != task.dependencies:
+                    edits["Dependencies"] = ", ".join(dependencies) or "none"
             withdrawn_by = changes.get("withdrawnBy")
             if withdrawn_by is not None:
                 contract.string_list(withdrawn_by, "set.withdrawnBy", "ADR-")
@@ -259,8 +279,8 @@ def update(root: Path, payload: dict, *, dry_run: bool = False) -> dict:
                 if blockers:
                     raise blockers[0]
             if all(_current(task, label) == value for label, value in edits.items()):
-                raise mutate.WriteError("no-change", "the update would change nothing",
-                                        details={"alreadyGoverned": list(skipped)} if skipped else None)
+                unchanged = {**({"alreadyGoverned": list(skipped)} if skipped else {}), **listed}
+                raise mutate.WriteError("no-change", "the update would change nothing", details=unchanged or None)
             path = root / AUTHORITY_DIR / task.source.file
             data = mutate.read_bytes(path)
             located = mutate.section(data, task.source.anchor)
@@ -268,10 +288,13 @@ def update(root: Path, payload: dict, *, dry_run: bool = False) -> dict:
             planned = {path: data[:start] + _edit(located.data, edits) + data[end:]}
             if status == "DONE" and task.status != "DONE":
                 # Capture the files changed since the claim in this same write; never blocks it.
-                observed, info = scope.at_close(project, root, task, owner)
+                changed: list[str] = []
+                observed, info = scope.at_close(project, root, task, owner, changed=changed)
                 capture.clear()
                 capture.update(info)
                 planned.update(observed)
+                if project.ticket(task) in PLANNING_TICKETS:
+                    _planning_close(task, project.ticket(task), info, changed)
             return mutate.Plan(planned, task_id, f"{task.source.file}#{task.source.anchor}")
 
         result = mutate.transaction(root, operation, prepare, dry_run=dry_run)
@@ -279,6 +302,8 @@ def update(root: Path, payload: dict, *, dry_run: bool = False) -> dict:
         return mutate.refusal(operation, error)
     if skipped and result.get("ok"):
         result["alreadyGoverned"] = list(skipped)
+    if listed and result.get("ok"):
+        result.update(listed)
     if capture and result.get("ok"):
         result["capture"] = dict(capture)
     if stale and not result.get("ok", True) and result.get("error", {}).get("code") == "stale-revision":
@@ -289,6 +314,76 @@ def update(root: Path, payload: dict, *, dry_run: bool = False) -> dict:
 def _current(task, label: str) -> str | None:
     return {"Status": task.status, "Owner": task.owner, "Claimed": task.claimed,
             "Evidence": task.evidence, "Validation": task.validation, "Frozen": task.frozen,
-            "Claimed at": task.claimed_at,
+            "Claimed at": task.claimed_at, "Dependencies": ", ".join(task.dependencies) or "none",
             "Governed by": ", ".join(task.decisions),
             "Withdrawn by": ", ".join(task.withdrawn_by)}[label]
+
+
+def _rewire(project: Project, task, wired: list[str], unwired: list[str], listed: dict) -> list[str]:
+    """The task's dependencies after the change; refuses what would break the graph."""
+    if task.status != "TODO":
+        raise mutate.WriteError(
+            "dependencies-frozen", f"{task.id} is {task.status}; dependencies change only while a task is TODO",
+            "addDependencies" if wired else "removeDependencies")
+    known = {t.id for t in project.tasks}
+    for name, ids in (("addDependencies", wired), ("removeDependencies", unwired)):
+        for dependency in ids:
+            if dependency == task.id:
+                raise mutate.WriteError("self-dependency", f"{task.id} cannot depend on itself", name)
+            if dependency not in known and not (name == "removeDependencies" and dependency in task.dependencies):
+                raise mutate.WriteError("unknown-dependency", f"no task named {dependency}", name)
+    both = sorted(set(wired) & set(unwired))
+    if both:
+        raise mutate.WriteError("invalid-value", f"{', '.join(both)} both added and removed", "removeDependencies")
+    present = [d for d in dict.fromkeys(wired) if d in task.dependencies]
+    absent = [d for d in dict.fromkeys(unwired) if d not in task.dependencies]
+    if present:
+        listed["alreadyListed"] = present
+    if absent:
+        listed["notListed"] = absent
+    result = [d for d in task.dependencies if d not in unwired]
+    result += [d for d in dict.fromkeys(wired) if d not in task.dependencies]
+    graph = {t.id: list(t.dependencies) for t in project.tasks}
+    graph[task.id] = result
+    for dependency in (d for d in result if d not in task.dependencies):
+        path = _path(graph, dependency, task.id)
+        if path is not None:
+            raise mutate.WriteError(
+                "dependency-cycle", f"{task.id} -> {' -> '.join(path)} would form a cycle", "addDependencies",
+                details={"cycle": [task.id, *path]})
+    return result
+
+
+def _path(graph: dict[str, list[str]], start: str, goal: str) -> list[str] | None:
+    """A dependency path from start to goal, in order, or None."""
+    trail = {start: None}
+    queue = [start]
+    while queue:
+        current = queue.pop(0)
+        if current == goal:
+            path = []
+            while current is not None:
+                path.append(current)
+                current = trail[current]
+            return path[::-1]
+        for following in graph.get(current, []):
+            if following not in trail:
+                trail[following] = current
+                queue.append(following)
+    return None
+
+
+def _planning_close(task, ticket: str, info: dict, changed: list[str]) -> None:
+    """A research or grilling ticket of a map does not close over a repository change."""
+    if info.get("status") != "captured":
+        raise mutate.WriteError(
+            "ticket-capture-unavailable",
+            f"{task.id} is a {ticket} ticket: its DONE needs the capture from its claim, which could not run "
+            f"({info.get('reason', 'no reason given')}); nothing was written", "status")
+    if changed:
+        files = sorted(changed)
+        raise mutate.WriteError(
+            "ticket-changed-files",
+            f"{task.id} is a {ticket} ticket and changed files outside .praukron/ since its claim: "
+            f"{', '.join(files)}; revert them or move the work to a prototype or task ticket; nothing was written",
+            "status", details={"files": files})

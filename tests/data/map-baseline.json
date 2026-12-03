@@ -1,0 +1,169 @@
+{
+ "_comment": "Output of the release before map fields existed (main at cdc9885) for the fixture of test_praukron, built at <tmp>/fixture. A chronicle without map fields must still produce exactly this.",
+ "lineage": {
+  "module": {
+   "id": "M-FOUNDATION",
+   "name": "Foundation and walls",
+   "outcome": "The structure stands."
+  },
+  "phase": "P1",
+  "thesisRef": "THESIS.md"
+ },
+ "modules": [
+  {
+   "id": "M-FOUNDATION",
+   "name": "Foundation and walls",
+   "outcome": "The structure stands.",
+   "phase": "P1",
+   "source": {
+    "anchor": "M-FOUNDATION",
+    "file": "MODULES.md"
+   },
+   "tasks": [
+    "T-ONE",
+    "T-TWO",
+    "T-THREE"
+   ]
+  },
+  {
+   "id": "M-UPKEEP",
+   "name": "Upkeep",
+   "outcome": "The site stays usable.",
+   "phase": "P-NONE",
+   "source": {
+    "anchor": "M-UPKEEP",
+    "file": "MODULES.md"
+   },
+   "tasks": []
+  }
+ ],
+ "orientationReady": [
+  {
+   "authority": "TASKS.md#T-TWO",
+   "id": "T-TWO",
+   "status": "TODO",
+   "title": "Build on it"
+  }
+ ],
+ "ready": [
+  "T-TWO"
+ ],
+ "tasks": [
+  {
+   "ac": "AC-T-ONE",
+   "assumptions": [],
+   "authority": null,
+   "blocked": false,
+   "blocks": [
+    "T-TWO"
+   ],
+   "claimed": null,
+   "debt": [],
+   "decisions": [
+    "ADR-001"
+   ],
+   "deps": [],
+   "domain": "execution",
+   "domainSource": "phase",
+   "events": [],
+   "evidence": "It holds weight.",
+   "externalBlockers": [],
+   "id": "T-ONE",
+   "implementation": {
+    "files": [],
+    "symbols": []
+   },
+   "module": "M-FOUNDATION",
+   "owner": "someone",
+   "phase": "P1",
+   "ready": false,
+   "schedule": null,
+   "source": {
+    "anchor": "T-ONE",
+    "file": "TASKS.md"
+   },
+   "status": "DONE",
+   "title": "Lay the foundation",
+   "validation": "SYNTHETIC"
+  },
+  {
+   "ac": "AC-T-TWO",
+   "assumptions": [],
+   "authority": null,
+   "blocked": false,
+   "blocks": [
+    "T-THREE"
+   ],
+   "claimed": null,
+   "debt": [],
+   "decisions": [
+    "ADR-001"
+   ],
+   "deps": [
+    "T-ONE"
+   ],
+   "domain": "execution",
+   "domainSource": "phase",
+   "events": [],
+   "evidence": null,
+   "externalBlockers": [],
+   "id": "T-TWO",
+   "implementation": {
+    "files": [],
+    "symbols": []
+   },
+   "module": "M-FOUNDATION",
+   "owner": "unassigned",
+   "phase": "P1",
+   "ready": true,
+   "schedule": null,
+   "source": {
+    "anchor": "T-TWO",
+    "file": "TASKS.md"
+   },
+   "status": "TODO",
+   "title": "Build on it",
+   "validation": "UNTESTED"
+  },
+  {
+   "ac": "AC-T-THREE",
+   "assumptions": [],
+   "authority": null,
+   "blocked": true,
+   "blocks": [],
+   "claimed": null,
+   "debt": [],
+   "decisions": [
+    "ADR-001"
+   ],
+   "deps": [
+    "T-TWO"
+   ],
+   "domain": "execution",
+   "domainSource": "phase",
+   "events": [],
+   "evidence": null,
+   "externalBlockers": [],
+   "id": "T-THREE",
+   "implementation": {
+    "files": [],
+    "symbols": []
+   },
+   "module": "M-FOUNDATION",
+   "owner": "unassigned",
+   "phase": "P1",
+   "ready": false,
+   "schedule": {
+    "estimate": "3d",
+    "start": "2026-10-01"
+   },
+   "source": {
+    "anchor": "T-THREE",
+    "file": "TASKS.md"
+   },
+   "status": "TODO",
+   "title": "Finish later",
+   "validation": "UNTESTED"
+  }
+ ]
+}

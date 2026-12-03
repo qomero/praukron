@@ -447,7 +447,7 @@ class TestExistingCommandsUnchanged(unittest.TestCase):
         action = next(a for a in cli.build_parser()._actions if a.dest == "command")
         # `why` (T-GRAPH-WHY-01) reads the chronicle alone and never the library;
         # so does `authority` (T-AGENT-AUTHORITY-01), which reads AUTHORITY.md.
-        self.assertEqual(set(action.choices) - COMMANDS_4_0_0, {"engine", "why", "authority"})
+        self.assertEqual(set(action.choices) - COMMANDS_4_0_0, {"engine", "why", "authority", "module"})
         self.assertEqual(COMMANDS_4_0_0 - set(action.choices), set())
 
     def test_output_and_exit_status_do_not_depend_on_a_library(self) -> None:
