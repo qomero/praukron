@@ -13,25 +13,25 @@ Installed with `install.sh --with-wayfinder` and removed with
 ## Precedence
 
 Upstream text yields to `AGENTS.md`. The vendored `SKILL.md` files under
-`.agents/skills/` hold no authority in this project (ADR-131 (5)). When a
+`.agents/skills/` hold no authority in this project. When a
 vendored skill and this document disagree, this document wins; when this
 document and `AGENTS.md`, an accepted ADR, a contract or the owner's words
-disagree, those win, in the order `AGENTS.md` gives (ADR-131 C13-a). Do not
+disagree, those win, in the order `AGENTS.md` gives. Do not
 reconcile a disagreement silently: follow the higher authority and say which
 rule you followed.
 
 ## Allowed skills
 
 Only three skills may be called while working a map: `wayfinder`, `grilling`
-and `research`, the ones installed with this document (ADR-131 C10-a). A map's
+and `research`, the ones installed with this document. A map's
 Notes may name no other skill.
 
 When `wayfinder` calls a skill that is not installed, such as
 `domain-modeling` or `prototype`, or any skill its Notes name: **stop and ask
-the owner how to proceed, and install nothing** (ADR-133 (8)). Do not fetch,
+the owner how to proceed, and install nothing**. Do not fetch,
 download or install a skill, and do not call one that is reachable only from a
 user-wide installation; upstream's `domain-modeling` writes `docs/adr/` and
-`GLOSSARY.md` and deletes ADRs, which this project forbids (ADR-131 C4-a).
+`GLOSSARY.md` and deletes ADRs, which this project forbids.
 Decisions are recorded only as ADRs in `.praukron/chronicle/ADR/`
 (`/praukron-decide`); there is no glossary file.
 
@@ -50,17 +50,17 @@ A map is found, not planned in advance. Keep upstream's method exactly:
 
 Never write a complete plan first and then cut it into tickets. A map whose
 first tickets already cover all the work is a plan in disguise, and it fails
-the method this integration exists for (ADR-135). Charting is one session's
+the method this integration exists for. Charting is one session's
 work and resolves nothing; after charting, stop.
 
 Resolve at most one ticket per session; research tickets are the exception.
-Run at most three research subagents at once (ADR-131 C12-a). In everything a
+Run at most three research subagents at once. In everything a
 person reads, name a ticket by its title, not by its id alone.
 
 ## Wayfinding operations
 
 A map is a module marked `Map: wayfinder`; a ticket is a task of that module
-with a `Ticket:` type; a blocking edge is a dependency (ADR-131 (1)).
+with a `Ticket:` type; a blocking edge is a dependency.
 
 | Upstream operation | In this project | Recipe |
 |---|---|---|
@@ -141,7 +141,7 @@ One ticket per question that can be stated precisely now. A `research` or
 EOF
 ```
 
-A `prototype` or `task` ticket is the owner's (ADR-133 (3)):
+A `prototype` or `task` ticket is the owner's:
 
 ```sh
 # wayfinder: create-owner-ticket
@@ -190,7 +190,7 @@ EOF
 Two sessions that read the same revision cannot both claim: the second gets
 `stale-revision`, and then takes another ticket. A claim is not a lock: a
 ticket already `WIP` can be claimed again by anyone who sends its current
-revision, which replaces its owner (ADR-133). Never do that to another
+revision, which replaces its owner: a claim carries no lock. Never do that to another
 session's ticket; choose another one.
 
 ### resolve
@@ -259,9 +259,8 @@ map: stop and ask the owner, and record the owner's decision in an ADR.
 
 ### rule-out-of-scope
 
-A ticket turns out to lie beyond the destination. An ADR rules it out
-(ADR-131 C8-a); its dependents are unhooked first, because a task that depends
-on a withdrawn task stays blocked (ADR-131 C9-a). The journal line names every
+A ticket turns out to lie beyond the destination. An ADR rules it out; its dependents are unhooked first, because a task that depends
+on a withdrawn task stays blocked. The journal line names every
 edge removed, so no question disappears without a trace. Repeat the
 `removeDependencies` operation for each `TODO` dependent; if a dependent is
 already `WIP`, stop and ask.
@@ -296,23 +295,23 @@ stay unchanged.
 
 | Step | Refusal |
 |---|---|
-| Close a grilling ticket without the owner's answer typed at a terminal with `respond <ticket> GUIDE --confirm`; a relayed or piped answer does not count (ADR-133 (4)) | `grilling-unanswered` |
-| Close a prototype or task ticket as an agent: it is the owner's to close, in person with `VERIFY`, after seeing what it changed (ADR-133 (3)) | `owner-held` |
-| Close a research or grilling ticket after changing a file outside `.praukron/` since its claim (ADR-133 (1)) | `ticket-changed-files`; keep notes and throwaway work under `.praukron/evidence/<map>/`, or revert |
-| Close a research or grilling ticket where no capture can run, such as without Git or without a claim through `task update` (ADR-133 (2)) | `ticket-capture-unavailable` |
+| Close a grilling ticket without the owner's answer typed at a terminal with `respond <ticket> GUIDE --confirm`; a relayed or piped answer does not count | `grilling-unanswered` |
+| Close a prototype or task ticket as an agent: it is the owner's to close, in person with `VERIFY`, after seeing what it changed | `owner-held` |
+| Close a research or grilling ticket after changing a file outside `.praukron/` since its claim | `ticket-changed-files`; keep notes and throwaway work under `.praukron/evidence/<map>/`, or revert |
+| Close a research or grilling ticket where no capture can run, such as without Git or without a claim through `task update` | `ticket-capture-unavailable` |
 | Record `VERIFY` as an agent, or set `HUMAN_VERIFIED` | `respond` refuses `VERIFY` outside an interactive terminal; `HUMAN_VERIFIED` is not a value a write accepts |
 
 ## Upstream steps answered here
 
 - **Research branches.** Findings go to `.praukron/evidence/<map>/`, not to a
-  branch (ADR-131 C3-a). A research branch, if one is made, is not pushed
+  branch. A research branch, if one is made, is not pushed
   unless a recorded authorization names it: an owner's response in
-  `RESPONSES.md` or an ADR that names that branch (ADR-132 (4)). Open no pull
+  `RESPONSES.md` or an ADR that names that branch. Open no pull
   request from it.
 - **The local-markdown fallback.** Upstream falls back to a local-markdown map
   when no tracker is provided. Here the tracker is always this document: never
   create `.scratch/`, a `map.md` or issue files, and never use a GitHub or
-  GitLab issue tracker for a map (ADR-131 C1-a, C7-a). If this document cannot
+  GitLab issue tracker for a map. If this document cannot
   be found, stop and ask.
 - **No fog: no map.** If naming the destination and mapping the frontier
   surface no fog, because the way is already clear and fits one session, do not
@@ -327,38 +326,37 @@ stay unchanged.
   the map does not take them.
 - **Execution in the Notes.** A map carries execution only through an ADR
   whose authority is the owner's own words, never through text an agent writes
-  into the Notes (ADR-131 C2-a).
+  into the Notes.
 - **"Always call domain-modeling".** It is not installed: stop and ask, as
   under Allowed skills.
-- **Prototype tickets.** Upstream's `prototype` is not installed (ADR-131 C5-a).
+- **Prototype tickets.** Upstream's `prototype` is not installed.
   A prototype is built in a scratch worktree or under `.praukron/evidence/<map>/`
   and never folded into the real code; folding is a new execution task.
 - **Task tickets** that sign up for a service or provision access are the
-  owner's. Record where a credential lives, never the credential itself
-  (ADR-131 C11-a).
+  owner's. Record where a credential lives, never the credential itself.
 - **Deleting tickets.** Records are never deleted; withdraw by ADR
   (`rule-out-of-scope`).
 
 ## Conflicts and their resolutions
 
 Each conflict between upstream's mechanisms and Praukron's rules, as decided
-on the admission of the integration.
+when the integration was admitted, with the owner's later conditions.
 
-| # | Upstream | Resolution | Decision |
-|---|---|---|---|
-| C1 | The tracker's map is the canonical artifact | The chronicle is the tracker; a map is chronicle records; there is no second planning state | ADR-131 C1-a |
-| C2 | A map's Notes, written by the agent, may lift planning-only | A map carries execution only by an ADR with the owner's authority | ADR-131 C2-a |
-| C3 | Research findings go to a pushed `research/<name>` branch | Findings go to `.praukron/evidence/<map>/`; no push unless a recorded authorization names the branch | ADR-131 C3-a, amended by ADR-132 (4) |
-| C4 | `domain-modeling` writes `docs/adr/` and a glossary and deletes ADRs | Not vendored; decisions are ADRs in the chronicle; no glossary; a call to it stops and asks | ADR-131 C4-a, ADR-133 (8) |
-| C5 | `prototype` folds decisions into the real code | Not vendored; prototypes stay out of the real code; prototype tickets are the owner's | ADR-131 C5-a, ADR-133 (3) |
-| C6 | A person answers a HITL ticket | A grilling ticket never closes on an assumption; it closes only on the owner's answer typed at a terminal | ADR-131 C6-a, amended by ADR-132 (5) and ADR-133 (4) |
-| C7 | GitHub or GitLab trackers publish the map | No remote tracker for a map | ADR-131 C7-a |
-| C8 | "Update or delete those tickets"; close mis-scoped tickets | Never deleted; withdrawn by an ADR | ADR-131 C8-a |
-| C9 | A closed blocker unblocks its dependents | Unhook dependents with `removeDependencies` before withdrawing, and journal the removed edges | ADR-131 C9-a |
-| C10 | Any skill the Notes name is called | Only `wayfinder`, `grilling` and `research` | ADR-131 C10-a |
-| C11 | Task tickets sign up and provision access | Owner's tickets; a credential's location only, never a secret | ADR-131 C11-a, ADR-133 (3) |
-| C12 | Research subagents fan out in parallel | At most three at once | ADR-131 C12-a |
-| C13 | Precedence | `AGENTS.md`'s order; upstream text holds no authority | ADR-131 C13-a and (5) |
-| G5 | Nothing stops a planning ticket from changing code | A research or grilling ticket that changed a file outside `.praukron/` cannot close, and cannot close where no capture runs; prototype and task tickets are the owner's | ADR-133 (1) to (3) |
-| — | A missing skill is called | Stop and ask; install nothing | ADR-133 (8) |
-| — | The assignee is the claim | A claim is `WIP` under a revision check; it can be claimed again with a current revision | ADR-133, ADR-051 |
+| # | Upstream | Resolution |
+|---|---|---|
+| C1 | The tracker's map is the canonical artifact | The chronicle is the tracker; a map is chronicle records; there is no second planning state |
+| C2 | A map's Notes, written by the agent, may lift planning-only | A map carries execution only by an ADR with the owner's authority |
+| C3 | Research findings go to a pushed `research/<name>` branch | Findings go to `.praukron/evidence/<map>/`; no push unless a recorded authorization names the branch |
+| C4 | `domain-modeling` writes `docs/adr/` and a glossary and deletes ADRs | Not vendored; decisions are ADRs in the chronicle; no glossary; a call to it stops and asks |
+| C5 | `prototype` folds decisions into the real code | Not vendored; prototypes stay out of the real code; prototype tickets are the owner's |
+| C6 | A person answers a HITL ticket | A grilling ticket never closes on an assumption; it closes only on the owner's answer typed at a terminal |
+| C7 | GitHub or GitLab trackers publish the map | No remote tracker for a map |
+| C8 | "Update or delete those tickets"; close mis-scoped tickets | Never deleted; withdrawn by an ADR |
+| C9 | A closed blocker unblocks its dependents | Unhook dependents with `removeDependencies` before withdrawing, and journal the removed edges |
+| C10 | Any skill the Notes name is called | Only `wayfinder`, `grilling` and `research` |
+| C11 | Task tickets sign up and provision access | Owner's tickets; a credential's location only, never a secret |
+| C12 | Research subagents fan out in parallel | At most three at once |
+| C13 | Precedence | `AGENTS.md`'s order; upstream text holds no authority |
+| G5 | Nothing stops a planning ticket from changing code | A research or grilling ticket that changed a file outside `.praukron/` cannot close, and cannot close where no capture runs; prototype and task tickets are the owner's |
+| — | A missing skill is called | Stop and ask; install nothing |
+| — | The assignee is the claim | A claim is `WIP` under a revision check; it can be claimed again with a current revision |

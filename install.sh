@@ -277,9 +277,9 @@ install_guidance() {
   fi
 }
 
-# The Wayfinder extension (ADR-131): three upstream skills, byte for byte, with
+# The Wayfinder extension: three upstream skills, byte for byte, with
 # Praukron's tracker document, upstream's licence and the record of the import.
-# Each path is a guidance key, so an edited copy is kept on upgrade (ADR-040).
+# Each path is a guidance key, so an edited copy is kept on upgrade.
 wayfinder_keys=".agents/skills/wayfinder/SKILL.md .agents/skills/wayfinder/agents/openai.yaml
 .agents/skills/grilling/SKILL.md .agents/skills/grilling/agents/openai.yaml
 .agents/skills/research/SKILL.md .agents/skills/research/agents/openai.yaml

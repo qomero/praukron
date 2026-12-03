@@ -588,3 +588,9 @@ class TestTrackerDocument(unittest.TestCase):
             self.assertIn(f"`{code}`", self.text)
         for conflict in range(1, 14):
             self.assertIn(f"| C{conflict} |", self.text)
+
+    def test_installed_text_carries_no_decision_or_response_number(self) -> None:
+        # Installed into other projects, where such a number would name their own record, or none.
+        for path in (TRACKER, ROOT / "templates/wayfinder/agent-skills.md"):
+            with self.subTest(path=path.name):
+                self.assertIsNone(re.search(r"\b(R|ADR)-\d+", path.read_text(encoding="utf-8")))

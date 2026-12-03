@@ -1782,7 +1782,7 @@ guidance that was edited is kept byte for byte with the new version staged
 under `.praukron/upgrade/` for review (ADR-040). The Praukron block in
 `AGENTS.md` is treated the same way, and text around it is never touched.
 
-One extension is installed only on request (ADR-131). `--with-wayfinder`
+One extension is installed only on request. `--with-wayfinder`
 installs three upstream skills, `wayfinder`, `grilling` and `research`, kept
 byte-identical at a pinned commit in `vendor/wayfinder/`, into
 `.agents/skills/`; Praukron's tracker document, upstream's licence and the
