@@ -12,6 +12,7 @@ allow_downgrade=${PRAUKRON_ALLOW_DOWNGRADE:-${PROKRON_ALLOW_DOWNGRADE:-0}}
 wayfinder=
 upgraded=
 staged=
+own_skills=
 
 # Everything Praukron installs lives in one directory (ADR-024). The only paths
 # written outside it are the ones an agent host reads by fixed address, and the
@@ -279,18 +280,25 @@ install_guidance() {
 
 # The Wayfinder extension: three upstream skills, byte for byte, with
 # Praukron's tracker document, upstream's licence and the record of the import.
-# Each path is a guidance key, so an edited copy is kept on upgrade.
+# Each path is a guidance key, so an edited copy is kept on upgrade. Each
+# SKILL.md is installed twice: under .agents/skills/ for hosts that read that
+# directory, and under .claude/skills/, where Claude Code reads skills.
 wayfinder_keys=".agents/skills/wayfinder/SKILL.md .agents/skills/wayfinder/agents/openai.yaml
 .agents/skills/grilling/SKILL.md .agents/skills/grilling/agents/openai.yaml
 .agents/skills/research/SKILL.md .agents/skills/research/agents/openai.yaml
+.claude/skills/wayfinder/SKILL.md .claude/skills/grilling/SKILL.md .claude/skills/research/SKILL.md
 $home/wayfinder/LICENSE $home/wayfinder/UPSTREAM.md $home/wayfinder/TRACKER.md"
 wayfinder_dirs=".agents/skills/wayfinder/agents .agents/skills/wayfinder .agents/skills/grilling/agents
-.agents/skills/grilling .agents/skills/research/agents .agents/skills/research $home/wayfinder"
+.agents/skills/grilling .agents/skills/research/agents .agents/skills/research
+.claude/skills/wayfinder .claude/skills/grilling .claude/skills/research $home/wayfinder"
 wayfinder_source() {
   case $1 in
     .agents/skills/wayfinder/*) printf '%s' "$source_dir/vendor/wayfinder/skills/engineering/wayfinder/${1#.agents/skills/wayfinder/}" ;;
     .agents/skills/grilling/*) printf '%s' "$source_dir/vendor/wayfinder/skills/productivity/grilling/${1#.agents/skills/grilling/}" ;;
     .agents/skills/research/*) printf '%s' "$source_dir/vendor/wayfinder/skills/engineering/research/${1#.agents/skills/research/}" ;;
+    .claude/skills/wayfinder/*) printf '%s' "$source_dir/vendor/wayfinder/skills/engineering/wayfinder/${1#.claude/skills/wayfinder/}" ;;
+    .claude/skills/grilling/*) printf '%s' "$source_dir/vendor/wayfinder/skills/productivity/grilling/${1#.claude/skills/grilling/}" ;;
+    .claude/skills/research/*) printf '%s' "$source_dir/vendor/wayfinder/skills/engineering/research/${1#.claude/skills/research/}" ;;
     */TRACKER.md) printf '%s' "$source_dir/templates/wayfinder/TRACKER.md" ;;
     *) printf '%s' "$source_dir/vendor/wayfinder/${1##*/}" ;;
   esac
@@ -318,7 +326,7 @@ if [ "$wayfinder" = without-wayfinder ]; then
     exit 1
   fi
 elif [ "$wayfinder" = with-wayfinder ]; then
-  for path in $wayfinder_dirs; do
+  for path in .claude/skills $wayfinder_dirs; do
     if [ -L "$target/$path" ] || { [ -e "$target/$path" ] && [ ! -d "$target/$path" ]; }; then
       echo "Cannot install into linked or non-directory path: $target/$path" >&2
       exit 1
@@ -394,6 +402,20 @@ install_guidance "$source_dir/.agents/skills/praukron/SKILL.md" \
   ".agents/skills/praukron/SKILL.md"
 if [ "$wayfinder" = with-wayfinder ]; then
   for key in $wayfinder_keys; do
+    case $key in
+      .claude/skills/*)
+        # A skill of the same name that this installer never wrote is the
+        # project's own: keep it, stage the extension's copy, and say so.
+        if [ -f "$target/$key" ] && [ ! -L "$target/$key" ] && [ -z "$(previous_sum "$key")" ] &&
+          ! cmp -s "$(wayfinder_source "$key")" "$target/$key"; then
+          mkdir -p "$(dirname "$target/$home/upgrade/$key")"
+          cp "$(wayfinder_source "$key")" "$target/$home/upgrade/$key"
+          own_skills="$own_skills  $key
+"
+          continue
+        fi
+        ;;
+    esac
     install_guidance "$(wayfinder_source "$key")" "$key"
   done
 elif [ "$wayfinder" = without-wayfinder ]; then
@@ -704,6 +726,9 @@ elif [ "$refreshed" = failed ]; then
 fi
 if [ -n "$upgraded" ]; then
   printf 'Guidance upgraded, unedited since the last install:\n%s\n' "$upgraded"
+fi
+if [ -n "$own_skills" ]; then
+  printf 'Skills kept because this installer did not write them; the Wayfinder version is beside each in %s/upgrade/:\n%s\n' "$home" "$own_skills"
 fi
 if [ -n "$staged" ]; then
   printf 'Guidance kept because it was edited; the new version is beside it in %s/upgrade/:\n%s' "$home" "$staged"
