@@ -18,6 +18,7 @@ import shutil
 import subprocess
 import tempfile
 import time
+import unicodedata
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
@@ -204,6 +205,12 @@ def _entry(number: int, item: Item, by: str, date: str, via: str, delegated=None
             f"- Via: {via}\n{extra}\n{quoted}\n")
 
 
+def _breaks(value: str, allowed: str = "") -> bool:
+    """Whether a value holds a character a reader could take as a line break, or any
+    other control character: str.splitlines() and the parser split on more than LF."""
+    return any(unicodedata.category(c) in ("Cc", "Zl", "Zp") and c not in allowed for c in value)
+
+
 def _check(project, items: list[Item], verify: bool, delegate: str | None = None,
            date: str | None = None) -> dict:
     """Refuse what may not be recorded; returns the grant each delegated VERIFY rests on."""
@@ -274,8 +281,16 @@ def append(root: Path, items: list[Item], via: str = "cli", date: str | None = N
     confirmation that closes a grilling ticket (TYPED_VIA)."""
     if not items:
         raise RespondError("nothing to record")
-    if "\n" in via or "\r" in via:
-        raise RespondError("--via must be one line")
+    for name, value in (("--via", via), ("--delegate", delegate), ("--date", date)):
+        if value is not None and _breaks(value):
+            raise RespondError(f"{name} must be one line without control characters")
+    for item in items:
+        if _breaks(item.target) or _breaks(item.action):
+            raise RespondError("a target and an action are one line without control characters")
+        # A CRLF ends a line as LF does when the file is read; nothing else may end one.
+        if _breaks(item.text.replace("\r\n", "\n"), allowed="\n\t"):
+            raise RespondError(f"the response to {item.target.strip()} holds a control character or a line "
+                               "break other than a newline; nothing was recorded")
     if " ".join(via.split()).lower() == TYPED_VIA and not (typed and delegate is None):
         raise RespondError(f"Via '{TYPED_VIA}' is recorded only by `praukron respond <task> GUIDE --confirm` "
                            "at a terminal, never relayed or piped")

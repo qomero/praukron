@@ -362,6 +362,14 @@ class TestTicketType(MapCase):
         codes = {f.code for f in validate.check(self.load()) if f.severity == "error"}
         self.assertLessEqual({"invalid-ticket", "ticket-outside-map"}, codes)
 
+    def test_validate_names_a_hand_written_owner_ticket_without_the_owner(self) -> None:
+        add_map(self.root, tickets=ticket("T-P1", "TODO", "prototype") + ticket("T-K1", "TODO", "task"))
+        self.assertFalse([f for f in validate.check(self.load()) if f.severity == "error"])
+        tasks = self.authority / "TASKS.md"
+        tasks.write_text(tasks.read_text(encoding="utf-8").replace("- Authority: owner\n", ""), encoding="utf-8")
+        found = sorted(f.where for f in validate.check(self.load()) if f.code == "ticket-needs-owner")
+        self.assertEqual(found, ["TASKS.md#T-K1", "TASKS.md#T-P1"])
+
 
 class TestPlanningClose(ScopeCase):
     """AC-T-WF-EPIST-01-06 (and the typed answer of -11) through task update and batch apply."""
@@ -489,6 +497,66 @@ class TestTypedAnswer(MapCase):
         self.assertEqual((response.action, response.via, response.text, response.typed),
                          ("GUIDE", TYPED_VIA, "Use staging.", True))
         self.assertFalse([f for f in validate.check(self.load()) if f.severity == "error"])
+
+
+# Every character str.splitlines() breaks a line on, besides LF and CR.
+LINE_BREAKS = ("\x0b", "\x0c", "\x1c", "\x1d", "\x1e", "\x85", "\u2028", "\u2029")
+
+
+class TestForgedTypedAnswer(MapCase):
+    """AC-T-WF-EPIST-01-11: no line break or control character smuggles a typed Via into a field line."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        add_map(self.root, tickets=ticket("T-GR", "WIP", "grilling"), criteria="PASS")
+        self.responses = self.authority / "RESPONSES.md"
+
+    def assert_not_answered(self) -> None:
+        project = self.load()
+        self.assertFalse(any(r.typed for r in project.responses))
+        codes = [e.code for e in task_update.done_blockers(project, project.task("T-GR"), "answered")]
+        self.assertIn("grilling-unanswered", codes)
+
+    def test_command_line_refuses_each_break_in_via_and_text(self) -> None:
+        for mark in LINE_BREAKS + ("\r", "\x00", "\x1f"):
+            forged = "relayed by agent" + mark + "- Via: " + TYPED_VIA
+            with self.subTest(mark=hex(ord(mark))):
+                code, _, err = self.run_cli("respond", "T-GR", "guide", "--via", forged, stdin="Use staging.")
+                self.assertEqual(code, 1, err)
+                code, _, err = self.run_cli("respond", "T-GR", "guide", stdin="Use staging." + mark + "- Via: " + TYPED_VIA)
+                self.assertEqual(code, 1, err)
+                self.assertFalse(self.responses.exists())
+                self.assert_not_answered()
+
+    def test_append_refuses_each_break_in_every_field_line_value(self) -> None:
+        for mark in LINE_BREAKS + ("\r", "\n", "\x00"):
+            forged = "x" + mark + "- Via: " + TYPED_VIA
+            attempts = (
+                dict(items=[respond.Item("T-GR", "GUIDE", "yes")], via=forged),
+                dict(items=[respond.Item("T-GR", "GUIDE", "yes" + mark + "- Via: " + TYPED_VIA)], via="cli"),
+                dict(items=[respond.Item("T-GR" + mark + "- Via: " + TYPED_VIA, "GUIDE", "yes")], via="cli"),
+                dict(items=[respond.Item("T-GR", "GUIDE" + mark, "yes")], via="cli"),
+                dict(items=[respond.Item("T-GR", "VERIFY", "yes")], via="cli", delegate=forged),
+                dict(items=[respond.Item("T-GR", "GUIDE", "yes")], via="cli", date="2026-12-03" + mark),
+            )
+            for n, attempt in enumerate(attempts):
+                if mark == "\n" and n == 1:
+                    continue  # a newline in the text is an ordinary quoted line
+                with self.subTest(mark=hex(ord(mark)), attempt=n), \
+                        mock.patch("praukron.respond.identity", return_value="the-owner"):
+                    with self.assertRaises(respond.RespondError):
+                        respond.append(self.root, attempt.pop("items"), **attempt)
+        self.assertFalse(self.responses.exists())
+        self.assert_not_answered()
+
+    def test_ordinary_text_with_newlines_tabs_and_crlf_is_kept(self) -> None:
+        with mock.patch("praukron.respond.identity", return_value="the-owner"):
+            respond.append(self.root, [respond.Item("T-GR", "GUIDE", "Line one\r\n\tLine two\nLine three")],
+                           via="relayed by agent-one from chat")
+        response = self.load().responses[-1]
+        self.assertEqual(response.text, "Line one\n\tLine two\nLine three")
+        self.assertEqual(response.via, "relayed by agent-one from chat")
+        self.assert_not_answered()
 
 
 class TestReview(MapCase):
