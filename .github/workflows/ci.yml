@@ -40,6 +40,33 @@ jobs:
       - name: Installer suite
         run: sh tests/install.sh
 
+  # Probe: the same two suites on Windows, under Git Bash, for one Python.
+  tests-windows:
+    name: tests · windows-latest · python 3.12
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Environment
+        run: |
+          python --version
+          command -v sh bash git python
+          git config --show-origin --get core.autocrlf || true
+
+      - name: Unit suite
+        run: python -m unittest discover -s tests
+
+      - name: Installer suite
+        if: ${{ !cancelled() }}
+        run: sh tests/install.sh
+
   runtime-boundary:
     name: no network, no dependencies
     runs-on: ubuntu-latest
