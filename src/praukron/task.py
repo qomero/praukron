@@ -70,7 +70,7 @@ def add(root: Path, payload: dict, *, dry_run: bool = False) -> dict:
                 if payload["ticket"] in OWNER_TICKETS and payload.get("authority") != "owner":
                     raise mutate.WriteError(
                         "ticket-needs-owner", f"a {payload['ticket']} ticket may change the repository, so only "
-                        "the owner closes it; include authority owner", "authority")
+                        "the owner closes it", "authority")
             for dependency in payload["dependencies"]:
                 if dependency not in {t.id for t in project.tasks}:
                     raise mutate.WriteError("unknown-dependency", f"no task named {dependency}", "dependencies")

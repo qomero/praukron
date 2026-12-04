@@ -230,8 +230,10 @@ def apply(root: Path, payload: dict, *, dry_run: bool = False) -> dict:
                     result = operation.handler(root, body)
                     if not result["ok"]:
                         error = result["error"]
+                        # The message already ends with the operation's next step; do not add it again.
                         raise mutate.WriteError(error["code"], error["message"], error.get("field"),
-                                                {k: v for k, v in error.items() if k not in ("code", "message", "field")})
+                                                {k: v for k, v in error.items() if k not in ("code", "message", "field")},
+                                                step="")
                     # Closure must not erase a failure present before this batch.
                     # Use the original project even after intermediate criterion resets.
                     if name == "task update" and body.get("set", {}).get("status") == "DONE":

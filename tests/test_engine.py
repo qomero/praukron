@@ -450,6 +450,14 @@ class TestExistingCommandsUnchanged(unittest.TestCase):
         self.assertEqual(set(action.choices) - COMMANDS_4_0_0, {"engine", "why", "authority", "module"})
         self.assertEqual(COMMANDS_4_0_0 - set(action.choices), set())
 
+    def test_the_engine_summary_lists_every_engine_subcommand(self) -> None:
+        commands = next(a for a in cli.build_parser()._actions if a.dest == "command")
+        summary = next(a.help for a in commands._choices_actions if a.dest == "engine")
+        engine_parser = commands.choices["engine"]
+        actions = next(a for a in engine_parser._actions if a.dest == "action")
+        listed = summary.split(":", 1)[1].split("(", 1)[0]
+        self.assertEqual([name.strip() for name in listed.split(",")], list(actions.choices))
+
     def test_output_and_exit_status_do_not_depend_on_a_library(self) -> None:
         def junk_in_the_repository(root: Path) -> None:
             tag = engine.platform_tag() or "linux-x86_64"

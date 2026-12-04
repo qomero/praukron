@@ -27,9 +27,12 @@ class WriteError(Exception):
     """A structured write was refused."""
 
     def __init__(self, code: str, message: str, field: str | None = None,
-                 details: dict | None = None):
+                 details: dict | None = None, *, step: str | None = None):
         super().__init__(message)
         self.code, self.field, self.details = code, field, details or {}
+        # The next step to append; None looks it up by code, "" appends none
+        # (a message relayed from another refusal already carries its step).
+        self.step = step
 
 
 FAILED_ACCEPTANCE_GUIDANCE = (
@@ -215,10 +218,17 @@ NEXT_STEP = {
     "dependency-cycle": "leave that dependency out; the cycle names the path that would close",
     "dependencies-frozen": "dependencies change only while the task is TODO; record a new task for new ground",
     "ticket-outside-map": "use a module marked Map: wayfinder, or leave out ticket",
-    "ticket-needs-owner": "add authority owner; a prototype or task ticket is closed only by the owner",
+    "ticket-needs-owner": "include authority owner",
     "grilling-unanswered": "ask the owner to answer at a terminal with `praukron respond <task> GUIDE --confirm`, then retry",
     "ticket-changed-files": "revert the named files, or move the change to a prototype or task ticket, then retry",
     "ticket-capture-unavailable": "claim the ticket with task update in a Git work tree so its close can be captured",
+}
+
+# A next step that differs for one operation, keyed by operation then code.
+NEXT_STEP_BY_OPERATION = {
+    "module.update": {
+        "empty-set": "set at least one of notes (Notes) or notYetSpecified (Not yet specified)",
+    },
 }
 
 
@@ -276,7 +286,10 @@ def _nested_path(schema: dict, name: str) -> str | None:
 
 
 def refusal(operation: str, error: WriteError) -> dict:
-    step = NEXT_STEP.get(error.code)
+    if error.step is not None:
+        step = error.step
+    else:
+        step = NEXT_STEP_BY_OPERATION.get(operation, {}).get(error.code, NEXT_STEP.get(error.code))
     detail = {"code": error.code, "message": f"{error}; {step}" if step else str(error)}
     if error.field is not None:
         detail["field"] = error.field

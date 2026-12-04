@@ -49,7 +49,8 @@ unless you pass `--allow-downgrade`.
 
 After a downgrade every record is kept as it was, but the generated views are
 still the newer release's, and the older tool refuses to overwrite them. The
-installer says the views could not be refreshed; write them again on purpose:
+installer says a newer release wrote the views and gives the command that
+writes them again with this release:
 
 ```sh
 praukron compile --force && praukron graph --force && praukron dashboard --force
@@ -1085,7 +1086,7 @@ the same way. A `prototype` or `task` ticket may change the repository, so
 without `"authority":"owner"` it is refused:
 
 ```text
-{"ok":false,"operation":"task.add","error":{"code":"ticket-needs-owner","message":"a prototype ticket may change the repository, so only the owner closes it; include authority owner; add authority owner; a prototype or task ticket is closed only by the owner","field":"authority"},"written":false}
+{"ok":false,"operation":"task.add","error":{"code":"ticket-needs-owner","message":"a prototype ticket may change the repository, so only the owner closes it; include authority owner","field":"authority"},"written":false}
 ```
 
 With `"authority":"owner"` it is written, and so is `T-EXPORT-04`, a `task`
@@ -1175,7 +1176,7 @@ refused and nothing was written:
 ```
 
 ```text
-{"ok":false,"operation":"batch.apply","error":{"code":"ticket-changed-files","message":"T-EXPORT-01 is a research ticket and changed files outside .praukron/ since its claim: src/sample.csv; revert them or move the work to a prototype or task ticket; nothing was written; revert the named files, or move the change to a prototype or task ticket, then retry; revert the named files, or move the change to a prototype or task ticket, then retry","field":"status","files":["src/sample.csv"],"index":1,"op":"task update"},"written":false}
+{"ok":false,"operation":"batch.apply","error":{"code":"ticket-changed-files","message":"T-EXPORT-01 is a research ticket and changed files outside .praukron/ since its claim: src/sample.csv; revert them or move the work to a prototype or task ticket; nothing was written; revert the named files, or move the change to a prototype or task ticket, then retry","field":"status","files":["src/sample.csv"],"index":1,"op":"task update"},"written":false}
 ```
 
 Keep notes and throwaway work under `.praukron/evidence/<map>/`. With the file
@@ -1275,7 +1276,7 @@ target, `--confirm` asks for the answer at once, without the two checks.
 Until that answer exists, the close of a grilling ticket is refused:
 
 ```text
-{"ok":false,"operation":"batch.apply","error":{"code":"grilling-unanswered","message":"T-EXPORT-02 is a grilling ticket: it closes only on the owner's answer, typed and confirmed at a terminal with `praukron respond T-EXPORT-02 GUIDE --confirm`; a relayed or piped response does not count; ask the owner to answer at a terminal with `praukron respond <task> GUIDE --confirm`, then retry; ask the owner to answer at a terminal with `praukron respond <task> GUIDE --confirm`, then retry","field":"status","index":1,"op":"task update"},"written":false}
+{"ok":false,"operation":"batch.apply","error":{"code":"grilling-unanswered","message":"T-EXPORT-02 is a grilling ticket: it closes only on the owner's answer, typed and confirmed at a terminal with `praukron respond T-EXPORT-02 GUIDE --confirm`; a relayed or piped response does not count; ask the owner to answer at a terminal with `praukron respond <task> GUIDE --confirm`, then retry","field":"status","index":1,"op":"task update"},"written":false}
 ```
 
 `respond` refuses that `Via` from every other path, so a relayed, piped or

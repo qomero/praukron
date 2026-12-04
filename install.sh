@@ -553,15 +553,20 @@ fi
 # fresh install, where compiled state still appears only after compiling.
 refreshed=
 if [ -d "$target/$home/compiled" ] && grep -q '^## T-' "$target/$chronicle/TASKS.md" 2>/dev/null; then
-  if (
+  if refresh_errors=$(
     cd "$target" \
-      && "$home/praukron" compile >/dev/null 2>&1 \
-      && "$home/praukron" graph >/dev/null 2>&1 \
-      && "$home/praukron" dashboard >/dev/null 2>&1
+      && "$home/praukron" compile 2>&1 >/dev/null \
+      && "$home/praukron" graph 2>&1 >/dev/null \
+      && "$home/praukron" dashboard 2>&1 >/dev/null
   ); then
     refreshed=done
   else
-    refreshed=failed
+    # A downgrade leaves views a newer release wrote; this runtime refuses to
+    # overwrite them without --force, and validate has nothing to report.
+    case $refresh_errors in
+      *"Refusing to overwrite views written by praukron"*) refreshed=newer ;;
+      *) refreshed=failed ;;
+    esac
   fi
 fi
 
@@ -801,6 +806,11 @@ elif [ "$refreshed" = failed ]; then
   printf 'version'"'"'s. Your records are untouched. Fix what `%s/praukron validate`\n' "$home"
   printf 'reports, then run:\n'
   printf '  %s/praukron compile && %s/praukron graph && %s/praukron dashboard\n\n' "$home" "$home" "$home"
+elif [ "$refreshed" = newer ]; then
+  printf 'Generated views were not refreshed: a newer release of Praukron wrote\n'
+  printf 'them, and this older one does not overwrite them unless forced. Your\n'
+  printf 'records are untouched. To rewrite the views with this release, run:\n'
+  printf '  %s/praukron compile --force && %s/praukron graph --force && %s/praukron dashboard --force\n\n' "$home" "$home" "$home"
 fi
 if [ -n "$upgraded" ]; then
   printf 'Guidance upgraded, unedited since the last install:\n%s\n' "$upgraded"
