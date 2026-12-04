@@ -114,13 +114,13 @@ source.
 
 Recognize these workflows:
 
-- `/praukron-init [new|existing]` → `.praukron/commands/praukron-init.md`
-- `/praukron-work [task]` → `.praukron/commands/praukron-work.md`
-- `/praukron-decide` → `.praukron/commands/praukron-decide.md`
-- `/praukron-checkpoint` → `.praukron/commands/praukron-checkpoint.md`
-- `/praukron-resume` → `.praukron/commands/praukron-resume.md`
-- `/praukron-coordinate` → `.praukron/commands/praukron-coordinate.md` (when you run other agents)
-- `/praukron-baseline` → `.praukron/commands/praukron-baseline.md` (only when the owner asks)
+- `/pkr-init [new|existing]` → `.praukron/commands/pkr-init.md`
+- `/pkr-work [task]` → `.praukron/commands/pkr-work.md`
+- `/pkr-decide` → `.praukron/commands/pkr-decide.md`
+- `/pkr-checkpoint` → `.praukron/commands/pkr-checkpoint.md`
+- `/pkr-resume` → `.praukron/commands/pkr-resume.md`
+- `/pkr-coordinate` → `.praukron/commands/pkr-coordinate.md` (when you run other agents)
+- `/pkr-baseline` → `.praukron/commands/pkr-baseline.md` (only when the owner asks)
 
 Maintain the chronicle automatically; do not wait for a Praukron command. Before
 starting newly requested work, create or claim its task, give it one `Module:`
@@ -202,8 +202,8 @@ Your preference is not an acceptance criterion.
 
 ## Coordinator
 
-When one agent or person runs others, follow `/praukron-coordinate` →
-`.praukron/commands/praukron-coordinate.md`: it keeps how work is run in
+When one agent or person runs others, follow `/pkr-coordinate` →
+`.praukron/commands/pkr-coordinate.md`: it keeps how work is run in
 `COORDINATION.md`.
 
 ## Disagreement

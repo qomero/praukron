@@ -1,7 +1,7 @@
-# /praukron-baseline
+# /pkr-baseline
 
 Run this workflow only when the project owner explicitly asks for it. It is
-never part of `/praukron-init`, and an agent never starts it on its own. It
+never part of `/pkr-init`, and an agent never starts it on its own. It
 captures decisions an existing codebase already depends on, so later work is
 checked against them rather than contradicting them.
 

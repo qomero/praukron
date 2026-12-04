@@ -1,4 +1,4 @@
-# /praukron-checkpoint
+# /pkr-checkpoint
 
 Prepare the chronicle for another person or agent:
 

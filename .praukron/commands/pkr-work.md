@@ -1,4 +1,4 @@
-# /praukron-work
+# /pkr-work
 
 Run `.praukron/praukron status` for the current position, or read
 `.praukron/chronicle/README.md` and the compiled views if the tool is

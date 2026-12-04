@@ -83,10 +83,30 @@ done
 rm -rf "$fixture/first-compile"
 
 for command in init work decide checkpoint resume coordinate baseline; do
-  test -f "$fixture/.praukron/commands/praukron-$command.md"
-  test -f "$fixture/.claude/commands/praukron-$command.md"
-  test -f "$fixture/.opencode/commands/praukron-$command.md"
+  test -f "$fixture/.praukron/commands/pkr-$command.md"
+  test -f "$fixture/.claude/commands/pkr-$command.md"
+  test -f "$fixture/.opencode/commands/pkr-$command.md"
 done
+# The workflows are pkr-<name>: nothing is installed under the old names, and
+# no installed guidance tells anyone to type or read one.
+old_names='praukron-\(init\|work\|decide\|checkpoint\|resume\|coordinate\|baseline\)'
+for dir in .praukron/commands .claude/commands .opencode/commands; do
+  if ls "$fixture/$dir" | grep -q "^$old_names\.md\$"; then
+    echo "a workflow was installed under its old name in $dir" >&2
+    exit 1
+  fi
+done
+if grep -rn "$old_names" "$fixture/AGENTS.md" "$fixture/CLAUDE.md" "$fixture/.praukron/commands" \
+    "$fixture/.claude" "$fixture/.opencode" "$fixture/.agents" "$fixture/.praukron/chronicle" \
+    "$fixture/output"; then
+  echo "installed guidance still names a workflow by its old name" >&2
+  exit 1
+fi
+for command in init work decide checkpoint resume coordinate baseline; do
+  grep -Fq "\`/pkr-$command" "$fixture/AGENTS.md"
+done
+grep -Fq '`/pkr-resume`' "$fixture/CLAUDE.md"
+grep -Fq '.praukron/commands/pkr-<argument>.md' "$fixture/.agents/skills/praukron/SKILL.md"
 # Initialization records nothing about the past on its own; the baseline is a
 # separate workflow the owner has to ask for (ADR-037).
 if ls "$fixture/.praukron/chronicle/ADR/"ADR-*.md >/dev/null 2>&1; then
@@ -94,14 +114,14 @@ if ls "$fixture/.praukron/chronicle/ADR/"ADR-*.md >/dev/null 2>&1; then
   exit 1
 fi
 grep -Fq 'only when the project owner explicitly asks' \
-  "$fixture/.praukron/commands/praukron-baseline.md"
-grep -Fq 'initialization never runs it' "$fixture/.praukron/commands/praukron-init.md"
-grep -Fq '/praukron-baseline' "$fixture/AGENTS.md"
+  "$fixture/.praukron/commands/pkr-baseline.md"
+grep -Fq 'initialization never runs it' "$fixture/.praukron/commands/pkr-init.md"
+grep -Fq '/pkr-baseline' "$fixture/AGENTS.md"
 grep -Fq 'baseline' "$fixture/.agents/skills/praukron/SKILL.md"
-grep -Fq '.praukron/commands/praukron-baseline.md' "$fixture/.claude/commands/praukron-baseline.md"
+grep -Fq '.praukron/commands/pkr-baseline.md' "$fixture/.claude/commands/pkr-baseline.md"
 grep -Fq 'Origin: RECONSTRUCTED' "$fixture/.praukron/chronicle/ADR/README.md"
 # A host command file must name a document that was actually installed.
-grep -Fq '.praukron/commands/praukron-work.md' "$fixture/.claude/commands/praukron-work.md"
+grep -Fq '.praukron/commands/pkr-work.md' "$fixture/.claude/commands/pkr-work.md"
 grep -Fq '# Keep agent rules' "$fixture/AGENTS.md"
 grep -Fq '# Keep Claude rules' "$fixture/CLAUDE.md"
 # Both entry files make the index the first project-context read (ADR-047).
@@ -123,19 +143,19 @@ grep -Fq 'Exit authority' "$fixture/.praukron/chronicle/PHASES.md"
 # project is shown it exists without being made to fill it (ADR-030).
 grep -Eq '^Project:' "$fixture/.praukron/chronicle/PHASES.md"
 grep -Fq '$praukron init existing' "$fixture/output"
-grep -Fq '/praukron-init existing' "$fixture/output"
-grep -Fq '.praukron/commands/praukron-init.md in existing mode' "$fixture/output"
+grep -Fq '/pkr-init existing' "$fixture/output"
+grep -Fq '.praukron/commands/pkr-init.md in existing mode' "$fixture/output"
 
-grep -Fq '$ARGUMENTS' "$fixture/.opencode/commands/praukron-decide.md"
+grep -Fq '$ARGUMENTS' "$fixture/.opencode/commands/pkr-decide.md"
 
 # Both entry modes must preserve every record and customized instruction.
 for file in README PHASES TASKS ACCEPTANCE INTENT HANDOFF JOURNAL; do
   printf '\nKEEP %s\n' "$file" >> "$fixture/.praukron/chronicle/$file.md"
 done
 printf '\nKEEP ADR\n' >> "$fixture/.praukron/chronicle/ADR/README.md"
-printf '\nCUSTOM\n' >> "$fixture/.praukron/commands/praukron-work.md"
+printf '\nCUSTOM\n' >> "$fixture/.praukron/commands/pkr-work.md"
 cp -R "$fixture/.praukron/chronicle" "$fixture/saved"
-cp "$fixture/.praukron/commands/praukron-work.md" "$fixture/saved-work"
+cp "$fixture/.praukron/commands/pkr-work.md" "$fixture/saved-work"
 cp "$fixture/AGENTS.md" "$fixture/saved-agents"
 cp "$fixture/CLAUDE.md" "$fixture/saved-claude"
 for mode in existing new; do
@@ -144,12 +164,12 @@ for mode in existing new; do
     cmp "$fixture/saved/$file.md" "$fixture/.praukron/chronicle/$file.md"
   done
   cmp "$fixture/saved/ADR/README.md" "$fixture/.praukron/chronicle/ADR/README.md"
-  cmp "$fixture/saved-work" "$fixture/.praukron/commands/praukron-work.md"
+  cmp "$fixture/saved-work" "$fixture/.praukron/commands/pkr-work.md"
   cmp "$fixture/saved-agents" "$fixture/AGENTS.md"
   cmp "$fixture/saved-claude" "$fixture/CLAUDE.md"
   grep -Fq 'Guidance kept because it was edited' "$fixture/output"
-  grep -Fq '.praukron/commands/praukron-work.md' "$fixture/output"
-  test -f "$fixture/.praukron/upgrade/.praukron/commands/praukron-work.md"
+  grep -Fq '.praukron/commands/pkr-work.md' "$fixture/output"
+  test -f "$fixture/.praukron/upgrade/.praukron/commands/pkr-work.md"
   grep -Fq '$praukron resume' "$fixture/output"
 done
 test "$(grep -Fc '<!-- project-praukron:start -->' "$fixture/AGENTS.md")" -eq 1
@@ -161,8 +181,8 @@ make_source() {
   # $1: a copy of this source whose guidance says something new.
   mkdir -p "$1"
   (cd "$root" && tar -cf - --exclude ./.git .) | (cd "$1" && tar -xf -)
-  for file in "$1"/.praukron/commands/praukron-*.md "$1"/.claude/commands/praukron-*.md \
-    "$1"/.opencode/commands/praukron-*.md "$1/.agents/skills/praukron/SKILL.md" \
+  for file in "$1"/.praukron/commands/pkr-*.md "$1"/.claude/commands/pkr-*.md \
+    "$1"/.opencode/commands/pkr-*.md "$1/.agents/skills/praukron/SKILL.md" \
     "$1/templates/chronicle/README.md"; do
     printf '\nNEW GUIDANCE %s\n' "$2" >> "$file"
   done
@@ -187,19 +207,19 @@ printf '# Before\n' > "$guide/AGENTS.md"
 test -f "$guide/.praukron/runtime/GUIDANCE"
 printf '\n# After\n' >> "$guide/AGENTS.md"
 printf '\n## T-001: Real work\n- Status: TODO\n- Phase: P-NONE\n- Validation: UNTESTED\n- Dependencies: none\n- AC: AC-T-001\n- Evidence:\n- Governed by: none\n' >> "$guide/.praukron/chronicle/TASKS.md"
-printf '\nCUSTOM WORK\n' >> "$guide/.praukron/commands/praukron-work.md"
-cp "$guide/.praukron/commands/praukron-work.md" "$fixture/custom-work"
+printf '\nCUSTOM WORK\n' >> "$guide/.praukron/commands/pkr-work.md"
+cp "$guide/.praukron/commands/pkr-work.md" "$fixture/custom-work"
 outside_block "$guide/AGENTS.md" > "$fixture/outside-before"
 records_of "$guide" > "$fixture/records-before"
 make_source "$fixture/source-two" two
 "$fixture/source-two/install.sh" "$guide" --no-link > "$guide/output"
 # Unedited guidance is replaced, and named.
 for command in init decide checkpoint resume coordinate baseline; do
-  cmp "$fixture/source-two/.praukron/commands/praukron-$command.md" "$guide/.praukron/commands/praukron-$command.md"
+  cmp "$fixture/source-two/.praukron/commands/pkr-$command.md" "$guide/.praukron/commands/pkr-$command.md"
 done
 for command in init work decide checkpoint resume coordinate baseline; do
-  cmp "$fixture/source-two/.claude/commands/praukron-$command.md" "$guide/.claude/commands/praukron-$command.md"
-  cmp "$fixture/source-two/.opencode/commands/praukron-$command.md" "$guide/.opencode/commands/praukron-$command.md"
+  cmp "$fixture/source-two/.claude/commands/pkr-$command.md" "$guide/.claude/commands/pkr-$command.md"
+  cmp "$fixture/source-two/.opencode/commands/pkr-$command.md" "$guide/.opencode/commands/pkr-$command.md"
 done
 cmp "$fixture/source-two/.agents/skills/praukron/SKILL.md" "$guide/.agents/skills/praukron/SKILL.md"
 cmp "$fixture/source-two/templates/chronicle/README.md" "$guide/.praukron/chronicle/README.md"
@@ -208,14 +228,14 @@ grep -Fq 'NEW CLAUDE two' "$guide/CLAUDE.md"
 grep -Fq 'CLAUDE.md (Praukron block)' "$guide/output"
 test "$(grep -Fc '<!-- project-praukron:start -->' "$guide/AGENTS.md")" -eq 1
 grep -Fq 'Guidance upgraded' "$guide/output"
-grep -Fq '.claude/commands/praukron-init.md' "$guide/output"
+grep -Fq '.claude/commands/pkr-init.md' "$guide/output"
 grep -Fq 'AGENTS.md (Praukron block)' "$guide/output"
 # Only the block moved; the project's own rules around it did not.
 outside_block "$guide/AGENTS.md" | cmp "$fixture/outside-before" -
 # Edited guidance stays exactly as it was, with the new version beside it.
-cmp "$fixture/custom-work" "$guide/.praukron/commands/praukron-work.md"
-cmp "$fixture/source-two/.praukron/commands/praukron-work.md" \
-  "$guide/.praukron/upgrade/.praukron/commands/praukron-work.md"
+cmp "$fixture/custom-work" "$guide/.praukron/commands/pkr-work.md"
+cmp "$fixture/source-two/.praukron/commands/pkr-work.md" \
+  "$guide/.praukron/upgrade/.praukron/commands/pkr-work.md"
 grep -Fq 'Guidance kept because it was edited' "$guide/output"
 records_of "$guide" | cmp "$fixture/records-before" -
 
@@ -227,17 +247,17 @@ make_source "$fixture/source-three" three
 "$fixture/source-three/install.sh" "$guide" --no-link > "$guide/output"
 cmp "$fixture/custom-agents" "$guide/AGENTS.md"
 cmp "$fixture/source-three/AGENTS.md" "$guide/.praukron/upgrade/AGENTS.md"
-grep -Fq 'NEW GUIDANCE three' "$guide/.praukron/commands/praukron-init.md"
+grep -Fq 'NEW GUIDANCE three' "$guide/.praukron/commands/pkr-init.md"
 records_of "$guide" | cmp "$fixture/records-before" -
 
 # With no record of what was installed, a difference can only mean an edit.
 rm "$guide/.praukron/runtime/GUIDANCE"
-cp "$guide/.praukron/commands/praukron-init.md" "$fixture/unrecorded-init"
+cp "$guide/.praukron/commands/pkr-init.md" "$fixture/unrecorded-init"
 make_source "$fixture/source-four" four
 "$fixture/source-four/install.sh" "$guide" --no-link > "$guide/output"
-cmp "$fixture/unrecorded-init" "$guide/.praukron/commands/praukron-init.md"
-cmp "$fixture/source-four/.praukron/commands/praukron-init.md" \
-  "$guide/.praukron/upgrade/.praukron/commands/praukron-init.md"
+cmp "$fixture/unrecorded-init" "$guide/.praukron/commands/pkr-init.md"
+cmp "$fixture/source-four/.praukron/commands/pkr-init.md" \
+  "$guide/.praukron/upgrade/.praukron/commands/pkr-init.md"
 records_of "$guide" | cmp "$fixture/records-before" -
 
 # An older runtime does not replace a newer one unless asked to.
@@ -422,8 +442,8 @@ test -f "$legacy2/prokron/TASKS.md"
 # A relocation moves records; it never rewrites them.
 cmp "$fixture/saved-v02-tasks" "$legacy2/.praukron/chronicle/TASKS.md"
 test -f "$legacy2/.praukron/chronicle/ADR/ADR-001.md"
-grep -Fq 'CUSTOM WORK' "$legacy2/.praukron/commands/praukron-work.md"
-grep -Fq '.praukron/commands/praukron-work.md' "$legacy2/.claude/commands/prokron-work.md"
+grep -Fq 'CUSTOM WORK' "$legacy2/.praukron/commands/pkr-work.md"
+grep -Fq '.praukron/commands/pkr-work.md' "$legacy2/.claude/commands/prokron-work.md"
 test ! -e "$legacy2/prokron"
 test ! -e "$legacy2/commands"
 test ! -e "$legacy2/bin"
@@ -580,7 +600,7 @@ mkdir -p "$older"
 (cd "$root" && tar -cf - --exclude ./.git .) | (cd "$older" && tar -xf -)
 awk '/^Files and symbols: on create/ { skip = 1 } skip && /^$/ { skip = 0; next } !skip' \
   "$root/AGENTS.md" > "$older/AGENTS.md"
-for file in .praukron/commands/praukron-work.md .praukron/commands/praukron-checkpoint.md \
+for file in .praukron/commands/pkr-work.md .praukron/commands/pkr-checkpoint.md \
     .agents/skills/praukron/SKILL.md templates/chronicle/README.md; do
   grep -Ev 'ref add|ref set|refs|symbolsUnresolved|scope capture|capture`|Python symbols' \
     "$root/$file" > "$older/$file"
@@ -589,24 +609,24 @@ cmp "$root/install.sh" "$older/install.sh"
 refs="$fixture/refs-project"
 mkdir -p "$refs"
 "$older/install.sh" "$refs" --no-link >/dev/null
-if grep -Fq 'ref add' "$refs/AGENTS.md" "$refs/.praukron/commands/praukron-work.md"; then
+if grep -Fq 'ref add' "$refs/AGENTS.md" "$refs/.praukron/commands/pkr-work.md"; then
   echo "the earlier guidance already names ref add" >&2
   exit 1
 fi
 printf '\n## T-001: Real work\n- Status: DONE\n- Phase: P-NONE\n- Validation: SYNTHETIC\n- Dependencies: none\n- AC: AC-T-001\n- Evidence: recorded\n- Governed by: none\n' >> "$refs/.praukron/chronicle/TASKS.md"
 printf '\n## AC-T-001 — Real work\n\n- `AC-T-001-01` — It exists. `INSPECTION` · `PASS`\n  - Evidence: it does.\n' >> "$refs/.praukron/chronicle/ACCEPTANCE.md"
-printf '\nMY OWN CHECKPOINT RULE\n' >> "$refs/.praukron/commands/praukron-checkpoint.md"
-cp "$refs/.praukron/commands/praukron-checkpoint.md" "$fixture/custom-checkpoint"
+printf '\nMY OWN CHECKPOINT RULE\n' >> "$refs/.praukron/commands/pkr-checkpoint.md"
+cp "$refs/.praukron/commands/pkr-checkpoint.md" "$fixture/custom-checkpoint"
 "$root/install.sh" "$refs" --no-link > "$refs/output"
-for file in .praukron/commands/praukron-work.md .agents/skills/praukron/SKILL.md; do
+for file in .praukron/commands/pkr-work.md .agents/skills/praukron/SKILL.md; do
   cmp "$root/$file" "$refs/$file"
 done
 cmp "$root/templates/chronicle/README.md" "$refs/.praukron/chronicle/README.md"
 awk '/<!-- project-praukron:start -->/,/<!-- project-praukron:end -->/' "$root/AGENTS.md" > "$fixture/block-new"
 awk '/<!-- project-praukron:start -->/,/<!-- project-praukron:end -->/' "$refs/AGENTS.md" | cmp "$fixture/block-new" -
-cmp "$fixture/custom-checkpoint" "$refs/.praukron/commands/praukron-checkpoint.md"
-cmp "$root/.praukron/commands/praukron-checkpoint.md" \
-  "$refs/.praukron/upgrade/.praukron/commands/praukron-checkpoint.md"
+cmp "$fixture/custom-checkpoint" "$refs/.praukron/commands/pkr-checkpoint.md"
+cmp "$root/.praukron/commands/pkr-checkpoint.md" \
+  "$refs/.praukron/upgrade/.praukron/commands/pkr-checkpoint.md"
 grep -Fq 'Guidance kept because it was edited' "$refs/output"
 (cd "$refs" && .praukron/praukron validate >/dev/null && .praukron/praukron refs T-001 > "$refs/refs-output")
 grep -Fq '0 references' "$refs/refs-output"
@@ -674,5 +694,79 @@ cp "$kept/AGENTS.md" "$fixture/kept-own-pointer"
 "$root/install.sh" existing "$kept" --no-link --without-wayfinder > "$kept/output"
 cmp "$fixture/kept-own-pointer" "$kept/AGENTS.md" || {
   echo "removing the extension changed an edited pointer" >&2; exit 1; }
+
+# A project installed from 4.3.0 has its workflows under their old names,
+# praukron-<name>. Installing this head over it replaces each one nobody edited
+# with its pkr-<name> file, keeps an edited one with the new version staged
+# beside it, leaves the chronicle byte for byte as it was, and a second run
+# changes nothing.
+if [ -e "$root/.git" ]; then
+  git -C "$root" rev-parse -q --verify 'v4.3.0^{commit}' >/dev/null || {
+    echo "tag v4.3.0 is missing; fetch the tags (git fetch --tags) to test the upgrade from it" >&2
+    exit 1
+  }
+  release="$fixture/release-4.3.0"
+  git -C "$root" worktree add -q --detach "$release" v4.3.0
+  upgrade="$fixture/from-4.3.0"
+  mkdir -p "$upgrade"
+  "$release/install.sh" existing "$upgrade" --no-link >/dev/null
+  git -C "$root" worktree remove --force "$release"
+  for command in init work decide checkpoint resume coordinate baseline; do
+    test -f "$upgrade/.praukron/commands/praukron-$command.md"
+    test -f "$upgrade/.claude/commands/praukron-$command.md"
+    test -f "$upgrade/.opencode/commands/praukron-$command.md"
+  done
+  printf '\n## T-001: Real work\n- Status: DONE\n- Phase: P-NONE\n- Validation: SYNTHETIC\n- Dependencies: none\n- AC: AC-T-001\n- Evidence: recorded\n- Governed by: none\n' >> "$upgrade/.praukron/chronicle/TASKS.md"
+  printf '\n## AC-T-001 — Real work\n\n- `AC-T-001-01` — It exists. `INSPECTION` · `PASS`\n  - Evidence: it does.\n' >> "$upgrade/.praukron/chronicle/ACCEPTANCE.md"
+  cp "$upgrade/.praukron/commands/praukron-work.md" "$fixture/pristine-work"
+  printf '\nMY OWN WORK RULE\n' >> "$upgrade/.praukron/commands/praukron-work.md"
+  printf '\nMY OWN DECIDE ENTRY\n' >> "$upgrade/.claude/commands/praukron-decide.md"
+  cp "$upgrade/.praukron/commands/praukron-work.md" "$fixture/old-work"
+  cp "$upgrade/.claude/commands/praukron-decide.md" "$fixture/old-decide"
+  chronicle_of() { (cd "$1/.praukron/chronicle" && find . -type f -exec cksum {} + | LC_ALL=C sort); }
+  validation_of() { (cd "$1" && .praukron/praukron validate 2>&1 | grep -E '^ *(ERROR|error)' | LC_ALL=C sort) || true; }
+  chronicle_of "$upgrade" > "$fixture/upgrade-chronicle"
+  validation_of "$upgrade" > "$fixture/upgrade-errors-before"
+  "$root/install.sh" existing "$upgrade" --no-link > "$upgrade/output"
+  for command in init work decide checkpoint resume coordinate baseline; do
+    cmp "$root/.praukron/commands/pkr-$command.md" "$upgrade/.praukron/commands/pkr-$command.md"
+    cmp "$root/.claude/commands/pkr-$command.md" "$upgrade/.claude/commands/pkr-$command.md"
+    cmp "$root/.opencode/commands/pkr-$command.md" "$upgrade/.opencode/commands/pkr-$command.md"
+    test ! -e "$upgrade/.opencode/commands/praukron-$command.md"
+    [ "$command" = decide ] || test ! -e "$upgrade/.claude/commands/praukron-$command.md"
+    [ "$command" = work ] || test ! -e "$upgrade/.praukron/commands/praukron-$command.md"
+  done
+  grep -Fq 'Guidance upgraded, unedited since the last install' "$upgrade/output"
+  grep -Fq '.claude/commands/praukron-init.md, replaced by .claude/commands/pkr-init.md' "$upgrade/output"
+  # An edited old file is the project's: kept as it was, the new one beside it.
+  cmp "$fixture/old-work" "$upgrade/.praukron/commands/praukron-work.md"
+  cmp "$fixture/old-decide" "$upgrade/.claude/commands/praukron-decide.md"
+  cmp "$root/.praukron/commands/pkr-work.md" "$upgrade/.praukron/upgrade/.praukron/commands/praukron-work.md"
+  cmp "$root/.claude/commands/pkr-decide.md" "$upgrade/.praukron/upgrade/.claude/commands/praukron-decide.md"
+  grep -Fq 'Guidance kept because it was edited' "$upgrade/output"
+  grep -Fxq '  .praukron/commands/praukron-work.md' "$upgrade/output"
+  grep -Fxq '  .claude/commands/praukron-decide.md' "$upgrade/output"
+  grep -Fq '/pkr-resume' "$upgrade/output"
+  chronicle_of "$upgrade" | cmp "$fixture/upgrade-chronicle" - || {
+    echo "upgrading from 4.3.0 changed the chronicle" >&2; exit 1; }
+  validation_of "$upgrade" | cmp "$fixture/upgrade-errors-before" - || {
+    echo "upgrading from 4.3.0 added a validation error" >&2; exit 1; }
+  (cd "$upgrade" && .praukron/praukron validate >/dev/null)
+  snapshot "$upgrade" > "$fixture/upgrade-first"
+  cp "$upgrade/output" "$fixture/upgrade-first-output"
+  "$root/install.sh" existing "$upgrade" --no-link > "$upgrade/output"
+  snapshot "$upgrade" | cmp "$fixture/upgrade-first" - || {
+    echo "a second install after the 4.3.0 upgrade changed files" >&2; exit 1; }
+  grep -Fq 'Guidance upgraded' "$upgrade/output" && {
+    echo "a second install upgraded guidance again" >&2; exit 1; }
+  grep -Fxq '  .praukron/commands/praukron-work.md' "$upgrade/output"
+  # Once the edited file is restored to what 4.3.0 installed, it goes too.
+  cp "$fixture/pristine-work" "$upgrade/.praukron/commands/praukron-work.md"
+  "$root/install.sh" existing "$upgrade" --no-link > "$upgrade/output"
+  test ! -e "$upgrade/.praukron/commands/praukron-work.md"
+  grep -Fq '.praukron/commands/praukron-work.md, replaced by .praukron/commands/pkr-work.md' "$upgrade/output"
+else
+  echo 'installer smoke: no Git checkout, the upgrade from 4.3.0 was not tested' >&2
+fi
 
 echo 'installer smoke: pass'

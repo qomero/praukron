@@ -1,4 +1,4 @@
-# /praukron-init
+# /pkr-init
 
 Create `.praukron/chronicle/` with `README.md`, `THESIS.md`, `PHASES.md`, `MODULES.md`,
 `TASKS.md`, `ACCEPTANCE.md`,
@@ -7,7 +7,7 @@ Create `.praukron/chronicle/` with `README.md`, `THESIS.md`, `PHASES.md`, `MODUL
 for compiled views.
 
 If the chronicle already contains tasks, decisions, intent, or journal entries,
-preserve them all and follow `.praukron/commands/praukron-resume.md`. Neither `new` nor
+preserve them all and follow `.praukron/commands/pkr-resume.md`. Neither `new` nor
 `existing` resets a chronicle. Add only missing files; never replace populated
 records with empty templates. The entry modes below apply only to a fresh,
 empty chronicle.
@@ -25,7 +25,7 @@ is stated, and otherwise leave `THESIS.md` for the owner; leave modules, tasks,
 and history empty. Record only work and
 decisions made from this session onward. Do not inspect the repository to invent
 a historical chronicle. If the owner wants the decisions the code already
-depends on recorded, they can ask for `.praukron/commands/praukron-baseline.md`
+depends on recorded, they can ask for `.praukron/commands/pkr-baseline.md`
 separately; initialization never runs it.
 
 In either mode, offer the owner one optional step: the assumption policy

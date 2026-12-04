@@ -1,4 +1,4 @@
-# /praukron-coordinate
+# /pkr-coordinate
 
 When one agent or person runs others, keep how work is run in
 `.praukron/chronicle/COORDINATION.md`, never only in a session (ADR-075):

@@ -1,4 +1,4 @@
-# /praukron-resume
+# /pkr-resume
 
 Recover the project from the chronicle alone. Start with
 `.praukron/chronicle/INDEX.md` (run `.praukron/praukron compile` if it is

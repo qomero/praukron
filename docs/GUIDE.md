@@ -118,7 +118,7 @@ When a coordinator runs the work, each packet also carries the task's brief and
 the conventions it rests on from `COORDINATION.md`, filtered to the role
 (ADR-075). The coordinator's own rules — what it records there, and how it
 starts and briefs other agents — are in
-`.praukron/commands/praukron-coordinate.md` (`/praukron-coordinate`);
+`.praukron/commands/pkr-coordinate.md` (`/pkr-coordinate`);
 `AGENTS.md` keeps a short pointer to them.
 
 Emits the intent, phase, task, dependencies and whether they are met, the
@@ -1972,19 +1972,19 @@ These are prompts, not code. Each one is a Markdown file in
 
 | Purpose | Claude Code / OpenCode | Codex | Anything else |
 |---|---|---|---|
-| Initialize | `/praukron-init [new\|existing]` | `$praukron init [new\|existing]` | Read `AGENTS.md`, follow `.praukron/commands/praukron-init.md` |
-| Start or continue a task | `/praukron-work [task]` | `$praukron work [task]` | `praukron-work.md` |
-| Record or change a decision | `/praukron-decide [decision]` | `$praukron decide [decision]` | `praukron-decide.md` |
-| Save a handoff | `/praukron-checkpoint` | `$praukron checkpoint` | `praukron-checkpoint.md` |
-| Recover current work | `/praukron-resume` | `$praukron resume` | `praukron-resume.md` |
-| Run other agents on the work | `/praukron-coordinate [task]` | `$praukron coordinate [task]` | `praukron-coordinate.md` |
-| Record decisions an existing codebase already depends on | `/praukron-baseline` | `$praukron baseline` | `praukron-baseline.md` |
+| Initialize | `/pkr-init [new\|existing]` | `$praukron init [new\|existing]` | Read `AGENTS.md`, follow `.praukron/commands/pkr-init.md` |
+| Start or continue a task | `/pkr-work [task]` | `$praukron work [task]` | `pkr-work.md` |
+| Record or change a decision | `/pkr-decide [decision]` | `$praukron decide [decision]` | `pkr-decide.md` |
+| Save a handoff | `/pkr-checkpoint` | `$praukron checkpoint` | `pkr-checkpoint.md` |
+| Recover current work | `/pkr-resume` | `$praukron resume` | `pkr-resume.md` |
+| Run other agents on the work | `/pkr-coordinate [task]` | `$praukron coordinate [task]` | `pkr-coordinate.md` |
+| Record decisions an existing codebase already depends on | `/pkr-baseline` | `$praukron baseline` | `pkr-baseline.md` |
 
 **You will not need these most of the time.** The rules installed into
 `AGENTS.md` ask an agent to create the task, write its contract, record a
 decision and keep progress current as part of ordinary work. The commands exist
-for when you want to invoke a step deliberately — most often `/praukron-resume`
-at the start of a session and `/praukron-checkpoint` before you stop.
+for when you want to invoke a step deliberately — most often `/pkr-resume`
+at the start of a session and `/pkr-checkpoint` before you stop.
 
 ---
 
@@ -2036,7 +2036,7 @@ actually needs.
 | Merge conflict in `INTENT.md` or `HANDOFF.md` | Both branches changed current state | Resolve by hand toward the branch whose work is current |
 | `praukron: command not found` | No launcher on `PATH` | `.praukron/praukron …`, or reinstall without `--no-link` |
 | `No .praukron/ in … or any parent directory` | Running outside an installed project | `cd` into it, or install there |
-| `status` reports an empty project | `existing` mode starts empty on purpose | Work normally; it records from now on. To capture decisions the code already depends on, ask for `/praukron-baseline` |
+| `status` reports an empty project | `existing` mode starts empty on purpose | Work normally; it records from now on. To capture decisions the code already depends on, ask for `/pkr-baseline` |
 | The compiler refuses to compile | Validation errors | `praukron validate` names the file and anchor |
 | The diagram is unreadable | It opened fitted, or the library is unreachable | Zoom, drag, hover to trace a chain; offline it falls back to diagram source |
 | Something disagrees with the code | The chronicle records intent, the code records what exists | Reconcile deliberately; do not silently trust either |

@@ -7,5 +7,5 @@ adapts its start for Claude Code.
 Read `.praukron/chronicle/INDEX.md` before anything else in `.praukron/` or the
 codebase, then run `.praukron/praukron context <task>` for the task in hand. Do
 not load the whole chronicle. Explore code only once the project context is
-resolved. `/praukron-resume` follows the same order.
+resolved. `/pkr-resume` follows the same order.
 <!-- project-praukron-claude:end -->

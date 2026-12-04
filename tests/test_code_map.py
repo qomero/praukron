@@ -531,7 +531,7 @@ class TestGuidance(unittest.TestCase):
         return " ".join((self.ROOT / name).read_text(encoding="utf-8").split())
 
     def test_the_workflows_say_to_read_and_record_an_unresolved_edge(self):
-        for name in (".praukron/commands/praukron-work.md", ".agents/skills/praukron/SKILL.md"):
+        for name in (".praukron/commands/pkr-work.md", ".agents/skills/praukron/SKILL.md"):
             with self.subTest(surface=name):
                 body = self.flat(name)
                 self.assertIn("engine map", body)

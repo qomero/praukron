@@ -1,7 +1,7 @@
-# /praukron-decide
+# /pkr-decide
 
 Use this workflow as soon as a material project choice is made, accepted, or
-acted on; do not wait for `/praukron-decide` to be invoked. Append an ADR as its own
+acted on; do not wait for `/pkr-decide` to be invoked. Append an ADR as its own
 file in `.praukron/chronicle/ADR/`, numbered in sequence, with date, authority, context,
 decision, consequences, affected tasks, and any `Supersedes` links. Add it to
 `.praukron/chronicle/ADR/README.md`. Never rewrite an earlier ADR, including its original

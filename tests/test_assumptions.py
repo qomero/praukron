@@ -67,7 +67,7 @@ class TestAssumptionSpecification(unittest.TestCase):
             self.assertIn(row, spec)
 
     def test_init_offers_the_optional_policy_step_on_every_host(self) -> None:
-        text = _flat((ROOT / ".praukron/commands/praukron-init.md").read_text(encoding="utf-8"))
+        text = _flat((ROOT / ".praukron/commands/pkr-init.md").read_text(encoding="utf-8"))
         for group in GROUPS:
             self.assertIn(f"`{group}`", text)
         for rule in ("offer the owner one optional step", "`- Policy: assumptions`",
@@ -75,8 +75,8 @@ class TestAssumptionSpecification(unittest.TestCase):
                      "always stop whatever the answer"):
             with self.subTest(rule=rule):
                 self.assertIn(rule, text)
-        for host in (".claude/commands/praukron-init.md", ".opencode/commands/praukron-init.md"):
-            self.assertIn(".praukron/commands/praukron-init.md", (ROOT / host).read_text(encoding="utf-8"))
+        for host in (".claude/commands/pkr-init.md", ".opencode/commands/pkr-init.md"):
+            self.assertIn(".praukron/commands/pkr-init.md", (ROOT / host).read_text(encoding="utf-8"))
         self.assertIn("`init`", (ROOT / ".agents/skills/praukron/SKILL.md").read_text(encoding="utf-8"))
 
     def test_a_chronicle_without_the_new_files_compiles_as_before(self) -> None:
@@ -115,7 +115,7 @@ class TestAgentGuidance(unittest.TestCase):
                      "Never present an `OPEN` assumption as decided"):
             with self.subTest(rule=rule):
                 self.assertIn(rule, agents)
-        work = _flat((ROOT / ".praukron/commands/praukron-work.md").read_text(encoding="utf-8"))
+        work = _flat((ROOT / ".praukron/commands/pkr-work.md").read_text(encoding="utf-8"))
         for rule in ("read the packet's `policy`", "before relying on it",
                      "in any criterion evidence that rests on it", "`Authority: owner` task",
                      "record the time and channel on that task", "continue other work"):
@@ -123,7 +123,7 @@ class TestAgentGuidance(unittest.TestCase):
                 self.assertIn(rule, work)
 
     def test_checkpoint_reconciles_and_never_edits_owner_text(self) -> None:
-        text = _flat((ROOT / ".praukron/commands/praukron-checkpoint.md").read_text(encoding="utf-8"))
+        text = _flat((ROOT / ".praukron/commands/pkr-checkpoint.md").read_text(encoding="utf-8"))
         for rule in ("Reconcile every owner response", "awaiting reconciliation",
                      "through an Acceptance Change Request", "`Reconciled by`",
                      "Never edit, reorder, or clear an entry in `RESPONSES.md`",
@@ -139,15 +139,15 @@ class TestAgentGuidance(unittest.TestCase):
         for command in ("work", "checkpoint"):
             for host in (".claude", ".opencode"):
                 with self.subTest(host=host, command=command):
-                    self.assertIn(f".praukron/commands/praukron-{command}.md",
-                                  (ROOT / host / "commands" / f"praukron-{command}.md").read_text(encoding="utf-8"))
+                    self.assertIn(f".praukron/commands/pkr-{command}.md",
+                                  (ROOT / host / "commands" / f"pkr-{command}.md").read_text(encoding="utf-8"))
         skill = _flat((ROOT / ".agents/skills/praukron/SKILL.md").read_text(encoding="utf-8"))
         self.assertIn("assumption procedure in `AGENTS.md`", skill)
         self.assertIn("never edit `RESPONSES.md`", skill)
         installer = (ROOT / "install.sh").read_text(encoding="utf-8")
-        for shipped in ('"$source_dir/.praukron/commands/praukron-$command.md"',
-                        '"$source_dir/.claude/commands/praukron-$command.md"',
-                        '"$source_dir/.opencode/commands/praukron-$command.md"',
+        for shipped in ('"$source_dir/.praukron/commands/pkr-$command.md"',
+                        '"$source_dir/.claude/commands/pkr-$command.md"',
+                        '"$source_dir/.opencode/commands/pkr-$command.md"',
                         '"$source_dir/.agents/skills/praukron/SKILL.md"',
                         'install_block AGENTS.md "$source_dir/AGENTS.md"'):
             self.assertIn(shipped, installer)
