@@ -130,7 +130,7 @@ class Documented(unittest.TestCase):
         self.assertIn("instead of editing", text)
 
     def test_agent_commands_tell_agents_to_use_the_writes(self):
-        for name in ("praukron-work.md", "praukron-checkpoint.md"):
+        for name in ("pkr-work.md", "pkr-checkpoint.md"):
             text = self.read(f".praukron/commands/{name}")
             self.assertIn("task update", text, name)
             self.assertIn("instead of editing" if name.endswith("work.md") else "journal append", text, name)

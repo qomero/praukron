@@ -402,13 +402,40 @@ copy_new "$source_dir/templates/chronicle/AUTHORITY.md" "$target/$chronicle/AUTH
 copy_new "$source_dir/templates/chronicle/ADR/README.md" "$target/$chronicle/ADR/README.md"
 install_guidance "$source_dir/templates/chronicle/README.md" "$chronicle/README.md"
 
+# A workflow installed under a name it no longer has. The old file goes when
+# the previous install recorded it and nobody edited it since; otherwise it is
+# kept, and the file that replaces it is staged beside it like any other
+# edited guidance.
+retire_guidance() {
+  # $1 source of the replacing file, $2 the old key, $3 the new key.
+  key=$2
+  target_file="$target/$key"
+  [ -e "$target_file" ] || [ -L "$target_file" ] || return 0
+  was=$(previous_sum "$key")
+  if [ -f "$target_file" ] && [ ! -L "$target_file" ] && [ -n "$was" ] &&
+    [ "$was" = "$(sum_of "$target_file")" ]; then
+    rm -f "$target_file"
+    upgraded="$upgraded  $key, replaced by $3
+"
+  else
+    stage "$1" "$key"
+    [ -z "$was" ] || record "$was" "$key"
+  fi
+}
+
+# The workflows are named pkr-<name>; releases up to 4.3.0 installed them as
+# praukron-<name>.
 for command in init work decide checkpoint resume coordinate baseline; do
-  install_guidance "$source_dir/.praukron/commands/praukron-$command.md" \
-    "$commands/praukron-$command.md"
-  install_guidance "$source_dir/.claude/commands/praukron-$command.md" \
-    ".claude/commands/praukron-$command.md"
-  install_guidance "$source_dir/.opencode/commands/praukron-$command.md" \
-    ".opencode/commands/praukron-$command.md"
+  install_guidance "$source_dir/.praukron/commands/pkr-$command.md" \
+    "$commands/pkr-$command.md"
+  install_guidance "$source_dir/.claude/commands/pkr-$command.md" \
+    ".claude/commands/pkr-$command.md"
+  install_guidance "$source_dir/.opencode/commands/pkr-$command.md" \
+    ".opencode/commands/pkr-$command.md"
+  for dir in "$commands" .claude/commands .opencode/commands; do
+    retire_guidance "$source_dir/$dir/pkr-$command.md" "$dir/praukron-$command.md" \
+      "$dir/pkr-$command.md"
+  done
 done
 install_guidance "$source_dir/.agents/skills/praukron/SKILL.md" \
   ".agents/skills/praukron/SKILL.md"
@@ -825,13 +852,13 @@ fi
 if [ "$had_chronicle" -eq 1 ]; then
   printf 'Existing chronicle preserved. Resume in your agent chat:\n'
   printf '  Codex:       $praukron resume\n'
-  printf '  Claude Code / OpenCode: /praukron-resume\n'
-  printf '  Other:       Read AGENTS.md, then follow %s/praukron-resume.md.\n' "$commands"
+  printf '  Claude Code / OpenCode: /pkr-resume\n'
+  printf '  Other:       Read AGENTS.md, then follow %s/pkr-resume.md.\n' "$commands"
   exit 0
 fi
 printf 'Start in your agent chat:\n'
 printf '  Codex:       $praukron init %s\n' "$mode"
-printf '  Claude Code: /praukron-init %s\n' "$mode"
-printf '  OpenCode:    /praukron-init %s\n' "$mode"
-printf '  Other:       Read AGENTS.md, then follow %s/praukron-init.md in %s mode.\n' \
+printf '  Claude Code: /pkr-init %s\n' "$mode"
+printf '  OpenCode:    /pkr-init %s\n' "$mode"
+printf '  Other:       Read AGENTS.md, then follow %s/pkr-init.md in %s mode.\n' \
   "$commands" "$mode"

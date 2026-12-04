@@ -23,7 +23,7 @@ from test_write_turns import agents_examples  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 START, END = "<!-- project-praukron:start -->", "<!-- project-praukron:end -->"
-COMMAND = ".praukron/commands/praukron-coordinate.md"
+COMMAND = ".praukron/commands/pkr-coordinate.md"
 # The Coordinator section of AGENTS.md as it stood before this task, verbatim.
 COORDINATOR_RULES = """\
 When one agent or person runs others, keep how work is run in
@@ -165,12 +165,12 @@ class TestCoordinatorCommand(unittest.TestCase):
         self.assertIn(COORDINATOR_RULES, command)
         self.assertNotIn("never only in a session", agents)
         pointer = _section(agents, "Coordinator")
-        self.assertIn("`.praukron/commands/praukron-coordinate.md`", pointer)
+        self.assertIn("`.praukron/commands/pkr-coordinate.md`", pointer)
         self.assertLessEqual(len(pointer.strip()), 300)
-        self.assertIn("- `/praukron-coordinate` → `.praukron/commands/praukron-coordinate.md`", agents)
+        self.assertIn("- `/pkr-coordinate` → `.praukron/commands/pkr-coordinate.md`", agents)
         self.assertLess(len(_block(agents).encode()), OLD_BLOCK_BYTES)
         for host in (".claude", ".opencode"):
-            self.assertIn(COMMAND, (ROOT / host / "commands/praukron-coordinate.md").read_text(encoding="utf-8"))
+            self.assertIn(COMMAND, (ROOT / host / "commands/pkr-coordinate.md").read_text(encoding="utf-8"))
 
     def install(self, source: Path, target: Path) -> None:
         shell = shutil.which("sh")
@@ -185,7 +185,7 @@ class TestCoordinatorCommand(unittest.TestCase):
         block = _block(agents)
         self.assertIn(COORDINATOR_RULES, (target / COMMAND).read_text(encoding="utf-8"))
         for host in (".claude", ".opencode"):
-            self.assertTrue((target / host / "commands/praukron-coordinate.md").is_file())
+            self.assertTrue((target / host / "commands/pkr-coordinate.md").is_file())
         self.assertLessEqual(len(_section(block, "Coordinator").strip()), 300)
         self.assertNotIn("never only in a session", block)
         for _, example in agents_examples():
@@ -206,7 +206,7 @@ class TestCoordinatorCommand(unittest.TestCase):
         shutil.copytree(ROOT, old, ignore=shutil.ignore_patterns(".git", "tests", "docs", "__pycache__"))
         agents = (old / "AGENTS.md").read_text(encoding="utf-8")
         agents = agents.replace(_section(agents, "Coordinator"), "\n" + COORDINATOR_RULES + "\n", 1)
-        agents = re.sub(r"(?m)^- `/praukron-coordinate`.*\n", "", agents)
+        agents = re.sub(r"(?m)^- `/pkr-coordinate`.*\n", "", agents)
         # Archiving responses and briefs (T-ARCH-LARGE-01) changed one phrase since.
         agents = agents.replace("ADRs and conventions never move",
                                 "`RESPONSES.md`, `COORDINATION.md` and ADRs never move")
@@ -216,9 +216,11 @@ class TestCoordinatorCommand(unittest.TestCase):
         agents = agents.replace(" A map's research or grilling ticket does not\nclose over a change outside "
                                 "`.praukron/`; a grilling ticket closes only on the\nowner's "
                                 "`respond <task> GUIDE --confirm`.", "")
+        # The workflows were named praukron-<name> then (T-PKR-RENAME-01 renamed them).
+        agents = agents.replace("pkr-", "praukron-")
         (old / "AGENTS.md").write_text(agents, encoding="utf-8")
         self.assertEqual(len(_block(agents).encode()), OLD_BLOCK_BYTES)
-        for path in (COMMAND, ".claude/commands/praukron-coordinate.md", ".opencode/commands/praukron-coordinate.md"):
+        for path in (COMMAND, ".claude/commands/pkr-coordinate.md", ".opencode/commands/pkr-coordinate.md"):
             (old / path).unlink()
         installer = (old / "install.sh").read_text(encoding="utf-8").replace(" coordinate baseline;", " baseline;")
         (old / "install.sh").write_text(installer, encoding="utf-8")
@@ -236,11 +238,12 @@ class TestDocs(unittest.TestCase):
         """AC-T-PACKET-SLIM-01-06."""
         guide = " ".join((ROOT / "docs/GUIDE.md").read_text(encoding="utf-8").split())
         self.assertIn("newest handoff section", guide)
-        self.assertIn("praukron-coordinate.md", guide)
+        self.assertIn("pkr-coordinate.md", guide)
         # The fragment until a release assembles it, then the changelog itself.
         fragments = " ".join(" ".join(p.read_text(encoding="utf-8").split())
                              for p in [*(ROOT / "changelog.d").glob("*.md"), ROOT / "CHANGELOG.md"])
         self.assertIn("newest handoff section", fragments)
+        # Released sections keep the name the workflow had then.
         self.assertIn("praukron-coordinate.md", fragments)
 
 

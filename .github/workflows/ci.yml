@@ -27,6 +27,9 @@ jobs:
             python: "3.9"
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The installer suite upgrades a project installed from a release tag.
+          fetch-depth: 0
 
       - uses: actions/setup-python@v5
         with:

@@ -616,8 +616,8 @@ an older runtime over a newer one.
 | Agent host | Existing project | New project |
 |---|---|---|
 | Codex | `$praukron init existing` | `$praukron init new` |
-| Claude Code / OpenCode | `/praukron-init existing` | `/praukron-init new` |
-| Other capable coding agents | Read `AGENTS.md`, then follow `.praukron/commands/praukron-init.md` in existing mode. | Same instruction, in new mode. |
+| Claude Code / OpenCode | `/pkr-init existing` | `/pkr-init new` |
+| Other capable coding agents | Read `AGENTS.md`, then follow `.praukron/commands/pkr-init.md` in existing mode. | Same instruction, in new mode. |
 
 **New project:** the agent works from your product specification with you to
 derive the initial phases, tasks, dependencies, and contracts.
@@ -905,13 +905,13 @@ Use these when you want to invoke a workflow explicitly.
 
 | Purpose | Claude Code / OpenCode | Codex |
 |---|---|---|
-| Initialize | `/praukron-init [new\|existing]` | `$praukron init [new\|existing]` |
-| Start or continue a task | `/praukron-work [task]` | `$praukron work [task]` |
-| Record or supersede a decision | `/praukron-decide [decision]` | `$praukron decide [decision]` |
-| Save a handoff | `/praukron-checkpoint` | `$praukron checkpoint` |
-| Recover current work | `/praukron-resume` | `$praukron resume` |
-| Run other agents on the work | `/praukron-coordinate [task]` | `$praukron coordinate [task]` |
-| Record decisions an existing codebase already depends on | `/praukron-baseline` | `$praukron baseline` |
+| Initialize | `/pkr-init [new\|existing]` | `$praukron init [new\|existing]` |
+| Start or continue a task | `/pkr-work [task]` | `$praukron work [task]` |
+| Record or supersede a decision | `/pkr-decide [decision]` | `$praukron decide [decision]` |
+| Save a handoff | `/pkr-checkpoint` | `$praukron checkpoint` |
+| Recover current work | `/pkr-resume` | `$praukron resume` |
+| Run other agents on the work | `/pkr-coordinate [task]` | `$praukron coordinate [task]` |
+| Record decisions an existing codebase already depends on | `/pkr-baseline` | `$praukron baseline` |
 
 All workflows also install as portable Markdown prompts in
 `.praukron/commands/`, which any capable agent can follow directly.

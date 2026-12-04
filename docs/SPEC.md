@@ -231,7 +231,7 @@ it, and never presents an `OPEN` assumption as decided.
 **The policy** is per project (ADR-057): the newest `ACCEPTED` ADR carrying
 `Policy: assumptions`, with `Reserved:` (any of `permission`, `security`,
 `external-disclosure`, `legal`, `source-of-truth`, or `none`) and `Notify:`
-(`host` or `none`). `/praukron-init` offers to record it. Without one, all five
+(`host` or `none`). `/pkr-init` offers to record it. Without one, all five
 groups are reserved and `Notify: host` applies. `permission` covers who may
 see, create, change, approve, or delete what; `security` covers
 authentication, secrets and credentials, and exposing a service or data
@@ -1776,7 +1776,7 @@ when work starts, and later sessions maintain the chronicle as part of normal
 work.
 
 A developer may explicitly request a baseline of the decisions the code already
-depends on (ADR-037). It is a separate workflow, `/praukron-baseline`, that
+depends on (ADR-037). It is a separate workflow, `/pkr-baseline`, that
 initialization never runs. It proposes at most ten ADRs, each marked
 `Origin: RECONSTRUCTED` with an `Evidence:` field naming the paths it was
 inferred from, and creates no tasks, journal history, or intent. Proposals are
@@ -1927,13 +1927,13 @@ changes since the last checkpoint; installation tests cannot prove agent complia
 
 The portable workflows are:
 
-- `/praukron-init [new|existing]`
-- `/praukron-work [task]`
-- `/praukron-decide`
-- `/praukron-checkpoint`
-- `/praukron-resume`
-- `/praukron-coordinate [task]` (when one agent or person runs others)
-- `/praukron-baseline` (existing repositories, on request)
+- `/pkr-init [new|existing]`
+- `/pkr-work [task]`
+- `/pkr-decide`
+- `/pkr-checkpoint`
+- `/pkr-resume`
+- `/pkr-coordinate [task]` (when one agent or person runs others)
+- `/pkr-baseline` (existing repositories, on request)
 
 `praukron retrieve`, `praukron refs` and `praukron scope capture` (§2.9), `praukron codegraph` and the structured writes
 (`praukron journal append`, `praukron criterion set`, `praukron task add`,
@@ -2021,7 +2021,7 @@ Run in a disposable project with the host and model you intend to use:
 2. Make an ordinary work request without a Praukron command. Check that a task
    and single intent appear before implementation, with the graph kept in sync.
 3. Make a material choice, then change it. Check that both ADRs remain and the
-   newer one supersedes the earlier one, without requiring `/praukron-decide`.
+   newer one supersedes the earlier one, without requiring `/pkr-decide`.
 4. Pause partway through a task. Check state, intent, and journal for the exact
    stopping point and next action. Try an exposed limit warning if available;
    label any simulated warning as simulated, not proof of quota detection.

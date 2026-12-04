@@ -9,7 +9,7 @@ Everything Praukron owns is inside `.praukron/`. Read
 `.praukron/chronicle/README.md`. Run `.praukron/praukron status` for compiled
 state and `.praukron/praukron validate` after editing authority. Interpret the
 first argument as `init`, `work`, `decide`, `checkpoint`, `resume`, `coordinate`, or `baseline`, then
-follow the matching `.praukron/commands/praukron-<argument>.md` workflow. Pass
+follow the matching `.praukron/commands/pkr-<argument>.md` workflow. Pass
 remaining arguments through:
 `init` receives the entry mode, `work` the requested task, `coordinate` the task
 to coordinate, and `decide` the decision details. Repeated `init` preserves populated records and resumes work. Run `baseline`

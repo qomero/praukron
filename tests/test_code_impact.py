@@ -382,7 +382,7 @@ class TestGuidance(unittest.TestCase):
         agents = flat(block())
         self.assertIn("Before changing existing code, ask `engine impact <task>`.", agents)
         self.assertLessEqual(len(block().encode("utf-8")) - BLOCK_BASE_BYTES, BLOCK_BUDGET)
-        work = flat(read(".praukron/commands/praukron-work.md"))
+        work = flat(read(".praukron/commands/pkr-work.md"))
         self.assertIn("Before you change existing code, run `.praukron/praukron engine impact <task>`", work)
         self.assertIn("not a verdict", work)
         self.assertIn("record your conclusion", work)

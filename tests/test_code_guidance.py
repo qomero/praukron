@@ -30,8 +30,8 @@ def flat(text: str) -> str:
 # Every surface an agent reads for its work, and what each must say.
 SURFACES = {
     "AGENTS.md": block,
-    ".praukron/commands/praukron-work.md": lambda: read(".praukron/commands/praukron-work.md"),
-    ".praukron/commands/praukron-checkpoint.md": lambda: read(".praukron/commands/praukron-checkpoint.md"),
+    ".praukron/commands/pkr-work.md": lambda: read(".praukron/commands/pkr-work.md"),
+    ".praukron/commands/pkr-checkpoint.md": lambda: read(".praukron/commands/pkr-checkpoint.md"),
     ".agents/skills/praukron/SKILL.md": lambda: read(".agents/skills/praukron/SKILL.md"),
     "templates/chronicle/README.md": lambda: read("templates/chronicle/README.md"),
 }
@@ -49,8 +49,8 @@ class FilesAndSymbolsGuidance(unittest.TestCase):
                 self.assertIn("Python symbols", body)
 
     def test_agent_workflows_say_what_the_agent_records_and_when(self):
-        for name in ("AGENTS.md", ".praukron/commands/praukron-work.md",
-                     ".praukron/commands/praukron-checkpoint.md", ".agents/skills/praukron/SKILL.md"):
+        for name in ("AGENTS.md", ".praukron/commands/pkr-work.md",
+                     ".praukron/commands/pkr-checkpoint.md", ".agents/skills/praukron/SKILL.md"):
             with self.subTest(surface=name):
                 body = flat(SURFACES[name]())
                 # The reply's capture member, read and reported when it is skipped.
@@ -59,24 +59,24 @@ class FilesAndSymbolsGuidance(unittest.TestCase):
                 # What the tool cannot know: other languages' symbols, files related without a change.
                 self.assertIn("`symbolsUnresolved`", body)
                 self.assertRegex(body, r"read, verified or documented|reads, verifies or documents")
-        for name in ("AGENTS.md", ".praukron/commands/praukron-work.md", ".agents/skills/praukron/SKILL.md"):
+        for name in ("AGENTS.md", ".praukron/commands/pkr-work.md", ".agents/skills/praukron/SKILL.md"):
             with self.subTest(planned=name):
                 body = flat(SURFACES[name]())
                 self.assertRegex(body, r"planned")
                 self.assertRegex(body, r"create or claim|at the start")
 
     def test_lookup_is_named_where_an_agent_starts_work(self):
-        for name in ("AGENTS.md", ".praukron/commands/praukron-work.md", ".agents/skills/praukron/SKILL.md",
+        for name in ("AGENTS.md", ".praukron/commands/pkr-work.md", ".agents/skills/praukron/SKILL.md",
                      "templates/chronicle/README.md"):
             with self.subTest(surface=name):
                 self.assertIn("praukron refs", flat(SURFACES[name]()))
-        for name in ("AGENTS.md", ".praukron/commands/praukron-work.md"):
+        for name in ("AGENTS.md", ".praukron/commands/pkr-work.md"):
             with self.subTest(packet=name):
                 self.assertIn("references", flat(SURFACES[name]()))
 
     def test_coordinator_capture_of_a_merged_task_is_named(self):
         # The coordinator's rules moved from AGENTS.md to their own workflow (T-PACKET-SLIM-01).
-        surfaces = {"coordinate": lambda: read(".praukron/commands/praukron-coordinate.md"),
+        surfaces = {"coordinate": lambda: read(".praukron/commands/pkr-coordinate.md"),
                     "templates/chronicle/README.md": SURFACES["templates/chronicle/README.md"]}
         for name, text in surfaces.items():
             with self.subTest(surface=name):
@@ -84,7 +84,7 @@ class FilesAndSymbolsGuidance(unittest.TestCase):
 
     def test_a_named_range_is_said_to_be_trusted(self):
         """AC-T-CIL-SCOPE-06-03: both revisions named, and why that range is trusted."""
-        coordinate = flat(read(".praukron/commands/praukron-coordinate.md"))
+        coordinate = flat(read(".praukron/commands/pkr-coordinate.md"))
         self.assertIn("--head <rev>`: naming both revisions vouches for its range", coordinate)
         readme = flat(SURFACES["templates/chronicle/README.md"]())
         self.assertIn("with both revisions named", readme)
@@ -106,8 +106,8 @@ class FilesAndSymbolsGuidance(unittest.TestCase):
         for host in (".claude", ".opencode"):
             for name in ("work", "checkpoint"):
                 with self.subTest(host=host, workflow=name):
-                    self.assertIn(f"Follow `.praukron/commands/praukron-{name}.md`.",
-                                  read(f"{host}/commands/praukron-{name}.md"))
+                    self.assertIn(f"Follow `.praukron/commands/pkr-{name}.md`.",
+                                  read(f"{host}/commands/pkr-{name}.md"))
 
 
 class BlockSize(unittest.TestCase):

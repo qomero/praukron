@@ -39,7 +39,7 @@ When `wayfinder` calls any other skill that is not installed, such as
 proceed, and install nothing**. Do not fetch, download or install a skill, and
 do not call one that is reachable only from a user-wide installation.
 Decisions are recorded only as ADRs in `.praukron/chronicle/ADR/`
-(`/praukron-decide`); there is no glossary file.
+(`/pkr-decide`); there is no glossary file.
 
 ## How a map is charted: discovery, not a plan cut into pieces
 
@@ -214,7 +214,7 @@ batch.
   `.praukron/evidence/<map>/<ticket>.md`, and nowhere else.
 - `grilling`: call `grilling` with the person. Claim the ticket first. Then
   record the recommended answers as an ADR with `Status: PROPOSED` whose
-  `Affects` names the ticket (`/praukron-decide`). Only then ask the owner to
+  `Affects` names the ticket (`/pkr-decide`). Only then ask the owner to
   type the confirmation at a terminal:
   `.praukron/praukron respond <ticket> GUIDE --confirm`. The answer counts only
   when the owner types it at a terminal. The command refuses on a ticket that
@@ -232,7 +232,7 @@ batch.
 EOF
 ```
 
-A material choice in the answer is also an ADR (`/praukron-decide`). Then add
+A material choice in the answer is also an ADR (`/pkr-decide`). Then add
 what the answer surfaced, with the next recipes.
 
 ### add-blocker

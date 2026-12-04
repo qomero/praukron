@@ -327,7 +327,7 @@ def _repoint(text: str) -> str:
     """Name the relocated procedure documents, leaving any other prose alone."""
     return re.sub(
         r"(?<![.\w/])" + re.escape(layout.V02_COMMANDS_DIR) + r"/(?:praukron|prokron)-",
-        f"{layout.COMMANDS_DIR}/praukron-",
+        f"{layout.COMMANDS_DIR}/pkr-",
         text,
     )
 
@@ -415,7 +415,7 @@ def relocate(root: Path) -> Plan:
         target = root / layout.COMMANDS_DIR
         target.mkdir(parents=True, exist_ok=True)
         for path in sorted([*commands.glob("praukron-*.md"), *commands.glob("prokron-*.md")]):
-            destination = target / path.name.replace("prokron-", "praukron-", 1)
+            destination = target / ("pkr-" + path.name.split("-", 1)[1])
             if destination.exists():
                 destination.unlink()
             shutil.move(str(path), str(destination))

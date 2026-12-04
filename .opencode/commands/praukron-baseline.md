@@ -1,5 +1,0 @@
----
-description: Propose ADRs for decisions an existing codebase already depends on
----
-
-Follow `.praukron/commands/praukron-baseline.md`. Use `$ARGUMENTS`, if any, as the area to focus on.

@@ -434,8 +434,11 @@ class TestInstallation(ExtensionCase):
         if old.returncode != 0:
             self.skipTest(f"{BEFORE} is not in this clone (a shallow checkout)")
         current, previous = self.source("current", True), self.source("previous", True)
-        (previous / "install.sh").write_bytes(old.stdout)
         self.assertNotIn(b".claude/skills", old.stdout)
+        # The workflows were renamed pkr-<name> since (T-PKR-RENAME-01); that
+        # installer, given the same names, is the one to compare against.
+        renamed = re.sub(rb"praukron-(\$command|init|resume)\b", rb"pkr-\1", old.stdout)
+        (previous / "install.sh").write_bytes(renamed)
         tree_current, printed_current = self.outputs(current)
         tree_previous, printed_previous = self.outputs(previous)
         self.assertEqual(changed(tree_previous, tree_current), [])
@@ -746,7 +749,7 @@ class TestTrackerDocument(unittest.TestCase):
     def test_a_grilling_ticket_is_claimed_and_proposed_before_the_owner_confirms(self) -> None:
         """AC-T-WF-FIX-02-03."""
         self.assertIn("Claim the ticket first. Then record the recommended answers as an ADR with "
-                      "`Status: PROPOSED` whose `Affects` names the ticket (`/praukron-decide`). Only then ask the "
+                      "`Status: PROPOSED` whose `Affects` names the ticket (`/pkr-decide`). Only then ask the "
                       "owner to type the confirmation at a terminal", self.text)
         self.assertIn("The command refuses on a ticket that is not `WIP` or has no such proposed ADR, and prints the "
                       "proposal to the owner before its prompt.", self.text)

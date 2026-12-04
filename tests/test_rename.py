@@ -65,7 +65,7 @@ class TestRename(unittest.TestCase):
         self.assertEqual((self.root / "AGENTS.md").read_text(encoding="utf-8"), self.guidance)
         self.assertEqual((self.old / "commands/prokron-work.md").read_text(encoding="utf-8"), "CUSTOM WORK\n")
         self.assertTrue((self.root / ".praukron/upgrade/AGENTS.md").is_file())
-        self.assertTrue((self.root / ".praukron/commands/praukron-work.md").is_file())
+        self.assertTrue((self.root / ".praukron/commands/pkr-work.md").is_file())
         # Windows runs the POSIX launcher through Git Bash's sh, as its users do.
         shell = ["sh"] if os.name == "nt" else []
         old_command = subprocess.run([*shell, str(self.old / "prokron"), "--version"],
