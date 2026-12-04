@@ -216,6 +216,8 @@ class TestCoordinatorCommand(unittest.TestCase):
         agents = agents.replace(" A map's research or grilling ticket does not\nclose over a change outside "
                                 "`.praukron/`; a grilling ticket closes only on the\nowner's "
                                 "`respond <task> GUIDE --confirm`.", "")
+        # The workflows were named praukron-<name> then (T-PKR-RENAME-01 renamed them).
+        agents = agents.replace("pkr-", "praukron-")
         (old / "AGENTS.md").write_text(agents, encoding="utf-8")
         self.assertEqual(len(_block(agents).encode()), OLD_BLOCK_BYTES)
         for path in (COMMAND, ".claude/commands/pkr-coordinate.md", ".opencode/commands/pkr-coordinate.md"):
@@ -241,7 +243,8 @@ class TestDocs(unittest.TestCase):
         fragments = " ".join(" ".join(p.read_text(encoding="utf-8").split())
                              for p in [*(ROOT / "changelog.d").glob("*.md"), ROOT / "CHANGELOG.md"])
         self.assertIn("newest handoff section", fragments)
-        self.assertIn("pkr-coordinate.md", fragments)
+        # Released sections keep the name the workflow had then.
+        self.assertIn("praukron-coordinate.md", fragments)
 
 
 if __name__ == "__main__":

@@ -434,8 +434,11 @@ class TestInstallation(ExtensionCase):
         if old.returncode != 0:
             self.skipTest(f"{BEFORE} is not in this clone (a shallow checkout)")
         current, previous = self.source("current", True), self.source("previous", True)
-        (previous / "install.sh").write_bytes(old.stdout)
         self.assertNotIn(b".claude/skills", old.stdout)
+        # The workflows were renamed pkr-<name> since (T-PKR-RENAME-01); that
+        # installer, given the same names, is the one to compare against.
+        renamed = re.sub(rb"praukron-(\$command|init|resume)\b", rb"pkr-\1", old.stdout)
+        (previous / "install.sh").write_bytes(renamed)
         tree_current, printed_current = self.outputs(current)
         tree_previous, printed_previous = self.outputs(previous)
         self.assertEqual(changed(tree_previous, tree_current), [])
