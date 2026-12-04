@@ -34,7 +34,13 @@ Matching a reference to engine nodes, in order (`rule` in each match):
 3. A reference with no symbol matches the file node: rule `file`.
 4. A symbol matches the symbols of that file whose name inside the file
    equals it: the chain of parent names, so a class member is
-   `Class.method` and a nested function `outer.inner`. Rule `name`.
+   `Class.method` and a nested function `outer.inner`. A member the engine
+   stores with no parent but with a container (a Go method's receiver type,
+   a Rust method's `impl` type) is named under that type: `Store.Open`. The
+   type is the one symbol of the file with the container's name, or the
+   container alone when the file holds none; where two symbols of the file
+   carry it, the member keeps its bare name. Its bare name still matches as
+   before. Rule `name`.
 5. Else the engine's own qualification is removed: a symbol written with the
    file's module prefix (`praukron.scope.plan`, the engine's `qname`) or with
    `::` separators (`Type::method`) is read as the name inside the file.
@@ -114,6 +120,9 @@ class Symbol:
     qname: str
     start: int
     end: int
+    # The type the engine names for a member it stores with no parent (a Go
+    # receiver, a Rust `impl` block); None where the store has no such column.
+    container: Optional[str] = None
 
 
 class Index:
@@ -136,6 +145,10 @@ class Index:
             self._conn.close()
             raise IndexUnreadable(f"{path} is not a graph index this Praukron can read: {error}") from error
         self.schema = meta.get("schema")
+        columns = {row[1] for row in self._conn.execute("PRAGMA table_info(symbols)")}
+        container = "s.container" if "container" in columns else "NULL"
+        self._select = ("SELECT s.id, s.file_id, f.path, s.parent_id, s.name, s.kind, s.qname, s.start_line, "
+                        f"s.end_line, {container} FROM symbols s JOIN files f ON f.id = s.file_id ")
         own = [r for r in self.repos if _same(r["root"], root)]
         # An index written on another machine names another root; with one
         # repository in it, that repository is this one.
@@ -143,6 +156,8 @@ class Index:
         self._repo_ids = tuple(r["id"] for r in self.chosen)
         self._symbols: Dict[int, Optional[Symbol]] = {}
         self._chains: Dict[int, str] = {}
+        self._plain: Dict[int, str] = {}
+        self._named: Dict[int, Dict[str, List[Symbol]]] = {}
         self._files: Dict[int, str] = {}
 
     def close(self) -> None:
@@ -173,27 +188,67 @@ class Index:
 
     def symbol(self, symbol_id: int) -> Optional[Symbol]:
         if symbol_id not in self._symbols:
-            row = self._conn.execute(
-                "SELECT s.id, s.file_id, f.path, s.parent_id, s.name, s.kind, s.qname, s.start_line, s.end_line "
-                "FROM symbols s JOIN files f ON f.id = s.file_id WHERE s.id = ?", (symbol_id,)).fetchone()
+            row = self._conn.execute(self._select + "WHERE s.id = ?", (symbol_id,)).fetchone()
             self._symbols[symbol_id] = None if row is None else Symbol(*row)
         return self._symbols[symbol_id]
 
-    def chain(self, symbol: Symbol) -> str:
-        """The name inside the file: the parent names and the symbol's own."""
-        if symbol.id not in self._chains:
+    def plain_chain(self, symbol: Symbol) -> str:
+        """The parent names and the symbol's own, as the engine links them."""
+        if symbol.id not in self._plain:
             names, seen, current = [], set(), symbol
             while current is not None and current.id not in seen:
                 seen.add(current.id)
                 names.append(current.name)
                 current = self.symbol(current.parent) if current.parent is not None else None
-            self._chains[symbol.id] = ".".join(reversed(names))
+            self._plain[symbol.id] = ".".join(reversed(names))
+        return self._plain[symbol.id]
+
+    def chain(self, symbol: Symbol) -> str:
+        """The name inside the file: the parent names and the symbol's own, under
+        the type the engine names as the container of a chain's parentless top."""
+        if symbol.id not in self._chains:
+            self._chains[symbol.id] = self._chain(symbol, set())
         return self._chains[symbol.id]
 
+    def _chain(self, symbol: Symbol, seen: set) -> str:
+        plain = self.plain_chain(symbol)
+        top = symbol
+        while top.parent is not None and top.id not in seen:
+            seen.add(top.id)
+            parent = self.symbol(top.parent)
+            if parent is None:
+                return plain
+            top = parent
+        seen.add(top.id)
+        owner = self._owner(top, seen)
+        return plain if owner is None else f"{owner}.{plain}"
+
+    def _owner(self, top: Symbol, seen: set) -> Optional[str]:
+        """The type a parentless symbol belongs to, by its engine container: the
+        name inside the file of the one symbol in the same file with that name,
+        or the container itself when the file holds none (a Go method declared
+        apart from its type). None when the engine names no container, or when
+        two symbols of the file carry the name: the type is not guessed."""
+        container = (top.container or "").replace("::", ".")
+        parts = container.split(".")
+        if not container or not all(part.isidentifier() for part in parts):
+            return None
+        if top.file_id not in self._named:
+            named: Dict[str, List[Symbol]] = {}
+            for candidate in self.symbols_in(top.file_id):
+                named.setdefault(candidate.name, []).append(candidate)
+            self._named[top.file_id] = named
+        found = [s for s in self._named[top.file_id].get(parts[-1], []) if s.id != top.id]
+        if len(parts) > 1:
+            found = [s for s in found if ("." + self.plain_chain(s)).endswith("." + container)]
+        if not found:
+            return container
+        if len(found) > 1 or found[0].id in seen:
+            return None
+        return self._chain(found[0], seen)
+
     def symbols_in(self, file_id: int) -> List[Symbol]:
-        rows = self._conn.execute(
-            "SELECT s.id, s.file_id, f.path, s.parent_id, s.name, s.kind, s.qname, s.start_line, s.end_line "
-            "FROM symbols s JOIN files f ON f.id = s.file_id WHERE s.file_id = ? ORDER BY s.id", (file_id,))
+        rows = self._conn.execute(self._select + "WHERE s.file_id = ? ORDER BY s.id", (file_id,))
         found = []
         for row in rows:
             symbol = Symbol(*row)
@@ -335,15 +390,26 @@ def match(index: Index, root: Path, path: Optional[str], symbol: Optional[str],
         return {**found, "rule": "file", "nodes": [_file_node(index, file_id)]}
     symbols = index.symbols_in(file_id)
     by_chain: Dict[str, List[Symbol]] = {}
+    # The chain as the engine links it, for a symbol placed under its container
+    # type: what such a symbol matched before, still matched.
+    by_plain: Dict[str, List[Symbol]] = {}
     for candidate in symbols:
-        by_chain.setdefault(index.chain(candidate), []).append(candidate)
-    hits = by_chain.get(symbol)
+        chain = index.chain(candidate)
+        by_chain.setdefault(chain, []).append(candidate)
+        plain = index.plain_chain(candidate)
+        if plain != chain:
+            by_plain.setdefault(plain, []).append(candidate)
+    def lookup(name: str) -> List[Symbol]:
+        group = {s.id: s for s in by_chain.get(name, []) + by_plain.get(name, [])}
+        return [group[key] for key in sorted(group)]
+
+    hits = lookup(symbol)
     rule = "name"
     if not hits:
         bare = symbol.replace("::", ".")
         if module and bare.startswith(module + "."):
             bare = bare[len(module) + 1:]
-        hits, rule = by_chain.get(bare), "qualified"
+        hits, rule = lookup(bare), "qualified"
     if not hits and "." not in symbol:
         ends = [s for chain, group in by_chain.items() if chain.endswith("." + symbol) for s in group]
         if len({index.chain(s) for s in ends}) == 1:
