@@ -980,7 +980,12 @@ a map, and calls `grilling` and `research` for those tickets.
 Everything below was run in a new project installed from a checkout with
 `--no-link`, so each command is written `.praukron/praukron`; with the
 launcher, `praukron` is the same. The ids `ADR-001`, `ADR-002` and `R-1` are
-records of that example project.
+records of that example project. Like any project with a module, it needs a
+thesis first: its `THESIS.md` was given
+`- Statement: A small shop sells to customers who keep their own books.`
+and committed before the map was charted. Without it, `validate` fails with
+`missing-thesis`. Commit ids, and the revisions of a claimed task, differ in
+every project.
 
 #### Installing the extension
 
@@ -1142,7 +1147,7 @@ EOF
 ```
 
 ```text
-{"ok":true,"operation":"task.update","recordId":"T-EXPORT-01","source":"TASKS.md#T-EXPORT-01","revision":"cc0221e750111bea","validation":"passed","written":true,"refreshed":true,"capture":{"status":"recorded","commit":"2f523a988d2a9c341e6ca77bd97d5d4670d598f9"}}
+{"ok":true,"operation":"task.update","recordId":"T-EXPORT-01","source":"TASKS.md#T-EXPORT-01","revision":"1f6b48a8bfeb0b24","validation":"passed","written":true,"refreshed":true,"capture":{"status":"recorded","commit":"abd87f68260980f8c5c2681cd4341529b9d50b24"}}
 ```
 
 The answer is recorded in one batch: the criterion passes, the ticket closes
@@ -1150,7 +1155,7 @@ with the answer as evidence, and the journal says so. Here the payload is in
 `resolve01.json`:
 
 ```json
-{"operations":[{"op":"criterion set","criterion":"AC-T-EXPORT-01-01","state":"PASS","evidence":"Both tools import CSV; one also imports OFX. Findings: .praukron/evidence/M-EXPORT/T-EXPORT-01.md","expectRevision":"abd445279a1b86b9"},{"op":"task update","id":"T-EXPORT-01","expectRevision":"cc0221e750111bea","set":{"status":"DONE","evidence":"Both tools import CSV; one also imports OFX. Findings: .praukron/evidence/M-EXPORT/T-EXPORT-01.md"}},{"op":"journal append","title":"Resolved T-EXPORT-01: Which file formats do our customers' accounting tools import?","body":"Both tools import CSV; one also imports OFX."}]}
+{"operations":[{"op":"criterion set","criterion":"AC-T-EXPORT-01-01","state":"PASS","evidence":"Both tools import CSV; one also imports OFX. Findings: .praukron/evidence/M-EXPORT/T-EXPORT-01.md","expectRevision":"abd445279a1b86b9"},{"op":"task update","id":"T-EXPORT-01","expectRevision":"1f6b48a8bfeb0b24","set":{"status":"DONE","evidence":"Both tools import CSV; one also imports OFX. Findings: .praukron/evidence/M-EXPORT/T-EXPORT-01.md"}},{"op":"journal append","title":"Resolved T-EXPORT-01: Which file formats do our customers' accounting tools import?","body":"Both tools import CSV; one also imports OFX."}]}
 ```
 
 A research or grilling ticket answers a question; it does not change the
@@ -1171,7 +1176,7 @@ removed and the findings written to
 ticket; its reply begins:
 
 ```text
-{"ok":true,"operation":"batch.apply","results":[{"index":0,"op":"criterion set","recordId":"AC-T-EXPORT-01-01","source":"ACCEPTANCE.md#AC-T-EXPORT-01","revision":"6ac431296c89d8f9"},{"index":1,"op":"task update","recordId":"T-EXPORT-01","source":"TASKS.md#T-EXPORT-01","revision":"6d2cc30985ecc38f","capture":{"status":"captured","references":0,"files":0,"symbols":0,"base":"2f523a988d2a9c341e6ca77bd97d5d4670d598f9","head":"2f523a988d2a9c341e6ca77bd97d5d4670d598f9","workingTree":true,"alreadyRecorded":0,"unresolved":0}},
+{"ok":true,"operation":"batch.apply","results":[{"index":0,"op":"criterion set","recordId":"AC-T-EXPORT-01-01","source":"ACCEPTANCE.md#AC-T-EXPORT-01","revision":"6ac431296c89d8f9"},{"index":1,"op":"task update","recordId":"T-EXPORT-01","source":"TASKS.md#T-EXPORT-01","revision":"4b52128b827e4e7f","capture":{"status":"captured","references":0,"files":0,"symbols":0,"base":"abd87f68260980f8c5c2681cd4341529b9d50b24","head":"abd87f68260980f8c5c2681cd4341529b9d50b24","workingTree":true,"alreadyRecorded":0,"unresolved":0}},
 ```
 
 Where no capture can run, for example outside Git or for a ticket not claimed
@@ -1301,7 +1306,7 @@ Unsettled owner responses (1):
   R-1 GUIDE on T-EXPORT-01 (2026-12-04): Check OFX again with the second tool before we decide.
 ```
 
-and the JSON (one line) ends with:
+and the JSON, one line, contains:
 
 ```text
 "responses":[{"id":"R-1","target":"T-EXPORT-01","action":"GUIDE","date":"2026-12-04","text":"Check OFX again with the second tool before we decide."}]
@@ -1340,7 +1345,7 @@ EOF
 ```
 
 ```text
-{"ok":false,"operation":"module.update","error":{"code":"stale-revision","message":"M-EXPORT changed: expected revision 0000000000000000, current 63255c18dfa3ba24; retry with currentRevision","field":"expectRevision","currentRevision":"63255c18dfa3ba24","section":"## M-EXPORT — Customer export\n- Phase: P-NONE\n- Outcome: Customers can download their order history in a file their accounting tool imports.\n- Map: wayfinder\n- Notes: Read the support tickets about exports before charting.\n- Not yet specified: Whether exports run on demand or on a schedule."},"written":false}
+{"ok":false,"operation":"module.update","error":{"code":"stale-revision","message":"M-EXPORT changed: expected revision 0000000000000000, current 63255c18dfa3ba24; retry with currentRevision","field":"expectRevision","currentRevision":"63255c18dfa3ba24","section":"## M-EXPORT \u2014 Customer export\n- Phase: P-NONE\n- Outcome: Customers can download their order history in a file their accounting tool imports.\n- Map: wayfinder\n- Notes: Read the support tickets about exports before charting.\n- Not yet specified: Whether exports run on demand or on a schedule."},"written":false}
 ```
 
 The same payload with `63255c18dfa3ba24` is written:
@@ -1362,7 +1367,7 @@ EOF
 ```
 
 ```text
-{"ok":true,"operation":"journal.append","recordId":"2026-12-04 — Destination of M-EXPORT changed","source":"JOURNAL.md#2026-12-04 — Destination of M-EXPORT changed","revision":"6ccc3aae6b9bbb3f","validation":"passed","written":true,"refreshed":true}
+{"ok":true,"operation":"journal.append","recordId":"2026-12-04 \u2014 Destination of M-EXPORT changed","source":"JOURNAL.md#2026-12-04 \u2014 Destination of M-EXPORT changed","revision":"6ccc3aae6b9bbb3f","validation":"passed","written":true,"refreshed":true}
 ```
 
 The `Outcome:` is not edited in any other case. A ticket that now lies beyond

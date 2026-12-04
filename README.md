@@ -529,8 +529,8 @@ What is not there yet, and the limits of what is:
   with a shortened qualified name. The engine marks each edge `exact` or
   `likely`, and `engine map` and `engine impact` show which.
 - **Planned, in this order:** symbols of TypeScript and Rust, then the other bundled languages,
-  recorded at a task's close; a view of the map in the dashboard; a built-in
-  search fallback; the library delivered by the installer and the release; a
+  recorded at a task's close; a view of the map in the dashboard; the library
+  delivered by the installer and the release; a
   container fallback for machines without the native library, and a
   PostgreSQL store for large codebases.
 
@@ -876,9 +876,12 @@ against an actual quota boundary is therefore still untested rather than
 passed. The human reading also passed on the owner's attestation, without a
 point-by-point comparison against an agent's account of the same chronicle.
 
-**Designed, not built.** GitHub-account-based owner identity and interactive
-verification remain planned. This release records owner guidance; it does not
-claim those identity checks are implemented.
+**Built, with limits.** `praukron respond` records each owner response under
+the active `gh` login and refuses to record one without it. `VERIFY` is
+recorded only at an interactive terminal or from `praukron dashboard --serve`,
+unless a delegate records it under a `verify` grant, and a grilling ticket's
+typed answer only at a terminal. Neither check proves who typed: the login is
+whatever `gh` reports, and a program that imitates a terminal is not stopped.
 
 Run the checks yourself from a checkout:
 
