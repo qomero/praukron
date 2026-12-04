@@ -1661,8 +1661,15 @@ ordinary dependency. Three optional module fields carry the map:
 specified:` (what is still unknown, written loosely). `project.json`, every task
 packet's `lineage.module` and the module view carry them, each only when
 authored, so a chronicle without them compiles exactly as before.
-`praukron module update` rewrites `Notes` or `Not yet specified` under a
-revision check; `none` clears one. It runs inside `batch apply` too.
+`praukron module update` rewrites `Notes` or `Not yet specified` of any
+module under a revision check (`set.notes`, `set.notYetSpecified`); `none`
+clears one. It refuses an empty `set` (`empty-set`), an unknown module
+(`record-not-found`), a stale revision (`stale-revision`, with
+`currentRevision` and the current section), an update that changes nothing
+(`no-change`), a field that appears twice in the section (`duplicate-field`),
+a section that mixes line endings (`mixed-newlines`), and a value that would
+not read back as given (`invalid-value`). It runs inside `batch apply` too.
+`Outcome`, the map's destination, has no write command.
 
 A task of a map may carry `- Ticket:` with one of `research`, `prototype`,
 `grilling` or `task`, set by `task add` (`ticket`). Any other value is refused,
@@ -1679,9 +1686,24 @@ refused `DONE` (`grilling-unanswered`) until a response to it was recorded with
 `Via: cli (terminal, typed confirmation)`. Only `praukron respond <task> GUIDE
 --confirm` writes that, at an interactive terminal after the owner typed the
 answer and then the task id; `respond` refuses that `Via` from any other
-path, so a relayed, piped or batched response never counts. Like `VERIFY`, the
-check does not stop a program that imitates a terminal. Every other task
+path, so a relayed, piped or batched response never counts, and refuses a
+`--via` that holds a line break or another control character. Like `VERIFY`,
+the check does not stop a program that imitates a terminal. Every other task
 closes exactly as before.
+
+`respond <task> GUIDE --confirm` refuses, recording nothing, unless stdin
+and stdout are a terminal (`--confirm is recorded only interactively`), and
+with any other action, no target, `--text-file` or `--date`. When the target
+is a `grilling` ticket it then refuses, recording nothing, unless the ticket
+is `WIP` (`<task> is <status>, not WIP: the ticket must be claimed first`)
+and at least one ADR whose `Status` begins with `PROPOSED` names the ticket in
+`Affects` (`no ADR with Status: PROPOSED names <task> in Affects`). Otherwise
+it prints `<task>: <title>` and, for each such ADR, `<id>: <title>` and
+`  Decision: <text>` (its `- Decision:` field, else its `## Decision`
+section, else `not stated`), then the `gh` login it records as, then asks
+`Your answer: ` and `Type <task> to confirm: `. Any reply but the task id
+records nothing (`not confirmed; nothing was recorded`). For any other target
+it asks at once.
 
 `praukron context --module <M>` returns one module as a map, as JSON (`--text`
 for plain lines): its fields; the frontier (its `TODO` tasks whose dependencies
@@ -1691,7 +1713,12 @@ their blockers; resolved, with evidence and governing decisions; withdrawn,
 with `withdrawnBy`; and `review`: a task named by an assumption that is
 `REVISED` or `REJECTED` and not reconciled, a `DONE` task whose governing ADR
 was superseded, and every task of the module that depends on one of them,
-each with its reasons. The view changes no status. A resolved ticket carries
+each with its reasons. `responses` lists each owner response, not a
+delegated one, whose target is a closed task of the module and whose id no
+ADR's `Authority` line and no evidence of the module's tasks, their contracts
+or their criteria names, with `id`, `target`, `action`, `date` and `text`
+(`--text`: "Unsettled owner responses"); the key is absent when none is left.
+The view changes no status. A resolved ticket carries
 `handoff` when a task outside the module depends on it: each such task with
 its status and the ticket's decisions that govern it. A task packet's
 dependency that is a task of a map carries `map`, its `ticket` type and the
@@ -1715,7 +1742,12 @@ With the Wayfinder extension installed (§3.3), the upstream `wayfinder` skill
 uses Praukron as its issue tracker through `.praukron/wayfinder/TRACKER.md`:
 each upstream tracker operation as an exact command or record, the steps
 Praukron refuses, and each conflict with Praukron's rules and the decision
-that settled it. Upstream text yields to `AGENTS.md`.
+that settled it. Upstream text yields to `AGENTS.md`. Only `wayfinder`,
+`grilling` and `research` may be called while working a map. A call to
+`domain-modeling`, which is not installed, is skipped without stopping:
+`grilling` runs alone, settled terms go into the map's `Notes` and decisions
+into ADRs. A call to any other skill that is not installed, or one a map's
+Notes name, stops the agent to ask the owner; nothing is installed.
 
 ## 3. Entry modes
 
@@ -1794,6 +1826,20 @@ edited copy survives an upgrade. An installation that has the extension keeps
 it on every later install. `--without-wayfinder` removes the files and the
 pointer, and refuses, writing nothing, when one of the files was edited. The
 chronicle is never touched, so every map record stays valid and readable.
+The extension's files are exactly: `.agents/skills/<skill>/SKILL.md` and
+`.agents/skills/<skill>/agents/openai.yaml`, and `.claude/skills/<skill>/SKILL.md`,
+for `wayfinder`, `grilling` and `research`; `.praukron/wayfinder/TRACKER.md`,
+`UPSTREAM.md` and `LICENSE`; and the pointer. The installer prints
+`Wayfinder extension installed; its tracker document is
+.praukron/wayfinder/TRACKER.md` or `Wayfinder extension removed; map records
+stay in the chronicle.` An edited Praukron block in `AGENTS.md` is kept, but
+still gains the pointer, just before its end marker, with `--with-wayfinder`
+when it holds no `## Agent skills` line, and loses it with
+`--without-wayfinder` when the pointer's lines equal the shipped ones byte for
+byte.
+The installer may run against the checkout it comes from: a file that is its
+own source is not copied onto itself, and a repeated run adds the pointer
+once.
 A file at one of the `.claude/skills/` paths that the installer did not write
 is the project's own skill of that name: it is never overwritten or removed,
 the extension's version is staged under `.praukron/upgrade/`, and the

@@ -440,11 +440,11 @@ library writes is derived output like `.praukron/compiled/`: no record cites
 it, and `validate`, `compile`, `context` and `retrieve` never read it.
 
 <p align="center">
-  <img src="docs/assets/code-graph-layers.svg" alt="Five numbered layers from most certain to most general, each with its source and its state: 1, the resolved graph from the embedded engine, in 4.2.0 through praukron engine index and export; 2, recorded reasoning, an agent reading the code and recording what it found, in 4.2.0, praukron engine map asks the agent to record it; 3, definitions from tree-sitter, planned, TypeScript and Rust first; 4, task-code references recorded when a task closes, in 4.0.0; 5, text search with the user's own tools. A Question arrow runs down the left and stops at the first layer that answers; the Answer names its layer. A note says the graph is optional: without it, the lower layers still answer." width="800">
+  <img src="docs/assets/code-graph-layers.svg" alt="Five numbered layers from most certain to most general, each with its source and its state: 1, the resolved graph from the embedded engine, in 4.2.0 through praukron engine index and export; 2, recorded reasoning, an agent reading the code and recording what it found, in 4.2.0, praukron engine map asks the agent to record it; 3, definitions read from the engine's index, in 5.0.0 through praukron engine query; 4, task-code references recorded when a task closes, in 4.0.0; 5, text search, built in since 5.0.0 as praukron engine search. A Question arrow runs down the left and stops at the first layer that answers; the Answer names its layer. A note says the graph is optional: without it, the lower layers still answer." width="800">
 </p>
 
 <p align="center"><em>The layers of the design, in the order a question falls through them. Each answer names the layer it came from.<br>
-In 4.2.0: the resolved graph, recorded reasoning, and task–code references, joined by <code>praukron engine map</code>. Definitions are planned.</em></p>
+Since 5.0.0 <code>praukron engine query</code> walks the five in this order; <code>praukron engine map</code> joins the first two with task–code references.</em></p>
 
 The design has five layers, from most certain to most general. A question
 falls through them in this order and stops at the first one that answers, and
@@ -456,11 +456,12 @@ the answer says which layer it came from:
    agent reading the code and written as a task–code reference with source
    `agent`, its evidence and confidence. It stays unverified until someone
    checks it.
-3. **Definitions.** What a file defines, from the tree-sitter grammars inside
-   the library, without resolving anything. Planned, TypeScript and Rust first.
+3. **Definitions.** What a file defines, as the engine's index holds it, read
+   without resolving anything.
 4. **Task–code references.** Which task touched which file and symbol, as
    described above.
-5. **Text search.** Anything by name, with your own tools.
+5. **Text search.** Anything by name: `praukron engine search`, ranked over
+   the index, or through ripgrep or a scan of the files where no index answers.
 
 What the engine computed, what an agent reasoned, what Git capture recorded
 and what a person wrote are shown apart and never blended. Where the engine
@@ -528,8 +529,8 @@ What is not there yet, and the limits of what is:
   with a shortened qualified name. The engine marks each edge `exact` or
   `likely`, and `engine map` and `engine impact` show which.
 - **Planned, in this order:** symbols of TypeScript and Rust, then the other bundled languages,
-  recorded at a task's close; a view of the map in the dashboard; a built-in
-  search fallback; the library delivered by the installer and the release; a
+  recorded at a task's close; a view of the map in the dashboard; the library
+  delivered by the installer and the release; a
   container fallback for machines without the native library, and a
   PostgreSQL store for large codebases.
 
@@ -650,6 +651,31 @@ you ask for work  →  agent claims a task, writes its contract, implements
 
 Use the chronicle in discussion and review, too: ask why a decision was made,
 what changed, or which work actually serves the current goal.
+
+### Optional: plan by questions first
+
+Sometimes you cannot plan the work yet, because the questions that decide it
+are still open. The Wayfinder extension lets an agent plan by those questions
+before anything is built. It is optional, off by default, and ships since
+5.0.0. Add it with `--with-wayfinder`, and remove it with
+`--without-wayfinder`:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/qomero/praukron/main/install.sh | sh -s -- --with-wayfinder
+```
+
+It installs three agent skills from another project, unchanged
+(`wayfinder`, `grilling` and `research`), and a document that tells them to
+keep their plan in the chronicle. Removing it removes those files; your
+records stay. The skills need an agent host with a Skill tool and subagents.
+
+A **map** is a module that holds open questions instead of work. Each
+question is a **ticket**: research to look something up, grilling to ask you,
+a prototype to try something out, or a task such as opening an account. The
+map shows which questions can be answered now and which wait for others. A
+grilling ticket closes only on your own answer, typed by you at a terminal;
+an agent cannot answer it for you. Prototype and task tickets are yours to
+close. See [Planning with a map](docs/GUIDE.md#planning-with-a-map).
 
 ## Asking the project questions
 
@@ -850,9 +876,12 @@ against an actual quota boundary is therefore still untested rather than
 passed. The human reading also passed on the owner's attestation, without a
 point-by-point comparison against an agent's account of the same chronicle.
 
-**Designed, not built.** GitHub-account-based owner identity and interactive
-verification remain planned. This release records owner guidance; it does not
-claim those identity checks are implemented.
+**Built, with limits.** `praukron respond` records each owner response under
+the active `gh` login and refuses to record one without it. `VERIFY` is
+recorded only at an interactive terminal or from `praukron dashboard --serve`,
+unless a delegate records it under a `verify` grant, and a grilling ticket's
+typed answer only at a terminal. Neither check proves who typed: the login is
+whatever `gh` reports, and a program that imitates a terminal is not stopped.
 
 Run the checks yourself from a checkout:
 

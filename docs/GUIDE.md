@@ -951,8 +951,8 @@ conflicts stays a judgment the reader makes and records.
 
 The following are planned and not in `main`, in this order: symbols for
 TypeScript and Rust, then
-the other bundled languages, recorded at a task's close; a view of the map in
-the dashboard; a built-in search fallback; the library delivered by the
+the other bundled languages, recorded at a task's close; a view of the task
+map in the dashboard; the library delivered by the
 installer and the release; and a container fallback and a PostgreSQL store for
 large codebases. The README's
 [How the code relates to itself](../README.md#how-the-code-relates-to-itself)
@@ -960,73 +960,432 @@ shows the layers in the order a question will fall through them.
 
 ### Planning with a map
 
-When the work is still a set of open questions, mark a module as a map by
-adding `- Map: wayfinder` to it in `MODULES.md`, with `- Notes:` (what every
-session on the map should know) and `- Not yet specified:` (what is still
-unknown). Each question is a task of that module with `ticket` set to
-`research`, `prototype`, `grilling` or `task` in `task add`; a `prototype` or
-`task` ticket needs `authority` `owner`. Wire a question found later into an
-existing `TODO` ticket with `addDependencies` (and `removeDependencies`) in
-`task update`, and rewrite the notes with `praukron module update`.
+Some work cannot be planned yet, because the questions that decide it are
+still open. A map plans that work by its questions. It is a module marked
+`- Map: wayfinder` in `MODULES.md`, and its tasks are tickets: each ticket
+holds one question, and a dependency between two tickets means one question
+waits for the answer to the other. A ticket has one of four types:
+
+| Ticket | Answered by | Who closes it |
+|---|---|---|
+| `research` | reading and looking things up; findings go under `.praukron/evidence/` | the agent |
+| `grilling` | questions to the owner, until the owner types the answer at a terminal | the agent, after the owner's typed answer |
+| `prototype` | something built to learn from, kept out of the real code | the owner |
+| `task` | an action such as opening an account | the owner |
+
+The records work in every installation. The optional Wayfinder extension adds
+the agent skills that drive them: upstream's `wayfinder` skill charts and works
+a map, and calls `grilling` and `research` for those tickets.
+
+Everything below was run in a new project installed from a checkout with
+`--no-link`, so each command is written `.praukron/praukron`; with the
+launcher, `praukron` is the same. The ids `ADR-001`, `ADR-002` and `R-1` are
+records of that example project. Like any project with a module, it needs a
+thesis first: its `THESIS.md` was given
+`- Statement: A small shop sells to customers who keep their own books.`
+and committed before the map was charted. Without it, `validate` fails with
+`missing-thesis`. Commit ids, and the revisions of a claimed task, differ in
+every project.
+
+#### Installing the extension
 
 ```sh
-praukron context --module M-DISCOVERY          # the map as JSON
-praukron context --module M-DISCOVERY --text   # the same, as plain lines
+sh ./install.sh new <dir> --no-link --with-wayfinder
 ```
 
-The view lists the frontier (open tickets whose dependencies are done, by the
-same rule as the ready list), what is claimed, blocked, resolved and
-withdrawn, and the tickets to review because an assumption under them was
-revised or rejected, or a decision under a resolved one was superseded.
-A resolved ticket also lists the work it handed on (`handoff`): each task
-outside the map that depends on it, with the ticket's decisions that govern
-it. That task's packet marks the dependency as a ticket of the map.
+Among its usual lines, the installer prints:
 
-An owner response on a ticket that is already closed appears in no task
-packet, so the view lists it under `responses` (the text form under
-"Unsettled owner responses") with its id, target, action, date and text,
-until something of the map settles it: an ADR whose `Authority` line names
-the response, or the evidence of one of the map's tasks or criteria. The key
-is absent when no such response is left.
+```text
+Wayfinder extension installed; its tracker document is .praukron/wayfinder/TRACKER.md
+```
 
-You do not need to open the view to see a map. `INDEX.md` lists each map
-under `## Maps` with its frontier, claimed, blocked and resolved counts. In
-the dashboard, open Work, then Phases, and find the map in the product
+The one-line install takes the same flag (`… | sh -s -- --with-wayfinder`).
+It installs the latest published release; the extension ships since 5.0.0,
+so with an older release add `--ref main`.
+
+The extension adds these files, and nothing else:
+
+| File | What it is |
+|---|---|
+| `.agents/skills/wayfinder/`, `grilling/`, `research/` | upstream's three skills, unchanged, each `SKILL.md` with its `agents/openai.yaml`; hosts such as Codex read this directory |
+| `.claude/skills/wayfinder/SKILL.md`, `grilling/SKILL.md`, `research/SKILL.md` | the same three `SKILL.md` files, byte for byte, where Claude Code reads skills |
+| `.praukron/wayfinder/TRACKER.md` | how this project charts a map, adds, wires, claims and resolves tickets, and rules one out of scope, as exact commands, and the upstream steps Praukron refuses |
+| `.praukron/wayfinder/UPSTREAM.md`, `LICENSE` | where the skills came from (repository, pinned commit, hashes), what they call, and upstream's MIT licence |
+| `## Agent skills` in the Praukron block of `AGENTS.md` | the pointer the `wayfinder` skill looks for to find its tracker document |
+
+A skill of the same name that you already keep under `.claude/skills/` is left
+alone; the installer says so and stages its own copy under
+`.praukron/upgrade/`. Upgrades keep the extension, and keep any of its files
+you edited, with the new version staged under `.praukron/upgrade/`. If you
+edited the Praukron block of `AGENTS.md`, your block is kept: the pointer is
+still added when the block has no `## Agent skills` line, and removed when its
+lines are exactly the shipped ones.
+
+To remove it:
+
+```sh
+sh ./install.sh existing <dir> --no-link --without-wayfinder
+```
+
+```text
+Wayfinder extension removed; map records stay in the chronicle.
+```
+
+The removal refuses, and writes nothing, when one of its files was edited.
+Your maps are chronicle records and stay valid. The skills expect an agent
+host with a Skill tool and subagents.
+
+#### Charting a map
+
+Charting names the destination, writes down what every session should know,
+and keeps what is still vague as "not yet specified". It adds only the tickets
+whose question can be stated precisely now; more are added as answers
+surface them. There is no structured write that creates a module, so the map
+is appended to `MODULES.md`, checked and compiled:
+
+```sh
+cat >> .praukron/chronicle/MODULES.md <<'EOF'
+
+## M-EXPORT — Customer export
+- Phase: P-NONE
+- Outcome: Customers can download their order history in a file their accounting tool imports.
+- Map: wayfinder
+- Notes: Read the support tickets about exports before charting.
+- Not yet specified: Whether exports run on demand or on a schedule.
+EOF
+.praukron/praukron validate
+.praukron/praukron compile && .praukron/praukron graph
+```
+
+`Outcome` is the destination. `Notes` and `Not yet specified` are optional
+fields of any module; a module without them compiles as before.
+
+Each ticket is a `task add` with `ticket` set and a one-question contract:
+
+```sh
+.praukron/praukron task add --input - <<'EOF'
+{"id":"T-EXPORT-01","title":"Which file formats do our customers' accounting tools import?","module":"M-EXPORT","domain":"execution","dependencies":[],"ticket":"research","contract":{"id":"AC-T-EXPORT-01","title":"Which file formats do our customers' accounting tools import?","criteria":[{"text":"Given the question which file formats our customers' accounting tools import, When the ticket is resolved, Then its answer is recorded as the ticket's evidence.","class":"INSPECTION"}]}}
+EOF
+```
+
+```text
+{"ok":true,"operation":"task.add","recordId":"T-EXPORT-01","source":"TASKS.md#T-EXPORT-01","revision":"20659f02d1be83a5","validation":"passed","written":true,"refreshed":true}
+```
+
+`T-EXPORT-02` (grilling, "Which export format do we offer first?") is added
+the same way. A `prototype` or `task` ticket may change the repository, so
+without `"authority":"owner"` it is refused:
+
+```text
+{"ok":false,"operation":"task.add","error":{"code":"ticket-needs-owner","message":"a prototype ticket may change the repository, so only the owner closes it; include authority owner; add authority owner; a prototype or task ticket is closed only by the owner","field":"authority"},"written":false}
+```
+
+With `"authority":"owner"` it is written, and so is `T-EXPORT-04`, a `task`
+ticket. A `ticket` on a task outside a map is refused too
+(`ticket-outside-map`).
+
+Once the tickets exist, wire them: the grilling ticket waits for the research.
+`addDependencies` and `removeDependencies` change the dependencies of a `TODO`
+task only:
+
+```sh
+.praukron/praukron task update --input - <<'EOF'
+{"id":"T-EXPORT-02","expectRevision":"cb3aaf14bab819e1","addDependencies":["T-EXPORT-01"]}
+EOF
+```
+
+```text
+{"ok":true,"operation":"task.update","recordId":"T-EXPORT-02","source":"TASKS.md#T-EXPORT-02","revision":"16aa8b5aeaf3b085","validation":"passed","written":true,"refreshed":true}
+```
+
+A task cannot wait for itself:
+
+```text
+{"ok":false,"operation":"task.update","error":{"code":"self-dependency","message":"T-EXPORT-02 cannot depend on itself; name another task; a task never depends on itself","field":"addDependencies"},"written":false}
+```
+
+An unknown id (`unknown-dependency`), a cycle (`dependency-cycle`), a task that
+is no longer `TODO` (`dependencies-frozen`) and a stale revision are refused
+too. The map now reads:
+
+```sh
+.praukron/praukron context --module M-EXPORT --text
+```
+
+```text
+M-EXPORT — Customer export (P-NONE, map: wayfinder)
+Outcome: Customers can download their order history in a file their accounting tool imports.
+Notes: Read the support tickets about exports before charting.
+Not yet specified: Whether exports run on demand or on a schedule.
+Frontier (3):
+  T-EXPORT-01 [research]: Which file formats do our customers' accounting tools import?
+  T-EXPORT-03 [prototype]: Does a file of 10,000 orders open in the most used tool? (owner)
+  T-EXPORT-04 [task]: Where is the sandbox account of the most used tool held? (owner)
+Claimed (0):
+  none
+Blocked (1):
+  T-EXPORT-02 [grilling]: Which export format do we offer first? — waits on T-EXPORT-01
+Resolved (0):
+  none
+Withdrawn (0):
+  none
+To review (0):
+  none
+```
+
+The frontier follows the rule of the project's ready list: open tickets whose
+dependencies are done, by id. `(owner)` marks a ticket that needs you.
+
+#### Working a research ticket
+
+Claim it first; in Git the claim records the commit it started from:
+
+```sh
+.praukron/praukron task update --input - <<'EOF'
+{"id":"T-EXPORT-01","expectRevision":"20659f02d1be83a5","set":{"status":"WIP","owner":"agent"}}
+EOF
+```
+
+```text
+{"ok":true,"operation":"task.update","recordId":"T-EXPORT-01","source":"TASKS.md#T-EXPORT-01","revision":"1f6b48a8bfeb0b24","validation":"passed","written":true,"refreshed":true,"capture":{"status":"recorded","commit":"abd87f68260980f8c5c2681cd4341529b9d50b24"}}
+```
+
+The answer is recorded in one batch: the criterion passes, the ticket closes
+with the answer as evidence, and the journal says so. Here the payload is in
+`resolve01.json`:
+
+```json
+{"operations":[{"op":"criterion set","criterion":"AC-T-EXPORT-01-01","state":"PASS","evidence":"Both tools import CSV; one also imports OFX. Findings: .praukron/evidence/M-EXPORT/T-EXPORT-01.md","expectRevision":"abd445279a1b86b9"},{"op":"task update","id":"T-EXPORT-01","expectRevision":"1f6b48a8bfeb0b24","set":{"status":"DONE","evidence":"Both tools import CSV; one also imports OFX. Findings: .praukron/evidence/M-EXPORT/T-EXPORT-01.md"}},{"op":"journal append","title":"Resolved T-EXPORT-01: Which file formats do our customers' accounting tools import?","body":"Both tools import CSV; one also imports OFX."}]}
+```
+
+A research or grilling ticket answers a question; it does not change the
+code. While `src/sample.csv` was left in the working tree, the close was
+refused and nothing was written:
+
+```sh
+.praukron/praukron batch apply --input resolve01.json
+```
+
+```text
+{"ok":false,"operation":"batch.apply","error":{"code":"ticket-changed-files","message":"T-EXPORT-01 is a research ticket and changed files outside .praukron/ since its claim: src/sample.csv; revert them or move the work to a prototype or task ticket; nothing was written; revert the named files, or move the change to a prototype or task ticket, then retry; revert the named files, or move the change to a prototype or task ticket, then retry","field":"status","files":["src/sample.csv"],"index":1,"op":"task update"},"written":false}
+```
+
+Keep notes and throwaway work under `.praukron/evidence/<map>/`. With the file
+removed and the findings written to
+`.praukron/evidence/M-EXPORT/T-EXPORT-01.md`, the same command closes the
+ticket; its reply begins:
+
+```text
+{"ok":true,"operation":"batch.apply","results":[{"index":0,"op":"criterion set","recordId":"AC-T-EXPORT-01-01","source":"ACCEPTANCE.md#AC-T-EXPORT-01","revision":"6ac431296c89d8f9"},{"index":1,"op":"task update","recordId":"T-EXPORT-01","source":"TASKS.md#T-EXPORT-01","revision":"4b52128b827e4e7f","capture":{"status":"captured","references":0,"files":0,"symbols":0,"base":"abd87f68260980f8c5c2681cd4341529b9d50b24","head":"abd87f68260980f8c5c2681cd4341529b9d50b24","workingTree":true,"alreadyRecorded":0,"unresolved":0}},
+```
+
+Where no capture can run, for example outside Git or for a ticket not claimed
+through `task update`, the close is refused as `ticket-capture-unavailable`.
+
+#### Working a prototype or task ticket
+
+These are yours. An agent may claim one and record evidence, but its close is
+refused:
+
+```text
+{"ok":false,"operation":"task.update","error":{"code":"owner-held","message":"T-EXPORT-03 is Authority: owner; only the owner closes it; record evidence and leave Status for the owner","field":"status"},"written":false}
+```
+
+You close it like any `Authority: owner` task, after you have seen what it
+changed: `praukron respond <task> VERIFY` at a terminal (see
+[Answering from the dashboard](#answering-from-the-dashboard)). A prototype is
+built in a scratch worktree or under `.praukron/evidence/<map>/` and is never
+folded into the real code; folding it in is a new task. A task ticket that
+opens an account records where a credential lives, never the credential.
+
+#### Working a grilling ticket
+
+A grilling ticket is answered by you, in your own words. The agent runs the
+`grilling` skill with you, then, in this order:
+
+1. claims the ticket (`WIP`);
+2. records its recommended answers as an ADR with `Status: PROPOSED` that
+   names the ticket in `Affects`;
+3. asks you to type the answer yourself, at a terminal.
+
+```markdown
+# ADR-001: Offer CSV first
+
+- Date: 2026-12-04
+- Status: PROPOSED
+- Supersedes: none
+- Affects: T-EXPORT-02
+- Context: Both accounting tools import CSV; only one imports OFX.
+- Decision: Offer a CSV export first; consider OFX once customers ask for it.
+- Consequences: One format to build and test; OFX users convert for now.
+```
+
+You answer with:
+
+```sh
+.praukron/praukron respond T-EXPORT-02 GUIDE --confirm
+```
+
+It works only at an interactive terminal. From an agent, a pipe or a script it
+refuses before reading anything:
+
+```text
+--confirm is recorded only interactively: run it yourself at a terminal
+```
+
+At a terminal it refuses twice more, recording nothing. Before the ticket is
+claimed:
+
+```text
+T-EXPORT-02 is TODO, not WIP: the ticket must be claimed first; nothing was recorded
+```
+
+Once claimed, but before the proposed ADR exists:
+
+```text
+no ADR with Status: PROPOSED names T-EXPORT-02 in Affects: record the recommended answers as a proposed ADR first; nothing was recorded
+```
+
+With both in place it shows the ticket and each proposed decision, then says
+whose answer it records (your `gh` login) and asks:
+
+```text
+T-EXPORT-02: Which export format do we offer first?
+ADR-001: Offer CSV first
+  Decision: Offer a CSV export first; consider OFX once customers ask for it.
+Recording the answer to T-EXPORT-02 as GitHub user <your gh login>.
+Your answer:
+```
+
+You type your answer, then `Type T-EXPORT-02 to confirm:` asks for the ticket
+id. Anything other than the id prints `not confirmed; nothing was recorded`.
+The id records the answer in `RESPONSES.md` with
+`Via: cli (terminal, typed confirmation)` and prints
+`Recorded R-<n> in RESPONSES.md; compiled views refreshed.` For any other
+target, `--confirm` asks for the answer at once, without the two checks.
+
+Until that answer exists, the close of a grilling ticket is refused:
+
+```text
+{"ok":false,"operation":"batch.apply","error":{"code":"grilling-unanswered","message":"T-EXPORT-02 is a grilling ticket: it closes only on the owner's answer, typed and confirmed at a terminal with `praukron respond T-EXPORT-02 GUIDE --confirm`; a relayed or piped response does not count; ask the owner to answer at a terminal with `praukron respond <task> GUIDE --confirm`, then retry; ask the owner to answer at a terminal with `praukron respond <task> GUIDE --confirm`, then retry","field":"status","index":1,"op":"task update"},"written":false}
+```
+
+`respond` refuses that `Via` from every other path, so a relayed, piped or
+batched answer never counts, and a `--via` with a line break is refused. Like
+`VERIFY`, the check cannot stop a program that imitates a terminal. Once your
+typed answer is recorded, the agent closes the ticket with the same batch as
+a research ticket.
+
+#### The map packet and its responses
+
+`context --module` gives the map as JSON; `--text` gives the same as plain
+lines. It lists the module's fields, then the frontier, what is claimed (with
+who and since when), what is blocked and on what, what is resolved (with its
+evidence and governing decisions), what is withdrawn, and what to review: a
+ticket named by an assumption that was revised or rejected, a resolved ticket
+whose governing ADR was superseded, and every ticket that depends on one of
+them. A resolved ticket lists under `handoff` each task outside the map that
+depends on it, with the ticket's decisions that govern that task; that task's
+own packet marks the dependency with `map`, `ticket` and `decisions`.
+
+A response you give on a ticket that is already closed appears in no task
+packet, so the map lists it. Here you answered the closed research ticket:
+
+```sh
+printf 'Check OFX again with the second tool before we decide.\n' | .praukron/praukron respond T-EXPORT-01 GUIDE
+```
+
+```text
+Recorded R-1 in RESPONSES.md; compiled views refreshed.
+```
+
+The text form of the map now ends with:
+
+```text
+Unsettled owner responses (1):
+  R-1 GUIDE on T-EXPORT-01 (2026-12-04): Check OFX again with the second tool before we decide.
+```
+
+and the JSON, one line, contains:
+
+```text
+"responses":[{"id":"R-1","target":"T-EXPORT-01","action":"GUIDE","date":"2026-12-04","text":"Check OFX again with the second tool before we decide."}]
+```
+
+An agent acts on each one and cites its id where it settles it: in an ADR's
+`Authority` line, or in the evidence of one of the map's tickets or criteria.
+Citing it removes it from the list, and the key is absent when none is left.
+Here the agent rechecked and wrote
+`"evidence":"Both tools import CSV; the second tool also imports OFX, rechecked for R-1. …"`
+with `criterion set`; the list was gone from the next view.
+
+You do not need the packet to see a map. `INDEX.md` lists each one:
+
+```text
+## Maps
+
+- M-EXPORT · Customer export · frontier: 1 · claimed: 2 · blocked: 0 · resolved: 1 → MODULES.md#M-EXPORT, `praukron context --module M-EXPORT`
+```
+
+In the dashboard, open Work, then Phases, and find the map in the product
 hierarchy: its destination, notes, what is not yet specified, the frontier,
 the resolved tickets and what is out of scope. A grilling ticket waiting for
 your answer appears in Review with the command to run.
 
-A research or grilling ticket does not close when files outside `.praukron/`
-changed since its claim: keep notes and throwaway work under
-`.praukron/evidence/`, or revert. A grilling ticket closes only on the owner's
-own answer, typed at a terminal:
+#### Changing the notes, and the destination
+
+`module update` rewrites `Notes` or `Not yet specified` under a revision
+check; `none` clears one. Send sixteen zeros the first time, and the refusal
+carries the current revision:
 
 ```sh
-praukron respond T-DISCOVERY-03 GUIDE --confirm
+.praukron/praukron module update --input - <<'EOF'
+{"id":"M-EXPORT","expectRevision":"0000000000000000","set":{"notes":"Read the support tickets about exports before charting. Most customers use two tools."}}
+EOF
 ```
 
-The command refuses, and records nothing, unless the ticket is claimed
-(`WIP`): claim it first. It also refuses until at least one ADR with
-`Status: PROPOSED` names the ticket in `Affects`: record the recommended
-answers as a proposed ADR first. Otherwise it prints the ticket's title and
-each such ADR's id, title and `Decision`, then asks for your answer. For a
-target that is not a grilling ticket it asks at once, as before.
+```text
+{"ok":false,"operation":"module.update","error":{"code":"stale-revision","message":"M-EXPORT changed: expected revision 0000000000000000, current 63255c18dfa3ba24; retry with currentRevision","field":"expectRevision","currentRevision":"63255c18dfa3ba24","section":"## M-EXPORT \u2014 Customer export\n- Phase: P-NONE\n- Outcome: Customers can download their order history in a file their accounting tool imports.\n- Map: wayfinder\n- Notes: Read the support tickets about exports before charting.\n- Not yet specified: Whether exports run on demand or on a schedule."},"written":false}
+```
 
-To plan with upstream's Wayfinder skill itself, install it with the
-extension: `install.sh --with-wayfinder` (or `… | sh -s -- --with-wayfinder`).
-It adds the `wayfinder`, `grilling` and `research` skills, unchanged from
-upstream, under `.agents/skills/`, which hosts such as Codex read, and each
-skill's `SKILL.md` under `.claude/skills/`, which Claude Code reads. A skill
-of the same name you already keep under `.claude/skills/` is left alone, and
-the installer tells you so. It also adds the tracker document
-`.praukron/wayfinder/TRACKER.md` that tells them how this project charts a map,
-adds, wires, claims and resolves tickets, and rules one out of scope, as exact
-commands, and an `## Agent skills` pointer to the Praukron block of
-`AGENTS.md`. Upgrades keep it, and keep any of these files you edited.
-`install.sh --without-wayfinder` removes it again; your maps stay in the
-chronicle. Where the skills came from, their licence and what they call is in
-`.praukron/wayfinder/UPSTREAM.md`. The skills expect an agent host with a
-Skill tool and subagents.
+The same payload with `63255c18dfa3ba24` is written:
+
+```text
+{"ok":true,"operation":"module.update","recordId":"M-EXPORT","source":"MODULES.md#M-EXPORT","revision":"1093bd179fb37f83","validation":"passed","written":true,"refreshed":true}
+```
+
+The destination is different. A changed destination redraws the map, so an
+agent stops and asks you, and records your decision as an ADR. Only once an
+`ACCEPTED` ADR carrying your words changes it does the agent edit the map's
+`Outcome:` line in `MODULES.md` to match, run `validate`, then
+`compile && graph`, and add a journal line naming the ADR:
+
+```sh
+.praukron/praukron journal append --input - <<'EOF'
+{"title":"Destination of M-EXPORT changed","body":"The Outcome now follows ADR-002."}
+EOF
+```
+
+```text
+{"ok":true,"operation":"journal.append","recordId":"2026-12-04 \u2014 Destination of M-EXPORT changed","source":"JOURNAL.md#2026-12-04 \u2014 Destination of M-EXPORT changed","revision":"6ccc3aae6b9bbb3f","validation":"passed","written":true,"refreshed":true}
+```
+
+The `Outcome:` is not edited in any other case. A ticket that now lies beyond
+the destination is ruled out of scope by an ADR: its dependents are unhooked
+with `removeDependencies` first, and the ticket is set `WITHDRAWN` by that
+ADR. Tickets are never deleted.
+
+#### When upstream calls `domain-modeling`
+
+Upstream's `wayfinder` skill calls `domain-modeling` with every grilling call
+and when naming the destination. It is not installed, because it writes
+`docs/adr/` and a glossary and deletes ADRs. The agent does not call it and
+does not stop: it runs `grilling` alone, writes the terms that settles into
+the map's Notes with `module update`, and records the decisions as ADRs in the
+chronicle. Any other skill `wayfinder` calls that is not installed, such as
+`prototype`, or one a map's Notes name, makes the agent stop and ask you; it
+installs nothing. The full rules, and each upstream step Praukron answers
+differently, are in `.praukron/wayfinder/TRACKER.md`.
 
 ### Which code each task touched
 
