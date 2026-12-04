@@ -48,6 +48,11 @@ jobs:
       run:
         shell: bash
     steps:
+      # Second probe: check out with Git's line endings untouched, to separate
+      # failures caused by the CRLF checkout from the rest.
+      - name: Keep line endings at checkout
+        run: git config --global core.autocrlf false
+
       - uses: actions/checkout@v4
 
       - uses: actions/setup-python@v5
@@ -65,7 +70,7 @@ jobs:
 
       - name: Installer suite
         if: ${{ !cancelled() }}
-        run: sh tests/install.sh
+        run: sh -x tests/install.sh 2>&1 | tail -n 80
 
   runtime-boundary:
     name: no network, no dependencies
