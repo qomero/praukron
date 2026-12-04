@@ -4,6 +4,225 @@ Praukron records its own history in `.praukron/chronicle/JOURNAL.md` and its
 decisions in `.praukron/chronicle/ADR/`. This file is the short version, for
 people arriving from a release page.
 
+## 5.0.0 — 2026-12-04
+
+This release adds the optional Wayfinder extension and completes task-code
+intelligence. `install.sh --with-wayfinder` installs it: maps that plan what is
+not yet known, tickets with a typed kind, and the owner's typed confirmation
+that closes a grilling ticket. Task-code intelligence gains routed structural
+queries with their provenance, scope comparison, rename and deletion history,
+bounded code context packages and a built-in fallback search. For someone
+upgrading, one thing changes: `praukron respond <ticket> GUIDE --confirm` on a
+grilling ticket now refuses, recording nothing, when the ticket is not claimed
+or no proposed decision names it. Nothing else changes without opting in; a
+chronicle without maps compiles, validates and renders as before.
+
+- `praukron engine overlap [--json]` reports overlapping work between WIP
+  tasks as information: a direct file overlap or direct symbol overlap names
+  both tasks, from planned and observed references, and where the graph index
+  can be read a potential dependency overlap, labelled `derived`, names two
+  tasks when one resolved edge links code each references. Without an index
+  the direct overlaps are still reported and dependency overlap is unknown.
+  It reads the index with `sqlite3` alone, never loads the graph library or
+  refreshes the index, and refuses, locks or schedules nothing.
+- One shape for structural answers about code, from five sources asked in a
+  decided order (engine edges, agent relations, index definitions, task-code
+  references, the built-in search). `praukron engine query <operation>
+  <subject> --source <source>` asks one named source one question; every
+  answer names its source, the engine commit and interface version where the
+  source is the engine, the indexed revision, a status, its completeness (and
+  the basis for calling it complete) and whether it was truncated. A source
+  that lacks an operation answers `unsupported` with nothing else; a graph
+  library that is absent, cannot be loaded or fails inside a call gives that
+  status and exit code 0. Diagnostics carry no environment value, credential
+  or token.
+- `praukron engine status` (text and `--json`) and the dashboard's *Code
+  sources* list the sources in order with availability and version, and the
+  index as fresh, stale, indexing, unavailable or unknown, with its revision
+  and the times it was created and last refreshed. A working tree changed
+  since indexing is never fresh. `status` also reports the engine's
+  incremental indexing, branch isolation and working-tree indexing as
+  supported, unsupported or unknown, with how each was established.
+  `engine index` records the working tree and creation time in `build.json`
+  and marks a run in progress; no query refreshes an index.
+- `praukron engine query` without `--source` routes the question. A task id,
+  a decision id, a file path or an exact `path#symbol` is answered from the
+  records and task-code references without asking the graph. Any other
+  question walks the sources in the decided order, leaving each one that lacks
+  the operation, cannot be used, fails, reads a stale or incompatible index or
+  finds nothing, and treating an answer that misses what was named, says it is
+  incomplete or leaves a relationship unresolved as partial. The result names
+  each source asked, why it was left, its latency, output size and the
+  artifacts it added, and says when graph data was not used. With `--source`
+  the command is unchanged.
+- `praukron retrieve` answers a question in ordinary words: it matches task
+  titles, decision titles, acceptance criteria and assumptions, loads the
+  records that match, and lists them under `FOUND` (JSON `found`) with the
+  files and symbols they reference. Results are ranked exact identifier,
+  verified, at the current revision, active, governance, then historical and
+  indirect, deterministically; tests are kept and labelled `test`. Standard
+  library only, bounded to 25 results.
+- `praukron retrieve <task> --package [--expand] [--limit N] [--json]` builds a
+  task's bounded code context package: the governing decisions and their
+  standing, active assumptions, acceptance criteria and authority constraints
+  first; then planned and observed scope and their comparison, risk signals,
+  and the code (entry points, relevant symbols, dependencies, execution paths,
+  relevant tests), each labelled with its source and the index revision, or
+  marked unavailable without an index; then provenance and retrieval metrics.
+  Budgets default to 1,000 tokens for the first retrieval, 4,000 expanded and
+  8,000 per package (`--first-budget`, `--expanded-budget`,
+  `--package-budget`), estimated as a quarter of the characters. Over a budget
+  the governance, the task's own scope and the provenance are kept, duplicates
+  are removed, and the package says it was truncated and how to continue. With
+  no `--limit`, at most twenty code artifacts are returned. Code names, paths
+  and source lines are labelled untrusted data and never followed. The graph
+  library is never loaded and no index is refreshed; `retrieve` without
+  `--package` and `context` are unchanged.
+- Artifact history survives renames and deletions. A captured rename records
+  Git's own report (`git diff -M: R087`) in its evidence, and a modified symbol
+  of a renamed file records its earlier `path#symbol` in `Was`. `praukron refs`
+  on a path or symbol now returns `renamedTo` and `renamedFrom`, each with the
+  record, its evidence and revision, and the earlier references; and `deleted`
+  with `deletedBy` when the latest observed record deletes the artifact or its
+  file. The text output shows the same.
+- Identity is never guessed. A capture that deletes one artifact and creates
+  another sharing only its name, or deletes and creates symbols in one file or
+  under one qualified name (a rename, a move, a split or a merge), keeps them
+  as separate records, and each records why identity is not shown in a new
+  `Uncertainty:` field. A change to an artifact that another record changed on
+  a line of work that is neither an ancestor nor a descendant is recorded the
+  same way, and `refs` marks the earlier record with `uncertainWith`.
+- `praukron scope compare <task> [--json]` compares a task's planned references
+  with its observed ones and reports each artifact once, as an expected
+  modification, newly introduced artifact, unplanned modification, expected
+  artifact not modified, unexpected deletion, symbol-level scope deviation,
+  unresolved attribution, insufficient scope information or potential indirect
+  impact. A difference is a deviation; it is called a violation only when it
+  cites an ACCEPTED ADR by which the change was rejected. The compiled model
+  carries the comparison under `scope`, and a task's Code References section in
+  the dashboard lists its scope deviations with their kinds. A task with no
+  planned scope, or nothing observed, gets one finding that counts the artifacts
+  not compared (`--every-artifact` lists them).
+- `praukron scope extend --input -` records a scope extension: its reason, in a
+  new `Extension:` field, and one planned reference per added artifact, always
+  `proposed`. The owner authorizes an artifact through a `ref set` replacement,
+  which keeps the extension; earlier references are unchanged.
+- `refs`, `why`, `engine map` and `engine query` now also refuse a path that
+  passes through a directory that is a symbolic link out of the repository
+  (`invalid-reference-path`); absolute, `..`, drive and backslash (UNC) paths
+  were already refused. A link's own path is still accepted. `engine query`
+  with `--source engine` or `--source definitions` now applies the same path
+  rule to a path subject. New tests prove the task-code layer refuses paths
+  outside the repository, records no content of any file in a capture or a
+  reference write, keeps ignored files out of a capture, and hands the graph
+  library only the repository root. The documentation now says that the graph
+  library reads and indexes every file Git does not ignore and that is not
+  hidden, that a file holding a secret is kept out by ignoring it, and that
+  handling what CodeGraph sends over the network is the user's.
+- Documentation for 5.0.0: README introduces the optional Wayfinder
+  extension; the guide walks through it in one section, from installing it to
+  the owner's typed answer to a grilling ticket, with output from a real run;
+  the specification adds the refusals of `module update` and
+  `respond --confirm`, the map packet's `responses`, and the extension's files.
+- `engine map` resolves a Go method with a receiver (`Store.Open`) and a Rust
+  method in an `impl` block (`Engine::open`) under their type. The engine
+  stores such a method with no parent and names the type in its `container`
+  column; the match places the method under the one symbol of its file with
+  that name, or under the container alone when the file holds none. Where two
+  symbols of the file carry the name, nothing is guessed, and a bare method
+  name matches as before.
+- `praukron engine search`: a built-in last fallback search beneath the code
+  graph that needs neither the graph library nor ripgrep. Several words find
+  the index's symbols ranked by BM25 through the standard library's SQLite
+  FTS5, each with kind, path and lines; the answer names its source, says when
+  and at which commit the index was built (`engine index` now records the
+  commit in `.praukron/engine/build.json`), and marks a result whose file
+  changed afterwards as older than the file. Without FTS5 or an index it says
+  which step is unavailable and answers from ripgrep where present, else from
+  a scan of the files in Python. `--exact` and `--regex` always read the files
+  as they are now, never the index; `--hidden` and `--no-ignore` include hidden
+  and Git-ignored files. The index is opened read only and never refreshed by
+  a search.
+- Maps: a module marked `- Map: wayfinder` plans what is not yet known, its
+  tasks are tickets and a blocking edge is a dependency. Optional module fields
+  `Map`, `Notes` and `Not yet specified` reach `project.json`, every task
+  packet's lineage and the module view, each only when authored; a chronicle
+  without them compiles exactly as before. `praukron module update` rewrites
+  `Notes` or `Not yet specified` under a revision check, alone or in
+  `batch apply`.
+- `praukron context --module <M>` (JSON, or `--text`) returns a module's
+  fields, its frontier by the rule of the global ready list (owner-held
+  tickets marked), what is claimed, blocked, resolved and withdrawn, and the
+  tickets to review after an assumption under them was revised or rejected or
+  a decision under a resolved one was superseded, with their dependents.
+- `task update` adds and removes dependencies of a `TODO` task
+  (`addDependencies`, `removeDependencies`), writing only its `Dependencies:`
+  line; an unknown id, the task itself, a cycle, a stale revision and a task
+  that is not `TODO` are each refused with their own code.
+- `task add` takes `ticket` (`research`, `prototype`, `grilling`, `task`) for a
+  task of a map only; a `prototype` or `task` ticket needs `authority` `owner`.
+  `validate` reports the same rules for hand-written records.
+- The write that closes a research or grilling ticket is refused when its
+  capture shows a file changed outside `.praukron/`, naming the files, or when
+  the capture cannot run. A grilling ticket closes only after the owner's
+  answer, typed and confirmed at a terminal with
+  `praukron respond <task> GUIDE --confirm`; `respond` refuses that record's
+  `Via` from every other path, and a `--via` with a line break. Every other
+  task closes exactly as before.
+- The installer can install into the checkout it runs from: a file that is
+  its own source is no longer copied onto itself, and a repeated run adds the
+  Agent skills pointer only once. An edited Praukron block in `AGENTS.md` is
+  still kept, but now gains the Agent skills pointer with `--with-wayfinder`
+  and loses it with `--without-wayfinder` when its lines are exactly the
+  shipped ones.
+- The Wayfinder tracker document no longer stops a new map at `domain-modeling`:
+  the agent runs `grilling` alone, terms go into the map's Notes and decisions
+  into ADRs. It also says when an agent may edit a map's `Outcome:` line, that
+  a grilling ticket is claimed and its recommended answers proposed as an ADR
+  before the owner confirms, and that open owner `responses` in a map packet
+  are acted on and cited.
+- `praukron context --module` lists, under `responses`, each owner response
+  on a closed ticket of the map that no ADR `Authority` line and no evidence
+  of the map cites; `praukron respond <ticket> GUIDE --confirm` on a grilling
+  ticket refuses, recording nothing, unless the ticket is WIP and a proposed
+  ADR names it in `Affects`, and otherwise shows the ticket and each proposed
+  decision before asking for the answer.
+- `install.sh --with-wayfinder` installs an opt-in extension: upstream's
+  `wayfinder`, `grilling` and `research` skills, byte-identical at a pinned
+  commit of `mattpocock/skills` (vendored in `vendor/wayfinder/` with
+  upstream's MIT licence and an `UPSTREAM.md` record of source, hashes and
+  dependencies), into `.agents/skills/`; Praukron's tracker document
+  `.praukron/wayfinder/TRACKER.md`, which gives every Wayfinder tracker
+  operation as an exact command and states the steps Praukron refuses; and an
+  `## Agent skills` pointer in the Praukron block of `AGENTS.md`. Upgrades keep
+  the extension and any edited copy of its files; `--without-wayfinder`
+  removes it and leaves every map record in the chronicle. Without the flag
+  the installation is unchanged.
+- `install.sh --with-wayfinder` also installs the `SKILL.md` of the
+  `wayfinder`, `grilling` and `research` skills under `.claude/skills/`, where
+  Claude Code reads skills, byte-identical to the copies under
+  `.agents/skills/`, which hosts such as Codex read; `agents/openai.yaml`
+  stays under `.agents/skills/` only. An installation that already has the
+  extension gets them on its next install. They follow the extension's upgrade
+  and removal rules: an edited copy is kept with the new version staged, and
+  `--without-wayfinder` removes them or refuses when one was edited. A skill
+  of the same name under `.claude/skills/` that the installer did not write is
+  never overwritten or removed; the installer says so and stages its own copy
+  under `.praukron/upgrade/`.
+- Maps show where agents and the owner already look. `INDEX.md` gains a
+  `## Maps` section naming each map module with its frontier, claimed,
+  blocked and resolved counts and the `praukron context --module` command.
+  In the dashboard, a map's block in the product hierarchy shows its
+  destination, notes, what is not yet specified, its frontier, resolved
+  tickets and what is out of scope, from a `view` that `project.json` now
+  carries for each map; Review lists the grilling tickets that wait for the
+  owner's answer typed at a terminal. No tab or workspace is added. A project
+  without maps gets a byte-identical `INDEX.md` and page.
+- A resolved ticket in the module view lists, under `handoff`, the tasks
+  outside its map that depend on it, with the ticket's decisions that govern
+  them; a task packet marks a dependency that is a ticket of a map with
+  `map`, `ticket` and the ticket's `decisions`.
+
 ## 4.2.0 — 2026-12-02
 
 - `praukron archive` now reaches the files that grew without end. A task's
