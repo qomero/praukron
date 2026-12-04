@@ -2,9 +2,9 @@
 """Make the dashboard images in docs/assets/ from a synthetic chronicle.
 
 Nothing here comes from a real project. The chronicle below describes an
-invented invoicing tool, Tally, with three phases, six modules, owner tasks,
-assumptions, decisions, a delegated verification and code references. The
-script writes it into a temporary directory, renders the static dashboard with
+invented invoicing tool, Tally, with three phases, seven modules (one of them
+a map with tickets), owner tasks, assumptions, decisions, a delegated
+verification and code references. The script writes it into a temporary directory, renders the static dashboard with
 this checkout's own `.praukron/praukron`, and captures each image with headless
 Chrome. It needs no network: the page loads nothing from outside, and Chrome
 runs with a fresh profile and networking turned off.
@@ -21,7 +21,7 @@ Every image uses the page's own Dark theme setting.
 Look at every image before committing it.
 
 Asset notes for documentation (all show the invented Tally project):
-- dashboard-state.png shows Work in lanes with all three phases, operations,
+- dashboard-state.png shows Work in lanes with all three phases and P-NONE,
   and the waiting strip containing three now and two upcoming items.
 - dashboard-force.png shows the task graph clustered by module in force view,
   with decision and assumption nodes hidden using the toolbar controls.
@@ -32,7 +32,11 @@ Asset notes for documentation (all show the invented Tally project):
 - dashboard-next.png shows the waiting strip with the owner-held payment
   provider choice selected and its downstream chain highlighted.
 - dashboard-review.png shows the decision inbox with one actionable owner
-  decision and two upcoming decisions waiting on prerequisites.
+  decision and two upcoming decisions waiting on prerequisites; the map's
+  grilling ticket is counted in the inbox and listed below the fold.
+- dashboard-map.png shows the map M-TAX in Work's product hierarchy: its
+  destination, notes, what is not yet specified, frontier, resolved tickets,
+  out of scope, and its four tickets.
 - dashboard-operations.png shows Audit with evidence and governance expanded,
   including green and red gates and the validation-strength table.
 - dashboard-audit.png shows Audit's operational trace with active operations,
@@ -42,7 +46,8 @@ Asset notes for documentation (all show the invented Tally project):
 - dashboard-views.png shows the native critical-path diagram and its
   expandable Mermaid source under Work's Views inspection tab.
 - dashboard-code.png shows a widened side panel with planned and observed
-  code references, provenance, authorization, verification and revisions.
+  code references, provenance, authorization, verification, revisions and
+  the scope deviations.
 
 No assets are deleted, and every requested subject is shown; live response
 submission is outside these static-page captures. Reproduce all images with
@@ -189,6 +194,13 @@ MODULES = """# Modules
 ## M-OPS — Upkeep
 - Phase: P-NONE
 - Outcome: The build and the release run on their own.
+
+## M-TAX — Tax abroad
+- Phase: P-NONE
+- Outcome: A studio bills a customer in another country with the right tax on the invoice.
+- Map: wayfinder
+- Notes: Ask the studios which countries they bill before charting further.
+- Not yet specified: Whether reverse charge is shown on the invoice or only in the statement.
 """
 
 # id, title, status, module, dependencies, validation, owner task, governing decisions,
@@ -224,7 +236,14 @@ TASKS = [
     ("T-REP-04", "Export statements as CSV", "TODO", "M-REP", ["T-REP-01"], "UNTESTED", False, [], ["NOT_RUN"], "agent/builder"),
     ("T-REP-05", "Summarize tax by quarter", "TODO", "M-REP", ["T-REP-01"], "UNTESTED", False, [], ["NOT_RUN"], "agent/builder"),
     ("T-OPS-03", "Check the release archive", "TODO", "M-OPS", ["T-OPS-02"], "UNTESTED", False, [], ["NOT_RUN"], "agent/ops"),
+    ("T-TAX-01", "Which countries do our studios bill customers in?", "DONE", "M-TAX", [], "UNTESTED", False, [], ["PASS"], "agent/research"),
+    ("T-TAX-02", "Do we charge tax by the customer's country or the studio's?", "WIP", "M-TAX", ["T-TAX-01"], "UNTESTED", False, [], ["NOT_RUN"], "agent/research"),
+    ("T-TAX-03", "Which tax rates change next year?", "TODO", "M-TAX", [], "UNTESTED", False, [], ["NOT_RUN"], "agent/research"),
+    ("T-TAX-04", "Which customers must show a tax number?", "TODO", "M-TAX", ["T-TAX-02"], "UNTESTED", False, [], ["NOT_RUN"], "agent/research"),
 ]
+
+# The ticket type of each task of the map M-TAX.
+TICKETS = {"T-TAX-01": "research", "T-TAX-02": "grilling", "T-TAX-03": "research", "T-TAX-04": "research"}
 
 CRITERIA = {
     "T-BILL-03": [
@@ -241,6 +260,7 @@ CRITERIA = {
 EVIDENCE = {
     "T-BILL-03": ["tests/test_credit.py::test_balance", "tests/test_credit.py::test_refuse_over fails: the note is accepted", None],
     "T-PAY-05": ["The bank's test file has no stable column names."],
+    "T-TAX-01": ["Studios bill customers in Germany, France and the Netherlands."],
 }
 
 ASSUMPTIONS = """# Assumptions
@@ -453,8 +473,12 @@ def task_text(tid, title, status, module, deps, validation, owner, decisions, st
     lines = [f"## {tid}: {title}", f"- Status: {status}", f"- Module: {module}"]
     if module == "M-OPS":
         lines.append("- Domain: operations")
+    elif module == "M-TAX":
+        lines.append("- Domain: execution")
     if owner:
         lines.append("- Authority: owner")
+    if tid in TICKETS:
+        lines.append(f"- Ticket: {TICKETS[tid]}")
     lines += [f"- Owner: {builder}", f"- Validation: {validation}",
               f"- Dependencies: {', '.join(deps) if deps else 'none'}", f"- AC: AC-{tid}"]
     if status in ("WIP", "DONE", "BLOCKED"):
@@ -554,6 +578,11 @@ SHOTS = {
         [300, "press('W', {shiftKey: true}); press('s'); document.getElementById('tab-work').click()"],
         [300, "document.getElementById('work-tab-graph').click()"],
         [300, "document.getElementById('work-view-graph').scrollIntoView({block: 'start'})"],
+    ]),
+    "map": ("dashboard-map.png", [
+        [300, "press('W', {shiftKey: true}); press('s'); document.getElementById('tab-work').click()"],
+        [300, "document.getElementById('work-tab-phases').click(); document.querySelector('details[data-phase=\"P-NONE\"]').open = true"],
+        [300, "document.getElementById('module-M-TAX').scrollIntoView({block: 'start'}); document.getElementById('main').scrollTop -= 24"],
     ]),
     "review": ("dashboard-review.png", [
         [300, "press('W', {shiftKey: true}); press('s'); document.getElementById('tab-review').click()"],

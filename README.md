@@ -78,7 +78,7 @@ readable without JavaScript. A view of the code or of its architecture layers
 is not built.
 
 <p align="center">
-  <img src="docs/assets/dashboard-force.png" alt="The force view of the same project: tasks clustered by module in named circles, M-PAY, M-CORE, M-BILL, M-ACCT, M-REP and M-OPS, with dependency arrows between clusters and the owner tasks marked with a diamond; the waiting strip is collapsed to one line." width="900">
+  <img src="docs/assets/dashboard-force.png" alt="The force view of the same project: tasks clustered by module in named circles, M-PAY, M-CORE, M-BILL, M-ACCT, M-REP, M-OPS and the map M-TAX, with dependency arrows between clusters and the owner tasks marked with a diamond; the waiting strip is collapsed to one line." width="900">
 </p>
 
 <p align="center">
@@ -351,7 +351,7 @@ and Symbols, and every task's record, in the side panel and in Audit, carries a
 Code References section.
 
 <p align="center">
-  <img src="docs/assets/dashboard-code.png" alt="The Code References section of task T-BILL-01 in the side panel: one planned symbol, three observed files and three observed symbols, each with relation, authorization, verification, revision and how it was recorded; one file notes that T-BILL-02 also references it." width="900">
+  <img src="docs/assets/dashboard-code.png" alt="The Code References section of task T-BILL-01 in the side panel: one planned symbol, three observed files and three observed symbols, each with relation, authorization, verification, revision and how it was recorded; one file notes that T-BILL-02 also references it, and a scope deviations table lists the unplanned symbol, the new test file and the two unplanned changes to web/app.js." width="900">
 </p>
 
 <p align="center"><em>A task like the one in the example above, in <code>praukron dashboard</code>, after the corrections shown in the guide: the planned reference verified, and the JavaScript function added by hand.<br>
@@ -440,11 +440,11 @@ library writes is derived output like `.praukron/compiled/`: no record cites
 it, and `validate`, `compile`, `context` and `retrieve` never read it.
 
 <p align="center">
-  <img src="docs/assets/code-graph-layers.svg" alt="Five numbered layers from most certain to most general, each with its source and its state: 1, the resolved graph from the embedded engine, in 4.2.0 through praukron engine index and export; 2, recorded reasoning, an agent reading the code and recording what it found, in 4.2.0, praukron engine map asks the agent to record it; 3, definitions read from the engine's index, in 5.0.0 through praukron engine query; 4, task-code references recorded when a task closes, in 4.0.0; 5, text search, built in since 5.0.0 as praukron engine search. A Question arrow runs down the left and stops at the first layer that answers; the Answer names its layer. A note says the graph is optional: without it, the lower layers still answer." width="800">
+  <img src="docs/assets/code-graph-layers.svg" alt="Five numbered layers from most certain to most general, each with its source and its state: 1, the resolved graph from the embedded engine, in 4.2.0 through praukron engine index and export; 2, recorded reasoning, an agent reading the code and recording what it found, in 4.2.0, praukron engine map asks the agent to record it; 3, definitions read from the engine's index, in 4.3.0 through praukron engine query; 4, task-code references recorded when a task closes, in 4.0.0; 5, text search, built in since 4.3.0 as praukron engine search. A Question arrow runs down the left and stops at the first layer that answers; the Answer names its layer. A note says the graph is optional: without it, the lower layers still answer." width="800">
 </p>
 
 <p align="center"><em>The layers of the design, in the order a question falls through them. Each answer names the layer it came from.<br>
-Since 5.0.0 <code>praukron engine query</code> walks the five in this order; <code>praukron engine map</code> joins the first two with task–code references.</em></p>
+Since 4.3.0 <code>praukron engine query</code> walks the five in this order; <code>praukron engine map</code> joins the first two with task–code references.</em></p>
 
 The design has five layers, from most certain to most general. A question
 falls through them in this order and stops at the first one that answers, and
@@ -657,7 +657,7 @@ what changed, or which work actually serves the current goal.
 Sometimes you cannot plan the work yet, because the questions that decide it
 are still open. The Wayfinder extension lets an agent plan by those questions
 before anything is built. It is optional, off by default, and ships since
-5.0.0. Add it with `--with-wayfinder`, and remove it with
+4.3.0. Add it with `--with-wayfinder`, and remove it with
 `--without-wayfinder`:
 
 ```sh
@@ -731,6 +731,7 @@ T-PILOT-01 — Run the continuity pilot
 | `praukron explain <task>` | Why one task exists, its criteria, blockers, and evidence. |
 | `praukron context` | Orientation for a fresh agent: phase, work in flight, ready, blocked, the critical path, and where authority lives. |
 | `praukron context <task>` | The minimal packet an agent needs to start that task, with the exact records to read and any references that do not resolve. |
+| `praukron context --module <module>` | One module's view; for a map, its frontier, claimed, blocked, resolved and withdrawn tickets and what to review (`--text` for plain lines). |
 | `praukron domains` | How each task's execution/operations domain was decided, and which need one. |
 | `praukron refs <task>` | The task's files and symbols, planned and observed, each with its record. |
 | `praukron refs <path>` · `<path>#<symbol>` | Every task that references the file or symbol, with its decisions, criteria and assumptions. |
@@ -740,11 +741,12 @@ T-PILOT-01 — Run the continuity pilot
 | `praukron archive apply <phase> --plan <digest>` | Owner only: move exactly that plan. They stay authority; open work stays put; a stale plan is refused. |
 | `praukron archive restore <phase>` | Owner only: return an archive's records to the working files. |
 | `praukron task add --input -` | Append a task, with its new contract in the same validated write. |
-| `praukron task update --input -` | Change one task's status, owner, claim date, evidence or validation (never `HUMAN_VERIFIED`), or add governing ADRs (ADR-074); `DONE` needs every criterion `PASS`. In a Git repository a claim records `Claimed at` and a close captures the changed files and Python symbols into `CODE.md`. |
+| `praukron task update --input -` | Change one task's status, owner, claim date, evidence or validation (never `HUMAN_VERIFIED`), add governing ADRs, or change the dependencies of a `TODO` task; `DONE` needs every criterion `PASS`. In a Git repository a claim records `Claimed at` and a close captures the changed files and Python symbols into `CODE.md`. |
 | `praukron contract add --input -` | Give a `TODO` task its acceptance contract. |
 | `praukron criterion set --input -` | Record one criterion's state and one-line evidence. |
 | `praukron journal append --input -` | Append one dated journal entry; a repeat is refused. |
 | `praukron acr add --input -` | Record an Acceptance Change Request against a frozen criterion, for the owner to decide (ADR-076). |
+| `praukron module update --input -` | Rewrite a module's `Notes` or `Not yet specified` under a revision check. |
 | `praukron ref add --input -` | Record one task–code reference by hand: a planned file or symbol, or one capture could not name. |
 | `praukron ref set --input -` | Verify a reference or change its lifecycle or evidence in place, or append a record that withdraws or replaces it. |
 | `praukron ref history <CR-id>` | A reference and every record it replaces, oldest first. |
@@ -758,6 +760,9 @@ T-PILOT-01 — Run the continuity pilot
 | `praukron engine export` | The whole graph, every node and edge with kinds, paths and lines and the library's own counts, as one JSON document on standard output or to `--output <file>`. |
 | `praukron engine map <task\|path\|path#symbol>` | A task's files and symbols with the engine nodes they match, the resolved edges among them and to their direct neighbours, and the edges the engine left unresolved; or the tasks and neighbours of a file or symbol. Every item names its source (`engine`, `engine-unresolved`, `reference:<Source>`). Reads the index with `sqlite3` alone, needs no library, and without an index answers from the references alone; `--json` |
 | `praukron engine impact <task>` | What a planned change runs into: from the task's files and symbols, the code that calls or depends on them to `--depth N` steps (default 2; `--exact` follows `exact` edges only), the tasks whose references lie on that code, and their decisions, frozen criteria and invariants, grouped by decision with the shortest path to each. Unknown reach is marked on its item; without an index it covers only the task's own code. A list to check the change against, not a verdict; `--json`. |
+| `praukron engine search <query>` | Text search by name, ranked over the engine's index, or through ripgrep or a scan of the files where no index answers; `--exact`, `--regex`, `--limit`, `--json`. |
+| `praukron engine query <operation> <subject>` | Optional: `callers`, `callees`, `definition`, `references` or `search`, asked of five sources in a fixed order, each answer naming its source; `--source` picks one, `--json`. |
+| `praukron engine overlap` | Information only: WIP tasks that reference the same files or symbols, and, from the graph index, code of one that depends on code of another; `--json`. |
 | `praukron validate` | Broken dependencies, dangling references, authority conflicts. |
 | `praukron compile` | Rebuilds `.praukron/compiled/` from the authored documents. |
 | `praukron graph` | The six Mermaid views of the same state. |
@@ -769,10 +774,10 @@ T-PILOT-01 — Run the continuity pilot
 | `praukron authority` | Lists what agents may do on the owner's authority: every capability, its state, who set it and when (`--json`). `authority grant <capability> --scope <project\|ids> --delegate "<agent>" [--until DATE]` and `authority revoke <AG-id>`: owner only, in person, at a terminal or from `praukron dashboard --serve`. |
 | `praukron migrate` | Moves a chronicle written under an earlier layout into the current one. |
 
-The eight write commands, from `task add` to `ref set`, take a JSON payload
+The nine write commands, from `task add` to `ref set`, take a JSON payload
 (`--schema` prints it, `--dry-run` previews), validate before and after, and
 refuse stale revisions; agents use them instead of editing `TASKS.md`,
-`ACCEPTANCE.md`, `JOURNAL.md` or `CODE.md`. `batch apply`
+`ACCEPTANCE.md`, `JOURNAL.md`, `MODULES.md` or `CODE.md`. `batch apply`
 combines them into one ordered atomic write and one refresh. See the
 [guide](docs/GUIDE.md#writing-records-without-editing-files).
 
@@ -831,6 +836,10 @@ authoritative.
 | `JOURNAL.md` | The diary: progress, validation, what was left mid-air, and why. |
 | `TRACE.md` | The operations trace: tool calls, commands, mini-actions, changes, failures, retries. |
 | `TECH_DEBT.md` | The liabilities: known compromises, what they cost, their trigger, and what would retire them. |
+| `ASSUMPTIONS.md` | The guesses: what an agent assumed to keep going, where it was applied, and how the owner answered. |
+| `RESPONSES.md` | The owner's words: each response, under the owner's `gh` login, never edited by an agent. |
+| `AUTHORITY.md` | The grants: what the owner lets an agent do on the owner's behalf, such as `verify`. |
+| `COORDINATION.md` | How agents are run on the work: conventions and briefs. |
 | `INDEX.md` | Generated, never edited: the map an agent reads first, pointing to the records that matter now. |
 
 `.praukron/compiled/` holds the generated views: a state snapshot, the task
@@ -852,7 +861,7 @@ into why the model is shaped this way.
 
 **Implemented and tested.** The compiler and its twenty-six commands, acceptance
 contracts with evidence, phases, gates, computed obstacles, the critical path,
-the dashboard with its lanes, force and 3D views, the execution/operations split, technical debt, the index and retrieval, optional CodeGraph, the optional embedded graph library's `engine` commands with `engine impact`, `why`, the context packet, assumptions, owner responses and the served review page, agent authority and delegated verification, and task–code references with their capture from Git at a task's close. 1329 unit tests plus an installer
+the dashboard with its lanes, force and 3D views, the execution/operations split, technical debt, the index and retrieval, optional CodeGraph, the optional embedded graph library's `engine` commands with `engine impact`, `why`, the context packet, assumptions, owner responses and the served review page, agent authority and delegated verification, task–code references with their capture from Git at a task's close, and maps with typed tickets. 1618 unit tests plus an installer
 regression suite, and deleting the compiled directory reproduces every generated
 file byte for byte:
 
@@ -924,7 +933,7 @@ For OpenCode setup, see its [providers](https://opencode.ai/docs/providers),
 
 ## Releases
 
-The current release is v5.0.0. `VERSION` holds it and [`CHANGELOG.md`](CHANGELOG.md) summarises
+The current release is v4.3.0. `VERSION` holds it and [`CHANGELOG.md`](CHANGELOG.md) summarises
 what changed. Every release from v0.4.6 is archived and citable:
 [`10.5281/zenodo.22897871`](https://doi.org/10.5281/zenodo.22897871) always resolves to the latest one, and
 [`CITATION.cff`](CITATION.cff) is what GitHub's *Cite this repository* reads.
@@ -959,7 +968,9 @@ never touches a chronicle record. For guidance — the workflows in
 
 The installer lists every file it replaced or staged. It will not install an
 older runtime over a newer one unless you pass `--allow-downgrade`, and
-`--ref <tag>` installs a specific release.
+`--ref <tag>` installs a specific release. After a downgrade the records are
+unchanged, but the generated views are still the newer release's; write them
+again with `praukron compile --force && praukron graph --force && praukron dashboard --force`.
 
 The rename uses `praukron`, `.praukron/`, and the `praukron` Python package.
 Upgrade an existing Prokron installation with the Praukron installer: its
