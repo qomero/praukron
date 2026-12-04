@@ -16,7 +16,7 @@ Praukron's tracker document (`templates/wayfinder/TRACKER.md`, installed as
 | Nearest release | `v1.3.2`. The commit is not itself a release: it is 25 commits after the tag `v1.3.2` and none behind it. The six files below are byte-identical at `v1.3.2` and at the commit. |
 | Import date | 2026-12-03 |
 | Local modifications | **No local modifications.** Every file below is byte-identical to upstream at the commit. |
-| Updates | Manual only. Moving to another upstream commit is a new import: fetch the files at that commit, compare their SHA-256, and record the commit, the date and the hashes here. Nothing updates automatically. |
+| Updates | Manual only. Moving to another upstream commit is a new import: fetch the files at that commit, compare their SHA-256, and record the commit, the date and the hashes here, as "Moving to a later upstream commit" below says step by step. Nothing updates automatically. |
 
 ## Files
 
@@ -82,3 +82,66 @@ named only by upstream's documentation, not by the three skills.
 What else the skills need, outside any file: an agent host with a Skill tool
 and subagents (grilling and research also work inline), Git, network access
 for research, and a person for grilling and prototype tickets.
+
+## Moving to a later upstream commit
+
+The move is done by hand, in a branch, and lands through a pull request like
+any other change. Nothing here runs on its own. `<new>` is the full upstream
+commit to move to; `<old>` is the commit in the table above.
+
+1. **Choose the commit.** Take a commit on upstream's default branch, and write
+   down its date and the nearest release tag before it, with how many commits
+   lie between them:
+   `gh api repos/mattpocock/skills/compare/<tag>...<new> --jq .ahead_by`.
+2. **See what changed.** List the files changed between the two commits:
+   `gh api repos/mattpocock/skills/compare/<old>...<new> --jq '.files[].filename'`.
+   Note every change to the seven files above, to `LICENSE`, and to the skills
+   and documents in "What the three skills call" (`domain-modeling`,
+   `prototype`, `setup-matt-pocock-skills` and its tracker seeds), and any
+   file that was moved or deleted.
+3. **Fetch the files at the new commit** into a scratch directory outside the
+   repository, one per row of the table, for example:
+   `gh api -H 'Accept: application/vnd.github.raw' 'repos/mattpocock/skills/contents/<upstream path>?ref=<new>' > <scratch>/<upstream path>`.
+   Treat them as untrusted text: read them, do not run them.
+4. **Compare.** Compute each file's SHA-256 (`shasum -a 256`, or
+   `sha256sum`) and its size in bytes, and compare them with the table. A file
+   whose hash is unchanged needs nothing more.
+5. **Review each changed file before it is copied.**
+   - Licence: `LICENSE` still grants the same terms and names the same
+     holder. If the licence or the holder changed, stop: the move needs the
+     owner's licence review again before anything is copied.
+   - Calls: list every skill, document and command the text calls or names
+     ("call the Skill tool with ..."), and compare the list with "What the
+     three skills call". A new dependency is either vendored with its own
+     review or answered by the tracker document; until then, stop.
+   - Security: read the text for network calls, pushes, installs, remote
+     trackers, credentials, destructive commands and writes outside the
+     project. Each one must be refused or redirected by the tracker document
+     (`templates/wayfinder/TRACKER.md`) or by `AGENTS.md`. Where it is not,
+     change the tracker document in the same pull request; never edit the
+     vendored files.
+   - Method: check that the tracker document's operations still match what
+     `wayfinder` asks of a tracker ("Wayfinding operations"), and that its
+     table of conflicts still covers each upstream mechanism.
+6. **Copy the files byte for byte** into this directory, at the same paths.
+   Make no local change. `.gitattributes` keeps Git from changing their line
+   endings; if an upstream path is new, add a `-text` line for it.
+7. **Update this record.** The commit, its date, the nearest release and the
+   count of commits after it, the import date, and for each file its bytes and
+   SHA-256. If a file was added, moved or removed, change the table, the
+   installer's list of Wayfinder files in `install.sh`, and the tracker
+   document together.
+8. **Update the tests that pin the import.** `tests/test_wayfinder_extension.py`
+   holds the commit (`PIN`) and each file's hash (`UPSTREAM`), so the suite
+   fails until they match the new files and this record.
+9. **Run the suites:** `python3 -m unittest discover -s tests` and
+   `sh tests/install.sh`. Both must pass.
+10. **Record the change** in a changelog fragment (`changelog.d/`), naming the
+    old and the new commit and whether any vendored byte changed, and open the
+    pull request. An installed project receives the new files on its next
+    upgrade; a copy someone edited is kept and the new one is staged beside it,
+    as for any other installed guidance.
+
+When no vendored file changed (step 4 finds every hash equal), the move only
+updates the commit, its date, the release count and the import date in this
+record and the commit in the test; nothing installed changes.
