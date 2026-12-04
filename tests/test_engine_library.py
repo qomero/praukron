@@ -305,11 +305,10 @@ class RealLibraryTest(unittest.TestCase):
         self.assertTrue(later["results"][0]["olderThanFile"])
         self.assertEqual(db.read_bytes(), before, "a search wrote the index")
 
-    # The engine indexes both methods with no parent (only their qname names the type), so neither resolves.
-    @unittest.expectedFailure
     def test_go_and_rust_methods_resolve_under_their_type(self) -> None:
         """A Go method with a receiver and a Rust method in an `impl` block resolve
-        as Type.method: the match needs the engine to give each method its type as parent."""
+        as Type.method. The engine stores both with no parent and names the type
+        in the method's container column; the match places the method under it."""
         from test_code_references import reference
 
         (self.chronicle / "CODE.md").write_text("# Code references\n\n" + "\n".join([

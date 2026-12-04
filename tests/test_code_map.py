@@ -264,6 +264,104 @@ class TestMatchingRules(MapCase):
         self.assertTrue(self.match("pkg/util.py", "normalize")["stale"])
 
 
+# Members the engine stores with no parent, naming their type only in the
+# container column, as crowbett/codegraph 0dbef57e records a Go method with a
+# receiver and a Rust method in an `impl` block.
+PARENTLESS_SOURCES = {
+    "shop/store.go": "package shop\n\ntype Store struct{}\n\nfunc (s *Store) Open() {}\n\nfunc Close() {}\n",
+    "shop/extra.go": "package shop\n\nfunc (s *Store) Flush() {}\n",
+    "shop/lib.rs": "pub struct Engine;\nimpl Engine { pub fn open() {} }\npub struct Other;\n",
+    "shop/twice.rs": "mod a { pub struct Engine; }\nmod b { pub struct Engine; }\nimpl a::Engine { fn open() {} }\n",
+}
+PARENTLESS_FILES = [  # id, path, language
+    (5, "shop/store.go", "go"), (6, "shop/extra.go", "go"), (7, "shop/lib.rs", "rust"), (8, "shop/twice.rs", "rust"),
+]
+PARENTLESS_SYMBOLS = [  # id, file, parent, name, kind, qname, container, start, end
+    (50, 5, None, "Store", "struct", "shop.Store", None, 3, 3),
+    (51, 5, None, "Open", "method", "shop.Store.Open", "Store", 5, 5),
+    (52, 5, None, "Close", "function", "shop.Close", None, 7, 7),
+    (60, 6, None, "Flush", "method", "shop.Store.Flush", "Store", 3, 3),
+    (70, 7, None, "Engine", "struct", "Engine", None, 1, 1),
+    (71, 7, None, "open", "method", "Engine::open", "Engine", 2, 2),
+    (72, 7, None, "Other", "struct", "Other", None, 3, 3),
+    (80, 8, None, "a", "module", "a", None, 1, 1),
+    (81, 8, 80, "Engine", "struct", "a::Engine", None, 1, 1),
+    (82, 8, None, "b", "module", "b", None, 2, 2),
+    (83, 8, 82, "Engine", "struct", "b::Engine", None, 2, 2),
+    (84, 8, None, "open", "method", "Engine::open", "Engine", 3, 3),
+]
+
+
+class TestParentlessMembers(MapCase):
+    """AC-T-GRAPH-METHOD-01-02 and -03: a member with no parent is named under
+    the type only by what the graph records, and never by a guess."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        for path, text in PARENTLESS_SOURCES.items():
+            (self.root / path).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / path).write_text(text, encoding="utf-8")
+        con = sqlite3.connect(str(self.db))
+        for file_id, path, language in PARENTLESS_FILES:
+            size = len(PARENTLESS_SOURCES[path].encode("utf-8"))
+            con.execute("INSERT INTO files VALUES (?, 1, ?, ?, 'h', 0, ?, 9, '', 'shop', NULL, 0)",
+                        (file_id, path, language, size))
+        for symbol_id, file_id, parent, name, kind, qname, container, start, end in PARENTLESS_SYMBOLS:
+            con.execute("INSERT INTO symbols VALUES (?, ?, 1, ?, ?, ?, ?, ?, ?, ?, 0, ?, 0, '', NULL, 1, 0, "
+                        "NULL, NULL, NULL)", (symbol_id, file_id, parent, name, kind, qname, qname, container,
+                                              start, end))
+        con.commit()
+        con.close()
+
+    def match(self, path, symbol) -> dict:
+        index = codemap.Index(self.db, self.root)
+        self.addCleanup(index.close)
+        return codemap.match(index, self.root, path, symbol)
+
+    def found(self, path, symbol) -> tuple:
+        result = self.match(path, symbol)
+        if not result["matched"]:
+            return (result["reason"],)
+        return (result["rule"], [n["id"] for n in result["nodes"]], [n["symbol"] for n in result["nodes"]])
+
+    def test_a_go_method_resolves_under_its_receiver_type(self):
+        self.assertEqual(self.found("shop/store.go", "Store.Open"), ("name", ["s:51"], ["Store.Open"]))
+
+    def test_a_rust_method_resolves_under_its_impl_type(self):
+        self.assertEqual(self.found("shop/lib.rs", "Engine::open"), ("qualified", ["s:71"], ["Engine.open"]))
+        self.assertEqual(self.found("shop/lib.rs", "Engine.open"), ("name", ["s:71"], ["Engine.open"]))
+
+    def test_a_go_method_declared_apart_from_its_type_resolves_by_its_container(self):
+        self.assertEqual(self.found("shop/extra.go", "Store.Flush"), ("name", ["s:60"], ["Store.Flush"]))
+
+    def test_the_bare_name_still_matches_as_before(self):
+        self.assertEqual(self.found("shop/store.go", "Open"), ("name", ["s:51"], ["Store.Open"]))
+        self.assertEqual(self.found("shop/twice.rs", "open"), ("name", ["s:84"], ["open"]))
+
+    def test_another_type_does_not_take_the_member(self):
+        self.assertEqual(self.found("shop/lib.rs", "Other::open"), ("symbol-absent",))
+        self.assertEqual(self.found("shop/store.go", "Other.Open"), ("symbol-absent",))
+
+    def test_nothing_recorded_ties_a_parentless_function_to_a_type(self):
+        self.assertEqual(self.found("shop/store.go", "Store.Close"), ("symbol-absent",))
+        self.assertEqual(self.found("shop/store.go", "Close"), ("name", ["s:52"], ["Close"]))
+
+    def test_two_types_of_the_container_name_are_not_guessed_between(self):
+        for symbol in ("Engine::open", "a::Engine::open", "b.Engine.open", "Engine.open"):
+            self.assertEqual(self.found("shop/twice.rs", symbol), ("symbol-absent",), symbol)
+
+    def test_a_store_without_the_container_column_matches_as_before(self):
+        if sqlite3.sqlite_version_info < (3, 35):
+            self.skipTest("SQLite older than 3.35 cannot drop a column")
+        con = sqlite3.connect(str(self.db))
+        con.execute("ALTER TABLE symbols DROP COLUMN container")
+        con.commit()
+        con.close()
+        self.assertEqual(self.found("shop/store.go", "Store.Open"), ("symbol-absent",))
+        self.assertEqual(self.found("shop/store.go", "Open"), ("name", ["s:51"], ["Open"]))
+        self.assertEqual(self.found("pkg/service.py", "Catalog.add"), ("name", ["s:22"], ["Catalog.add"]))
+
+
 class TestTaskMap(MapCase):
     """AC-T-GRAPH-JOIN-01-01 and -05: a task's code map, every item labelled with its source."""
 
