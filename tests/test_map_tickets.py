@@ -332,6 +332,21 @@ class TestModuleFields(MapCase):
                                                  "set": {"notes": "Lost update."}})
         self.assertEqual(again["error"]["code"], "stale-revision")
 
+    def test_an_empty_module_update_names_the_module_fields_and_no_task_field(self) -> None:
+        add_map(self.root)
+        project = self.load()
+        payload = {"id": "M-MAP", "expectRevision": revision(self.root, project, "M-MAP"), "set": {}}
+        direct = module_update.update(self.root, payload)["error"]
+        through_batch = batch.apply(self.root, {"operations": [{"op": "module update", **payload}]})["error"]
+        for error in (direct, through_batch):
+            self.assertEqual(error["code"], "empty-set")
+            for name in ("notes", "notYetSpecified", "Notes", "Not yet specified"):
+                self.assertIn(name, error["message"])
+            for name in ("status", "owner", "claimed", "evidence", "validation", "addGovernedBy",
+                         "addDependencies", "removeDependencies"):
+                self.assertNotIn(name, error["message"])
+        self.assertEqual(through_batch["message"], direct["message"])
+
     def test_module_update_adds_a_missing_field_and_runs_in_a_batch(self) -> None:
         project = self.load()
         result = batch.apply(self.root, {"operations": [
@@ -404,6 +419,10 @@ class TestTicketType(MapCase):
         for kind in ("prototype", "task"):
             refused = task.add(self.root, self.payload(f"T-{kind.upper()}", kind))
             self.assertEqual(refused["error"]["code"], "ticket-needs-owner", refused)
+            message = refused["error"]["message"]
+            self.assertEqual(message, f"a {kind} ticket may change the repository, so only the owner closes it; "
+                                      "include authority owner")
+            self.assertEqual((message.count("owner closes"), message.count("authority owner")), (1, 1))
         self.assertTrue(task.add(self.root, self.payload("T-OWNED", "task", authority="owner"))["ok"])
         # With it, no agent write closes the ticket.
         criteria = (self.authority / "ACCEPTANCE.md").read_text(encoding="utf-8").replace(
@@ -473,6 +492,24 @@ class TestPlanningClose(ScopeCase):
              "set": {"status": "DONE", "evidence": "answered"}}]})
         self.assertEqual(through_batch["error"]["code"], "ticket-changed-files")
         self.assertEqual(self.snapshot(), before)
+
+    def test_a_refused_close_states_its_hint_once_through_batch_as_through_task_update(self) -> None:
+        self.claim("T-RS")
+        self.claim("T-GR")
+        self.write("src/app.py", "print('two')\n")
+        for task_id, code in (("T-RS", "ticket-changed-files"), ("T-GR", "grilling-unanswered")):
+            with self.subTest(code=code):
+                if code == "grilling-unanswered":
+                    self.write("src/app.py", "print('one')\n")
+                direct = self.close(task_id)["error"]
+                through_batch = batch.apply(self.root, {"operations": [
+                    {"op": "task update", "id": task_id, "expectRevision": revision(self.root, self.project(), task_id),
+                     "set": {"status": "DONE", "evidence": "answered"}}]})["error"]
+                self.assertEqual((direct["code"], through_batch["code"]), (code, code))
+                hint = mutate.NEXT_STEP[code]
+                self.assertEqual(direct["message"].count(hint), 1, direct["message"])
+                self.assertEqual(through_batch["message"].count(hint), 1, through_batch["message"])
+                self.assertEqual(through_batch["message"], direct["message"])
 
     def test_with_changes_only_under_praukron_it_closes(self) -> None:
         self.claim("T-RS")

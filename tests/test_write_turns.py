@@ -305,6 +305,20 @@ class Refusals(FixtureCase):
         error = self.refuse("task update", {"id": "T-TWO", "expectRevision": "0123456789abcdef"}, "empty-set")
         self.assertTrue(error["example"]["set"])
 
+    def test_a_refusal_relayed_by_batch_states_its_next_step_once(self):
+        """Every operation a batch runs: its refusal reads as it does on its own, the next step once."""
+        cases = [(name, {**mutate.example(*mutate.SCHEMAS[name.replace(" ", ".")]), "surplus": 1}, "unknown-field")
+                 for name in batch.OPERATIONS]
+        cases.append(("task update", {**task_update.EXAMPLE, "id": "T-MISSING"}, "record-not-found"))
+        cases.append(("task update", {"id": "T-TWO", "expectRevision": "0123456789abcdef"}, "empty-set"))
+        for name, payload, code in cases:
+            with self.subTest(op=name, code=code):
+                direct = mutate.refusal(name.replace(" ", "."), mutate.WriteError(code, "x"))["error"]["message"]
+                step = direct[len("x; "):]
+                _, result = run(self.root, "batch apply", {"operations": [{"op": name, **payload}]})
+                self.assertEqual(result["error"]["code"], code, result)
+                self.assertEqual(result["error"]["message"].count(step), 1, result["error"]["message"])
+
     def test_record_refusals_carry_no_example(self):
         error = self.refuse("task update", {**task_update.EXAMPLE, "id": "T-MISSING"}, "record-not-found")
         self.assertNotIn("example", error)

@@ -357,6 +357,33 @@ printf '\n## T-BROKEN: Bad\n- Status: DONE\n- Phase: P-NONE\n- Validation: SYNTH
 grep -Fq 'could not be refreshed' "$upgrade/output-broken"
 grep -Fq 'praukron compile' "$upgrade/output-broken"
 grep -Fq 'T-BROKEN' "$upgrade/.praukron/chronicle/TASKS.md"
+grep -Fq 'Fix what `.praukron/praukron validate`' "$upgrade/output-broken"
+
+# A downgrade over views a newer release wrote names that cause and gives a
+# command that succeeds; validate has nothing to report, so it is not sent there.
+newer="$fixture/source-newer"
+make_source "$newer" newer
+printf '999.0.0\n' > "$newer/VERSION"
+down="$fixture/downgrade"
+mkdir -p "$down"
+"$newer/install.sh" "$down" --no-link >/dev/null
+printf '\n## T-001: Real work\n- Status: DONE\n- Phase: P-NONE\n- Validation: SYNTHETIC\n- Dependencies: none\n- AC: AC-T-001\n- Evidence: recorded\n- Governed by: none\n' >> "$down/.praukron/chronicle/TASKS.md"
+printf '\n## AC-T-001 — Real work\n\n- `AC-T-001-01` — It exists. `INSPECTION` · `PASS`\n  - Evidence: it does.\n' >> "$down/.praukron/chronicle/ACCEPTANCE.md"
+( cd "$down" && .praukron/praukron compile >/dev/null && .praukron/praukron graph >/dev/null \
+  && .praukron/praukron dashboard >/dev/null )
+grep -Fq '"generatorVersion": "999.0.0"' "$down/.praukron/compiled/project.json"
+"$root/install.sh" "$down" --no-link --allow-downgrade > "$down/output"
+grep -Fq 'a newer release of Praukron wrote' "$down/output"
+grep -Fq '.praukron/praukron compile --force && .praukron/praukron graph --force && .praukron/praukron dashboard --force' \
+  "$down/output"
+if grep -Fq 'Fix what' "$down/output"; then
+  echo "a downgrade sent the reader to validate, which reports nothing" >&2
+  exit 1
+fi
+( cd "$down" && .praukron/praukron validate --quiet >/dev/null )
+( cd "$down" && .praukron/praukron compile --force >/dev/null && .praukron/praukron graph --force >/dev/null \
+  && .praukron/praukron dashboard --force >/dev/null )
+grep -Fq "\"generatorVersion\": \"$(cat "$root/VERSION")\"" "$down/.praukron/compiled/project.json"
 
 # A stale installation is visible to someone who never reinstalls.
 stale="$fixture/stale"

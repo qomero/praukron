@@ -1044,7 +1044,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     embedded = subparsers.add_parser(
         "engine",
-        help="optional embedded graph library: status, index, export, map, impact, search, query "
+        help="optional embedded graph library: status, index, export, map, impact, overlap, search, query "
              "(derived output, never authority)",
     )
     embedded_commands = embedded.add_subparsers(dest="action", required=True)
