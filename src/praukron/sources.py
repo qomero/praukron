@@ -352,13 +352,70 @@ def indexing_now(root: Path) -> Optional[Dict[str, Any]]:
         started = _iso(marker.stat().st_mtime)
     except (OSError, ValueError, KeyError, TypeError):
         return None
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
+    if not _process_lives(pid):
         return None
+    return {"pid": pid, "startedAt": started}
+
+
+_ON_WINDOWS = os.name == "nt"
+_ERROR_ACCESS_DENIED = 5
+_PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+_STILL_ACTIVE = 259
+
+
+def _process_lives(pid: int) -> bool:
+    """Whether process `pid` exists and has not exited. Sends nothing to it."""
+    if _ON_WINDOWS:
+        # On Windows `os.kill(pid, 0)` is not a probe: it sends CTRL_C_EVENT to
+        # a live process and fails with a plain OSError for an ended one.
+        return _windows_process_lives(pid)
+    try:
+        os.kill(pid, 0)  # signal 0 on POSIX checks existence and sends nothing
+    except ProcessLookupError:
+        return False
     except OSError:
         pass  # it lives under another user
-    return {"pid": pid, "startedAt": started}
+    return True
+
+
+def _kernel32() -> Any:
+    import ctypes
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)  # type: ignore[attr-defined]
+    # Handles are pointer-sized: without these declarations ctypes would pass
+    # and return them as 32-bit ints and truncate them on 64-bit Windows.
+    kernel32.OpenProcess.argtypes = (ctypes.c_ulong, ctypes.c_int, ctypes.c_ulong)
+    kernel32.OpenProcess.restype = ctypes.c_void_p
+    kernel32.GetExitCodeProcess.argtypes = (ctypes.c_void_p, ctypes.POINTER(ctypes.c_ulong))
+    kernel32.GetExitCodeProcess.restype = ctypes.c_int
+    kernel32.CloseHandle.argtypes = (ctypes.c_void_p,)
+    kernel32.CloseHandle.restype = ctypes.c_int
+    return kernel32
+
+
+def _windows_process_lives(pid: int, kernel32: Any = None,
+                           last_error: Optional[Callable[[], int]] = None) -> bool:
+    """Ask Windows whether `pid` exists and has not exited, standard library only.
+
+    Access denied means the process lives under another user. Any other failure
+    to open it (ERROR_INVALID_PARAMETER for a process that has ended) reads as
+    ended, so a stale marker never reads as indexing for ever."""
+    import ctypes
+
+    if pid <= 0:
+        return False
+    kernel32 = _kernel32() if kernel32 is None else kernel32
+    last_error = ctypes.get_last_error if last_error is None else last_error  # type: ignore[attr-defined]
+    handle = kernel32.OpenProcess(_PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
+    if not handle:
+        return last_error() == _ERROR_ACCESS_DENIED
+    try:
+        code = ctypes.c_ulong()
+        if not kernel32.GetExitCodeProcess(handle, ctypes.byref(code)):
+            return True  # opened but unreadable: it exists, as under another user
+        return code.value == _STILL_ACTIVE
+    finally:
+        kernel32.CloseHandle(handle)
 
 
 def index_state(root: Path, db: Optional[Path] = None,

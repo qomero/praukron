@@ -169,6 +169,98 @@ class TestFreshness(SourceCase):
         self.assertEqual(sources.index_state(self.root, self.db)["freshness"], sources.UNAVAILABLE)
 
 
+def _no_kill(*args: object) -> None:
+    raise AssertionError(f"os.kill must not be called on Windows: {args}")
+
+
+class _FakeKernel32:
+    """Stands in for kernel32 so the Windows branch runs on every platform."""
+
+    def __init__(self, handle: int = 0, error: int = 0, exit_code: int = 259, readable: bool = True) -> None:
+        self.handle, self.error, self.exit_code, self.readable = handle, error, exit_code, readable
+        self.opened: list = []
+        self.closed: list = []
+
+    def OpenProcess(self, access: int, inherit: bool, pid: int) -> int:  # noqa: N802
+        self.opened.append((access, inherit, pid))
+        return self.handle
+
+    def GetExitCodeProcess(self, handle: int, code: object) -> int:  # noqa: N802
+        code._obj.value = self.exit_code  # type: ignore[attr-defined]
+        return 1 if self.readable else 0
+
+    def CloseHandle(self, handle: int) -> int:  # noqa: N802
+        self.closed.append(handle)
+        return 1
+
+
+class TestLiveness(SourceCase):
+    """AC-T-WIN-LIVENESS-01-01 and -02: the indexing process is probed without
+    sending it anything; on POSIX the behaviour is the one it always had."""
+
+    def marker(self, pid: int) -> None:
+        self.with_index()
+        (self.db.parent / sources.INDEXING_FILE).write_text(json.dumps({"pid": pid}))
+
+    def test_windows_asks_the_system_and_never_calls_os_kill(self) -> None:
+        self.marker(4242)
+        for lives in (True, False):
+            with self.subTest(lives=lives), mock.patch.object(sources, "_ON_WINDOWS", True), \
+                    mock.patch.object(sources.os, "kill", side_effect=_no_kill), \
+                    mock.patch.object(sources, "_windows_process_lives", return_value=lives) as probe:
+                state = sources.index_state(self.root, self.db)["freshness"]
+                probe.assert_called_once_with(4242)
+                if lives:
+                    self.assertEqual(state, sources.INDEXING)
+                else:
+                    self.assertNotEqual(state, sources.INDEXING)
+
+    def test_windows_probe_reads_open_process_and_exit_code(self) -> None:
+        access_denied, invalid_parameter = 5, 87
+        cases = [
+            ("running", _FakeKernel32(handle=77, exit_code=259), True),
+            ("exited", _FakeKernel32(handle=77, exit_code=0), False),
+            ("exit code unreadable", _FakeKernel32(handle=77, readable=False), True),
+            ("another user's", _FakeKernel32(error=access_denied), True),
+            ("ended", _FakeKernel32(error=invalid_parameter), False),
+        ]
+        for name, kernel32, expected in cases:
+            with self.subTest(name), mock.patch.object(sources.os, "kill", side_effect=_no_kill):
+                self.assertIs(sources._windows_process_lives(4242, kernel32, lambda k=kernel32: k.error), expected)
+                self.assertEqual(kernel32.opened, [(0x1000, False, 4242)])  # PROCESS_QUERY_LIMITED_INFORMATION
+                self.assertEqual(kernel32.closed, [77] if kernel32.handle else [])
+        self.assertFalse(sources._windows_process_lives(0, _FakeKernel32(handle=77)))
+
+    @unittest.skipUnless(os.name == "nt", "needs Windows")
+    def test_windows_probe_against_real_processes(self) -> None:
+        with mock.patch.object(sources.os, "kill", side_effect=_no_kill):
+            self.assertTrue(sources._windows_process_lives(os.getpid()))
+            child = subprocess.Popen([sys.executable, "-c", "pass"])
+            child.wait()
+            self.assertFalse(sources._windows_process_lives(child.pid))
+
+    @unittest.skipIf(os.name == "nt", "POSIX only")
+    def test_posix_keeps_signal_zero(self) -> None:
+        self.marker(4242)
+        cases = [
+            ("live", None, True),
+            ("ended", ProcessLookupError(), False),
+            ("another user's", PermissionError(), True),
+        ]
+        for name, raised, indexing in cases:
+            with self.subTest(name), mock.patch.object(sources.os, "kill", side_effect=raised) as kill:
+                state = sources.index_state(self.root, self.db)["freshness"]
+                kill.assert_called_once_with(4242, 0)
+                self.assertEqual(state == sources.INDEXING, indexing)
+
+    @unittest.skipIf(os.name == "nt", "POSIX only")
+    def test_posix_reads_real_processes(self) -> None:
+        self.assertTrue(sources._process_lives(os.getpid()))
+        child = subprocess.Popen([sys.executable, "-c", "pass"])
+        child.wait()
+        self.assertFalse(sources._process_lives(child.pid))
+
+
 class TestNothingInstalled(SourceCase):
     """AC-T-CIL-PROV-01-03."""
 
