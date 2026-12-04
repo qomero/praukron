@@ -4,7 +4,7 @@ Praukron records its own history in `.praukron/chronicle/JOURNAL.md` and its
 decisions in `.praukron/chronicle/ADR/`. This file is the short version, for
 people arriving from a release page.
 
-## 5.0.0 — 2026-12-04
+## 4.3.0 — 2026-12-04
 
 This release adds the optional Wayfinder extension and completes task-code
 intelligence. `install.sh --with-wayfinder` installs it: maps that plan what is
@@ -119,11 +119,14 @@ chronicle without maps compiles, validates and renders as before.
   library reads and indexes every file Git does not ignore and that is not
   hidden, that a file holding a secret is kept out by ignoring it, and that
   handling what CodeGraph sends over the network is the user's.
-- Documentation for 5.0.0: README introduces the optional Wayfinder
+- Documentation for 4.3.0: README introduces the optional Wayfinder
   extension; the guide walks through it in one section, from installing it to
   the owner's typed answer to a grilling ticket, with output from a real run;
   the specification adds the refusals of `module update` and
-  `respond --confirm`, the map packet's `responses`, and the extension's files.
+  `respond --confirm`, the map packet's `responses`, and the extension's
+  files. The dashboard images are regenerated from the current interface, and
+  a new one shows a map in the product hierarchy. The guide and README say how
+  to write the generated views again after a downgrade.
 - `engine map` resolves a Go method with a receiver (`Store.Open`) and a Rust
   method in an `impl` block (`Engine::open`) under their type. The engine
   stores such a method with no parent and names the type in its `container`

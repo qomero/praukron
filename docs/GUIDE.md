@@ -47,6 +47,14 @@ the new version is written under `.praukron/upgrade/` for you to merge. The
 output lists both. It refuses to install an older runtime over a newer one
 unless you pass `--allow-downgrade`.
 
+After a downgrade every record is kept as it was, but the generated views are
+still the newer release's, and the older tool refuses to overwrite them. The
+installer says the views could not be refreshed; write them again on purpose:
+
+```sh
+praukron compile --force && praukron graph --force && praukron dashboard --force
+```
+
 In a Git repository the installer also keeps a marked block in `.gitattributes`
 so `JOURNAL.md` and the ADR index merge cleanly when two branches both append
 to them.
@@ -1000,7 +1008,7 @@ Wayfinder extension installed; its tracker document is .praukron/wayfinder/TRACK
 ```
 
 The one-line install takes the same flag (`… | sh -s -- --with-wayfinder`).
-It installs the latest published release; the extension ships since 5.0.0,
+It installs the latest published release; the extension ships since 4.3.0,
 so with an older release add `--ref main`.
 
 The extension adds these files, and nothing else:
@@ -1332,6 +1340,10 @@ hierarchy: its destination, notes, what is not yet specified, the frontier,
 the resolved tickets and what is out of scope. A grilling ticket waiting for
 your answer appears in Review with the command to run.
 
+<p align="center">
+  <img src="assets/dashboard-map.png" alt="The map M-TAX, Tax abroad, in Work's product hierarchy of a synthetic invoicing project: its destination, its notes and what is not yet specified, then the map frontier with one research ticket, one resolved ticket, out of scope with no ticket, and the module's four tickets with their status, one of them a grilling ticket in progress." width="900">
+</p>
+
 #### Changing the notes, and the destination
 
 `module update` rewrites `Notes` or `Not yet specified` under a revision
@@ -1627,7 +1639,7 @@ gives each file or symbol its earlier paths and the tasks and decisions behind
 it.
 
 <p align="center">
-  <img src="assets/dashboard-registry.png" alt="The Work task registry filtered by the word invoice shows eight of thirty tasks with Files and Symbols counts: T-BILL-01 with 3 files and 4 symbols, T-BILL-02 with 1 and 1, the work-in-progress T-BILL-03 with 1 and 1, and five tasks with none." width="900">
+  <img src="assets/dashboard-registry.png" alt="The Work task registry filtered by the word invoice shows eight of thirty-four tasks with Files and Symbols counts: T-BILL-01 with 3 files and 4 symbols, T-BILL-02 with 1 and 1, the work-in-progress T-BILL-03 with 1 and 1, and five tasks with none." width="900">
 </p>
 
 **Work done somewhere else.** A task worked in another worktree, a task
