@@ -576,11 +576,14 @@ never replaces a `praukron` it did not write — if there is nowhere to put it,
 the installer says so and `.praukron/praukron` works exactly the same. Pass
 `--no-link` to skip it.
 
-It runs on Linux, macOS and Windows with Python 3.9 or newer. On Windows, run
+It needs Python 3.9 or newer. Linux and macOS are tested automatically on
+every change; Windows is not yet covered by automated tests. On Windows, run
 the installer from Git Bash; afterwards `praukron` works in Git Bash,
 PowerShell and cmd alike, through a `praukron.cmd` beside each launcher. The
 tool finds a real interpreter under `py`, `python3` or `python`, so the
-Microsoft Store `python3` placeholder does not get in the way.
+Microsoft Store `python3` placeholder does not get in the way. Known on
+Windows: install with the release command above, not from a Git checkout that
+converts line endings.
 
 <details>
 <summary>Starting a new project, installing from a checkout, or using the GitHub CLI</summary>
