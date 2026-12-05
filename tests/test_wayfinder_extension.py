@@ -438,6 +438,9 @@ class TestInstallation(ExtensionCase):
         # The workflows were renamed pkr-<name> since (T-PKR-RENAME-01); that
         # installer, given the same names, is the one to compare against.
         renamed = re.sub(rb"praukron-(\$command|init|resume)\b", rb"pkr-\1", old.stdout)
+        # The handoff write added one runtime module since (T-HANDOFF-ROLL-01); it installs it too.
+        renamed = renamed.replace(b" archive_recovery serve cli;", b" archive_recovery handoff serve cli;")
+        self.assertIn(b" archive_recovery handoff serve cli;", renamed)
         (previous / "install.sh").write_bytes(renamed)
         tree_current, printed_current = self.outputs(current)
         tree_previous, printed_previous = self.outputs(previous)

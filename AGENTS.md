@@ -61,7 +61,7 @@ out of date; run `dashboard` only when a person needs the page. The tool writes 
 `respond` (the owner's responses); `archive plan|apply|restore <phase>` (owner
 only: moves a COMPLETE phase's, or P-NONE's, eligible closed records, verbatim,
 into `chronicle/archive/<phase>/`, where they stay authority and the write
-commands cannot change them; ADRs and conventions never move); and seven validated, atomic structured writes (ADR-068, amended by ADR-074, ADR-076, ADR-086). Use these
+commands cannot change them; ADRs and conventions never move); and eight validated, atomic structured writes (ADR-068, amended by ADR-074, ADR-076, ADR-086). Use these
 instead of editing `TASKS.md`, `ACCEPTANCE.md` or `JOURNAL.md`:
 
 ```sh
@@ -72,6 +72,7 @@ instead of editing `TASKS.md`, `ACCEPTANCE.md` or `JOURNAL.md`:
 .praukron/praukron task update --input -      # update fields or addGovernedBy (ADR-074)
 .praukron/praukron module update --input -    # a module's Notes or Not yet specified
 .praukron/praukron acr add --input -          # an Acceptance Change Request for a frozen criterion
+.praukron/praukron handoff set --input -      # the one handoff section; older ones are archived
 .praukron/praukron batch apply --input -      # several of these at once, all or nothing
 ```
 
@@ -84,6 +85,7 @@ task add        {"id":"T-2","title":"Export","module":"M-CORE","domain":"executi
 contract add    {"task":"T-3","expectTaskRevision":"<rev>","id":"AC-T-3","title":"Import","criteria":[{"text":"Given a file, When imported, Then its rows load.","class":"TEST"}]}
 task update     {"id":"T-5","expectRevision":"<rev>","set":{"status":"DONE","evidence":"tests pass"}}
 acr add         {"task":"T-4","criterion":"AC-T-4-01","proposed":"Given a file, When saved, Then it is valid.","reason":"Untestable as written."}
+handoff set     {"title":"Export done","body":"Next: claim T-3."}
 batch apply     {"operations":[{"op":"task update","id":"T-1","expectRevision":"<rev>","set":{"status":"WIP","owner":"agent","claimed":"2026-10-16"}},{"op":"criterion set","criterion":"AC-T-1-01","state":"PASS","expectRevision":"<rev>"},{"op":"criterion set","criterion":"AC-T-1-02","state":"PASS","expectRevision":"<rev>"},{"op":"task update","id":"T-1","expectRevision":"<rev>","set":{"status":"DONE","evidence":"tests pass"}},{"op":"journal append","title":"Closed T-1","body":"Both criteria pass."}]}
 ```
 

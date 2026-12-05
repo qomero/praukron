@@ -470,7 +470,7 @@ fi
 # never runs a stale compiler against a current chronicle.
 mkdir -p "$target/$runtime/praukron"
 for module in __init__ layout model parse domain freeze validate analytics views index compile snapshot migrate \
-  mermaid drawings mission review i18n view3d shell dashboard retrieve recall refs codegraph engine codemap search sources impact codepack overlap why authority respond mutate journal task symbols scope scope_compare task_update module_update contract criterion acr ref batch archive archive_recovery serve cli; do
+  mermaid drawings mission review i18n view3d shell dashboard retrieve recall refs codegraph engine codemap search sources impact codepack overlap why authority respond mutate journal task symbols scope scope_compare task_update module_update contract criterion acr ref batch archive archive_recovery handoff serve cli; do
   copy_file "$source_dir/src/praukron/$module.py" "$target/$runtime/praukron/$module.py"
 done
 copy_file "$source_dir/VERSION" "$target/$runtime/VERSION"

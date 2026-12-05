@@ -748,6 +748,7 @@ T-PILOT-01 — Run the continuity pilot
 | `praukron contract add --input -` | Give a `TODO` task its acceptance contract. |
 | `praukron criterion set --input -` | Record one criterion's state and one-line evidence. |
 | `praukron journal append --input -` | Append one dated journal entry; a repeat is refused. |
+| `praukron handoff set --input -` | Write the one working handoff section; the older sections move, verbatim, to the archive. Any agent may run it. |
 | `praukron acr add --input -` | Record an Acceptance Change Request against a frozen criterion, for the owner to decide (ADR-076). |
 | `praukron module update --input -` | Rewrite a module's `Notes` or `Not yet specified` under a revision check. |
 | `praukron ref add --input -` | Record one task–code reference by hand: a planned file or symbol, or one capture could not name. |
@@ -862,7 +863,7 @@ into why the model is shaped this way.
 
 ## What is verified, and what is not
 
-**Implemented and tested.** The compiler and its twenty-six commands, acceptance
+**Implemented and tested.** The compiler and its twenty-seven commands, acceptance
 contracts with evidence, phases, gates, computed obstacles, the critical path,
 the dashboard with its lanes, force and 3D views, the execution/operations split, technical debt, the index and retrieval, optional CodeGraph, the optional embedded graph library's `engine` commands with `engine impact`, `why`, the context packet, assumptions, owner responses and the served review page, agent authority and delegated verification, task–code references with their capture from Git at a task's close, and maps with typed tickets. 1618 unit tests plus an installer
 regression suite, and deleting the compiled directory reproduces every generated

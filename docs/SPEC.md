@@ -394,12 +394,14 @@ record these commands do not cover.
 | `praukron task update` | `TASKS.md`, `CODE.md` at `DONE` | `Status`, `Owner`, `Claimed`, `Evidence`, `Validation` of one task; appends to `Governed by` (ADR-068, ADR-074); `Dependencies` while the task is `TODO`; `Claimed at` when it claims, and the observed references it captures when it closes (§2.9, ADR-092) |
 | `praukron module update` | `MODULES.md` | `Notes` and `Not yet specified` of one module (§2.12) |
 | `praukron acr add` | `ACCEPTANCE.md` | appends one `### ACR-<n>` request to the `## Acceptance Change Requests` log (ADR-076) |
+| `praukron handoff set` | `HANDOFF.md`, `archive/P-NONE/HANDOFF.md`, `archive/HANDOFF.order.json` | writes one `## CHECKPOINT <YYYY-MM-DD HH:MM>: <title>` section as the only working section and moves every older one, verbatim, to the archive (§2.7) |
 | `praukron ref add` | `CODE.md` | appends one task–code reference, creating the file from its template header when absent (§2.9) |
 | `praukron ref set` | `CODE.md` | one reference's verification, lifecycle or evidence in place, or an appended record that withdraws or replaces it; settling an unresolved attribution always appends (§2.9) |
 | `praukron batch apply` | the files its operations write | runs several of the writes above in order under one lock, one validation and one refresh; all or nothing (ADR-077) |
 
 With `INDEX.md` (generated), `respond` (`RESPONSES.md`, ADR-055), `scope
-capture` (`CODE.md`, §2.9) and `archive` (ADR-067, only when the owner asks),
+capture` (`CODE.md`, §2.9) and `archive` (ADR-067, only when the owner asks; any
+agent's `handoff set` moves handoff sections only),
 these are the only chronicle writes the tool makes.
 
 **Interface.** Each command takes a JSON object from `--input FILE` or
@@ -447,6 +449,18 @@ again.
   one. A task without the field is not checked.
 - `criterion set` changes a criterion's state and optionally its evidence, which
   is a single line because the parser reads one.
+- `handoff set` takes `title` (one line), `body` (Markdown without level one or
+  two headings) and optionally `at` (`YYYY-MM-DD HH:MM`, by default the local
+  clock). It puts the new section on top of `HANDOFF.md` and moves every older
+  working section with the archive's own handoff rule (§2.7), so the working
+  file holds one section. Any agent may run it: it takes no phase, no plan
+  digest and no owner step, and moves handoff sections and nothing else. Of
+  all the writes, it alone changes files under `archive/`, and only
+  `archive/P-NONE/HANDOFF.md` and `archive/HANDOFF.order.json`. It is refused
+  for an empty body (`empty-body`), a section identical to one the handoff or
+  its archive already holds (`duplicate-section`) and a time that is not one
+  (`invalid-time`); every refusal of it carries a minimal payload. It is not a
+  `batch apply` operation, so a batch never changes the archive.
 - `task update` changes only `Status`, `Owner`, `Claimed` and `Evidence` (ADR-068),
   and, as ADR-074 amended that rule, `Validation`; it also appends existing ADR ids to `Governed by` (`addGovernedBy`;
   ids already listed are skipped and reported in `alreadyGoverned`, entries are
@@ -584,9 +598,10 @@ proposed results and `wouldWrite`. The CLI exits nonzero on any refusal.
 
 `TASKS.md`, `ACCEPTANCE.md` and the lifecycle files beside them only grow;
 `archive` keeps what an agent reads bounded without losing history. It is the
-owner's command and agents never run it (ADR-067, ADR-070). Briefs, code
-references, handoff sections and owner responses move too;
-only `ADR/` never moves.
+owner's command and agents never run it (ADR-067, ADR-070), with one
+exception: `handoff set` (§2.6), which any agent runs, moves older handoff
+sections and nothing else. Briefs, code references, handoff sections and owner
+responses move too; only `ADR/` never moves.
 
 | Command | Effect |
 |---|---|
@@ -653,6 +668,12 @@ place beside its working neighbours. Packets carry the newest working section
 in full and the older working ones by heading; `retrieve "handoff <heading>"`
 also searches archived sections, newest first, and `retrieve "whole handoff"`
 returns the working file and then each archived handoff file.
+`handoff set` moves sections the same way, to `archive/P-NONE/`: a handoff has
+no phase, and `P-NONE` is the archive of records without one, where `archive
+apply P-NONE` already puts them. Its sections are merged in place by the order
+file, `archive restore P-NONE` returns them, and they keep their order with
+sections an apply of any phase moved elsewhere, whichever archive is restored
+first.
 
 **Notice.** `status` and the generated `INDEX.md` (under `## Archive due`) name
 each record file in the chronicle root that is larger than 262,144 bytes
@@ -665,7 +686,7 @@ one plan per phase from the already loaded project, without a snapshot,
 lock or write (about 15 ms on a chronicle of 236 tasks and 2,137 references
 with two files over it, about 100 ms with every record file over it), and an
 oversized `JOURNAL.md` also reads the journals. No command but `archive
-apply` moves a record.
+apply` moves a record, apart from `handoff set`, which moves handoff sections.
 
 **Transaction.** The move is written file by file atomically under a durable
 recovery record, then read back: authored records must equal their originals

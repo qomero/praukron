@@ -291,6 +291,15 @@ heading; `retrieve "handoff <heading>"` finds an archived section by its
 heading, and `retrieve "whole handoff"` returns the working file and then each
 archived handoff file.
 
+**The handoff write.** An agent checkpoints with `praukron handoff set --input -`
+(`{"title": …, "body": …}`) instead of editing `HANDOFF.md`. The new section,
+headed `## CHECKPOINT <date and time>: <title>`, becomes the only working
+section, and every older one moves, byte for byte, to
+`archive/P-NONE/HANDOFF.md`, ordered by `archive/HANDOFF.order.json`. Any agent
+may run it, with no phase and no owner step, and it moves nothing but handoff
+sections. `archive restore P-NONE` brings them back, in their order with any a
+phase's apply moved, so a resume reads one checkpoint, not the whole history.
+
 **What is never archived.** Decision records in `ADR/` stay: they are the
 highest-ranked authority an agent reads, one small file each, and a journal
 entry that names only ADRs names nothing to archive. Conventions in
@@ -2008,7 +2017,8 @@ still `NOT_RUN` is a validation error, and the tool will say so.
 
 **Stopping.** Ask for a checkpoint, or let the rules fire. What you want in
 `HANDOFF.md` is the exact stopping point and the next action — not a summary of
-the conversation.
+the conversation. The agent writes it with `praukron handoff set`, which keeps
+one section and moves the older ones to the archive.
 
 **Changing your mind.** Say so. The old ADR stays and a new one supersedes it.
 The reason the previous decision was replaced is usually what the next person

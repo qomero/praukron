@@ -1113,6 +1113,15 @@ def build_parser() -> argparse.ArgumentParser:
     write_options(append_entry, "journal.append")
     append_entry.set_defaults(handler=cmd_journal_append, write_operation="journal.append")
 
+    from . import handoff
+
+    handoffs = subparsers.add_parser("handoff", help="write the working handoff")
+    handoff_commands = handoffs.add_subparsers(dest="handoff_command", required=True)
+    set_handoff = handoff_commands.add_parser(
+        "set", help="write the one working handoff section; older sections move to the archive")
+    write_options(set_handoff, "handoff.set")
+    set_handoff.set_defaults(handler=handoff.command, write_operation="handoff.set")
+
     from . import acr, batch, contract, task
 
     batches = subparsers.add_parser("batch", help="apply several structured writes atomically")

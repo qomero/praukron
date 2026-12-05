@@ -446,8 +446,9 @@ class TestExistingCommandsUnchanged(unittest.TestCase):
     def test_the_command_set_only_grows_by_engine(self) -> None:
         action = next(a for a in cli.build_parser()._actions if a.dest == "command")
         # `why` (T-GRAPH-WHY-01) reads the chronicle alone and never the library;
-        # so does `authority` (T-AGENT-AUTHORITY-01), which reads AUTHORITY.md.
-        self.assertEqual(set(action.choices) - COMMANDS_4_0_0, {"engine", "why", "authority", "module"})
+        # so does `authority` (T-AGENT-AUTHORITY-01), which reads AUTHORITY.md,
+        # and `handoff` (T-HANDOFF-ROLL-01), which writes HANDOFF.md and its archive.
+        self.assertEqual(set(action.choices) - COMMANDS_4_0_0, {"engine", "why", "authority", "module", "handoff"})
         self.assertEqual(COMMANDS_4_0_0 - set(action.choices), set())
 
     def test_the_engine_summary_lists_every_engine_subcommand(self) -> None:

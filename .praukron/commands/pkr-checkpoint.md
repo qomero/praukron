@@ -20,9 +20,11 @@ Prepare the chronicle for another person or agent:
    to refresh every view in `.praukron/compiled/`.
 4. Update `INTENT.md` with the exact stopping point and next action, or clear it
    when the task is complete.
-5. Rewrite `HANDOFF.md` with the current position, naming the active task with
-   its module and phase, what is true now, what is not done, the open
-   assumptions and owner-held blockers, and the next action.
+5. Write the handoff with `.praukron/praukron handoff set --input -`
+   (`{"title": …, "body": …}`) instead of editing `HANDOFF.md`: the current
+   position, naming the active task with its module and phase, what is true
+   now, what is not done, the open assumptions and owner-held blockers, and the
+   next action. It becomes the only section; older ones move to the archive.
 6. Append a journal entry (`.praukron/praukron journal append --input -`)
    containing work done, validation, learning,
    unfinished work, and the exact next action, and any `TRACE.md` events
