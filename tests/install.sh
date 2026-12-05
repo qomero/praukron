@@ -243,10 +243,17 @@ records_of "$guide" | cmp "$fixture/records-before" -
 awk '/<!-- project-praukron:end -->/ { print "MY OWN RULE" } { print }' "$guide/AGENTS.md" > "$guide/AGENTS.tmp"
 mv "$guide/AGENTS.tmp" "$guide/AGENTS.md"
 cp "$guide/AGENTS.md" "$fixture/custom-agents"
+# So is an edited chronicle guide.
+printf '\nMY OWN CHRONICLE RULE\n' >> "$guide/.praukron/chronicle/README.md"
+cp "$guide/.praukron/chronicle/README.md" "$fixture/custom-chronicle-guide"
 make_source "$fixture/source-three" three
 "$fixture/source-three/install.sh" "$guide" --no-link > "$guide/output"
 cmp "$fixture/custom-agents" "$guide/AGENTS.md"
 cmp "$fixture/source-three/AGENTS.md" "$guide/.praukron/upgrade/AGENTS.md"
+cmp "$fixture/custom-chronicle-guide" "$guide/.praukron/chronicle/README.md"
+cmp "$fixture/source-three/templates/chronicle/README.md" \
+  "$guide/.praukron/upgrade/.praukron/chronicle/README.md"
+grep -Fxq '  .praukron/chronicle/README.md' "$guide/output"
 grep -Fq 'NEW GUIDANCE three' "$guide/.praukron/commands/pkr-init.md"
 records_of "$guide" | cmp "$fixture/records-before" -
 
@@ -729,7 +736,8 @@ if [ -e "$root/.git" ]; then
   printf '\nMY OWN DECIDE ENTRY\n' >> "$upgrade/.claude/commands/praukron-decide.md"
   cp "$upgrade/.praukron/commands/praukron-work.md" "$fixture/old-work"
   cp "$upgrade/.claude/commands/praukron-decide.md" "$fixture/old-decide"
-  chronicle_of() { (cd "$1/.praukron/chronicle" && find . -type f -exec cksum {} + | LC_ALL=C sort); }
+  # Every record of the project; the guide README.md is guidance, upgraded below.
+  chronicle_of() { (cd "$1/.praukron/chronicle" && find . -type f ! -path ./README.md -exec cksum {} + | LC_ALL=C sort); }
   validation_of() { (cd "$1" && .praukron/praukron validate 2>&1 | grep -E '^ *(ERROR|error)' | LC_ALL=C sort) || true; }
   chronicle_of "$upgrade" > "$fixture/upgrade-chronicle"
   validation_of "$upgrade" > "$fixture/upgrade-errors-before"
@@ -755,6 +763,10 @@ if [ -e "$root/.git" ]; then
   grep -Fq '/pkr-resume' "$upgrade/output"
   chronicle_of "$upgrade" | cmp "$fixture/upgrade-chronicle" - || {
     echo "upgrading from 4.3.0 changed the chronicle" >&2; exit 1; }
+  # The unedited guide is the new template, and the output names it.
+  cmp "$root/templates/chronicle/README.md" "$upgrade/.praukron/chronicle/README.md"
+  grep -Fxq '  .praukron/chronicle/README.md' "$upgrade/output"
+  test ! -e "$upgrade/.praukron/upgrade/.praukron/chronicle/README.md"
   validation_of "$upgrade" | cmp "$fixture/upgrade-errors-before" - || {
     echo "upgrading from 4.3.0 added a validation error" >&2; exit 1; }
   (cd "$upgrade" && .praukron/praukron validate >/dev/null)
