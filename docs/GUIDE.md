@@ -2082,7 +2082,7 @@ actually needs.
 | A close says `"capture":{"status":"skipped",…}` | No Git repository, no `git`, no `Claimed at`, or a Git command failed; the close itself succeeded | Commit the work and run `praukron scope capture <task> --base <rev>` |
 | A captured file shows `Lifecycle: unresolved` | Another task was open over the same commits, so Git could not say whose change it was | Correct it with `praukron ref set`; see [Which code each task touched](#which-code-each-task-touched) |
 | A file you did not change is on your task | It arrived by a pull or merge between your claim and close | `praukron ref set` with `withdraw` |
-| `stale-reference` warning | `HANDOFF.md` or `INTENT.md` names a file that moved or was deleted | Update the path in the handoff |
+| `stale-reference` warning | `HANDOFF.md` or `INTENT.md` names a file that moved or was deleted | Write a new handoff with `praukron handoff set` |
 | Merge conflict in `.praukron/compiled/` | Both branches recompiled | Take either side, then `praukron compile && praukron graph && praukron dashboard` |
 | Merge conflict in `INTENT.md` or `HANDOFF.md` | Both branches changed current state | Resolve by hand toward the branch whose work is current |
 | `praukron: command not found` | No launcher on `PATH` | `.praukron/praukron …`, or reinstall without `--no-link` |

@@ -148,9 +148,9 @@ question that an authored document answers.
    evidence.
 7. Append an ADR as soon as a material choice is made, accepted, or acted on.
    When a decision changes, supersede the earlier ADR and preserve its file.
-8. Update `HANDOFF.md` and append a `JOURNAL.md` entry before leaving work
-   mid-air. `Left mid-air` and `Next` must be explicit even when the answer is
-   "nothing."
+8. Write the handoff with `.praukron/praukron handoff set --input -` and append
+   a `JOURNAL.md` entry before leaving work mid-air. `Left mid-air` and `Next`
+   must be explicit even when the answer is "nothing."
 9. Append an event to `TRACE.md` when an action could later explain a failure,
    a blocked gate, or a regression. Never record secrets or private reasoning.
 10. When a choice has no answer in authority, record it in `ASSUMPTIONS.md`
@@ -178,7 +178,8 @@ host context, token, time, session, rate, or quota limit:
 1. update task status, validation, criterion state, evidence, and governing ADRs;
 2. synchronize the compiled views;
 3. update or clear the single intent;
-4. rewrite `HANDOFF.md` and append a journal entry with the exact next action.
+4. write the handoff with `.praukron/praukron handoff set --input -` and append a
+   journal entry with the exact next action.
 
 If the host cannot report its limits, checkpoint after meaningful milestones,
 before long-running work, and before ending. Do not wait until the last message.
