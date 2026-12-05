@@ -408,6 +408,7 @@ T-PILOT-01 — Run the continuity pilot
 | `praukron context` | Orientation for a fresh agent: phase, work in flight, ready, blocked, the critical path, and where authority lives. |
 | `praukron context <task>` | The minimal packet an agent needs to start that task, with the exact records to read and any references that do not resolve. |
 | `praukron context --module <module>` | One module's view; for a map, its frontier, claimed, blocked, resolved and withdrawn tickets and what to review (`--text` for plain lines). |
+| `praukron preflight <task>` | Read-only, before starting an agent: the task and its contract exist (also at `--base <rev>`), its state fits `--role`, a brief names it (`--brief`), and its criteria match the base; every reason in one run, nonzero when refused (`--json`). It does not detect a live session in a worktree. |
 | `praukron domains` | How each task's execution/operations domain was decided, and which need one. |
 | `praukron refs <task>` | The task's files and symbols, planned and observed, each with its record. |
 | `praukron refs <path>` · `<path>#<symbol>` | Every task that references the file or symbol, with its decisions, criteria and assumptions. |
@@ -460,7 +461,7 @@ combines them into one ordered atomic write and one refresh. See the
 
 ## What is verified, and what is not
 
-**Implemented and tested.** The compiler and its twenty-seven commands, acceptance
+**Implemented and tested.** The compiler and its twenty-eight commands, acceptance
 contracts with evidence, phases, gates, computed obstacles, the critical path,
 the dashboard with its lanes, force and 3D views, the execution/operations split, technical debt, the index and retrieval, optional CodeGraph, the optional embedded graph library's `engine` commands with `engine impact`, `why`, the context packet, assumptions, owner responses and the served review page, agent authority and delegated verification, task–code references with their capture from Git at a task's close, and maps with typed tickets. A unit suite and an installer regression suite
 run on every push in [CI](https://github.com/qomero/praukron/actions/workflows/ci.yml?query=branch%3Amain);

@@ -13,3 +13,7 @@ Edit one section at a time, run `validate`, and close a brief when its task is
 merged or abandoned. Never record a secret; name where it is found. Capture a
 task merged from another worktree with `scope capture <task> --base <rev> --head
 <rev>`: naming both revisions vouches for its range.
+
+Run `preflight <task> [--role reviewer] [--base <rev>] [--brief]` before starting
+an agent, and start it only when it exits 0; never chain a start after a write in
+one shell command. It reads only; it does not detect a live session in a worktree.

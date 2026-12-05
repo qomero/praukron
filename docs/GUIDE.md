@@ -145,6 +145,45 @@ Lists tasks as explicit or inferred execution, explicit operations, or
 ambiguous, names the ambiguous ones, and says whether `TRACE.md` holds any
 tool calls, mini-actions, failures, retries, or mutations. It reads only.
 
+### Checking before an agent starts
+
+```console
+$ praukron preflight T-003 --base origin/main --brief
+preflight T-003 as builder against origin/main: refused, 2 reason(s)
+  dependency-not-done: T-003 depends on T-002, which is TODO
+  criterion-differs: AC-T-003-01 differs between origin/main and the working chronicle
+    origin/main: Given a file, When saved, Then it is valid. `TEST`
+    working: Given a file, When saved, Then it is valid JSON. `TEST`
+```
+
+`praukron preflight <task> [--role builder|reviewer] [--base <rev>] [--brief [<BR-id>]] [--json]`
+is the check a coordinator or a host runs before it starts an agent on a task.
+It reads only and writes nothing, prints every reason it finds in one run, and
+exits 0 only when there is none (1 when refused, 2 when it cannot check). The
+reasons:
+
+- `unknown-task`, `no-contract`: the task or its acceptance contract is
+  missing in the working chronicle, or, with `--base`, at that Git revision.
+  The revision is read with Git, nothing is checked out. When the chronicle is
+  not tracked at that revision, a note says so and only the working chronicle
+  is checked. `unreadable-at-base`: the chronicle at that revision does not parse.
+- `task-done`, `task-withdrawn`, `dependency-not-done`: the state does not fit
+  the role. A builder is refused on a `DONE` or `WITHDRAWN` task and on each
+  dependency that is not `DONE`; a reviewer only on a `WITHDRAWN` task. An
+  unclaimed `TODO` task is not refused.
+- `no-brief`, `unknown-brief`, `brief-closed`, `brief-other-task`: only with
+  `--brief`, which needs a brief that is not `CLOSED` and names the task
+  (`--brief BR-12` names which one).
+- `criterion-differs`: with `--base`, a criterion's text or class differs
+  between that revision and the working chronicle (or exists on one side only);
+  both sides are shown. State and evidence may differ.
+
+`--json` prints the same as one line: `ok`, `task`, `role`, `base`, `reasons`
+(each with its `code` and `message`) and `notes`. An unknown revision, or a
+directory outside a Git work tree with `--base`, is an error (`unknown-revision`,
+`not-a-work-tree`) with exit 2. Preflight does not detect a live session in a
+worktree: whether another agent is still writing there is the host's to know.
+
 ### Starting from the index
 
 ```sh

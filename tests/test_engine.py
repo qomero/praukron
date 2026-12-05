@@ -447,8 +447,10 @@ class TestExistingCommandsUnchanged(unittest.TestCase):
         action = next(a for a in cli.build_parser()._actions if a.dest == "command")
         # `why` (T-GRAPH-WHY-01) reads the chronicle alone and never the library;
         # so does `authority` (T-AGENT-AUTHORITY-01), which reads AUTHORITY.md,
-        # and `handoff` (T-HANDOFF-ROLL-01), which writes HANDOFF.md and its archive.
-        self.assertEqual(set(action.choices) - COMMANDS_4_0_0, {"engine", "why", "authority", "module", "handoff"})
+        # and `handoff` (T-HANDOFF-ROLL-01), which writes HANDOFF.md and its archive;
+        # `preflight` (T-PREFLIGHT-01) reads the chronicle and Git and writes nothing.
+        self.assertEqual(set(action.choices) - COMMANDS_4_0_0,
+                         {"engine", "why", "authority", "module", "handoff", "preflight"})
         self.assertEqual(COMMANDS_4_0_0 - set(action.choices), set())
 
     def test_the_engine_summary_lists_every_engine_subcommand(self) -> None:
