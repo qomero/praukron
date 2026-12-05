@@ -441,6 +441,9 @@ class TestInstallation(ExtensionCase):
         # The handoff write added one runtime module since (T-HANDOFF-ROLL-01); it installs it too.
         renamed = renamed.replace(b" archive_recovery serve cli;", b" archive_recovery handoff serve cli;")
         self.assertIn(b" archive_recovery handoff serve cli;", renamed)
+        # The read-only preflight check added one more (T-PREFLIGHT-01).
+        renamed = renamed.replace(b" why authority ", b" why preflight authority ")
+        self.assertIn(b" why preflight authority ", renamed)
         (previous / "install.sh").write_bytes(renamed)
         tree_current, printed_current = self.outputs(current)
         tree_previous, printed_previous = self.outputs(previous)
