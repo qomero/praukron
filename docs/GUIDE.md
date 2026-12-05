@@ -456,7 +456,8 @@ alone, so retain its history and backups.
 ### Writing records without editing files
 
 Agents record tasks, criterion results, status changes, journal entries and
-Acceptance Change Requests with six commands, and code references with two more
+Acceptance Change Requests with structured write commands, and code references
+with `ref add` and `ref set`
 (see [Which code each task touched](#which-code-each-task-touched)). Each reads a small JSON payload and prints one JSON line, so the
 cost of a write follows the size of the record, not of `TASKS.md` or
 `ACCEPTANCE.md` ([SPEC §2.6](SPEC.md#26-structured-writes), measured in
@@ -925,7 +926,7 @@ to. An unresolved edge means the relation is unknown. It never means there is
 no relation. `resolved_non_import_edges` divided by `non_import_edges` is the
 share the engine resolved.
 
-For scale, measured on the Praukron repository itself on macOS ARM64: 105 files
+For scale, measured by the maintainers (self-reported) on the Praukron repository itself on macOS ARM64: 105 files
 indexed in 0.40 s with a peak of 96 MB of memory, giving 3,240 nodes, 36,202
 edges and an index file of 5.5 MB.
 
@@ -943,7 +944,8 @@ edges and an index file of 5.5 MB.
   An independent audit of a sample found 28 of 30 resolved call edges right and
   2 wrong, 14 of 30 unresolved edges to be misses inside the workspace, and 7
   of 30 definitions with a shortened qualified name. These are counts on a
-  sample, not an accuracy. The engine marks each edge `exact` or `likely` in
+  sample, not an accuracy, and self-reported: the raw output of these
+  measurements and of the audit is not published. The engine marks each edge `exact` or `likely` in
   its `confidence`, and `engine map` shows it on every edge.
 - Data flow and user flow are not produced. The graph does not replace reading
   the code, a language server or a type checker, and it is not a code search:

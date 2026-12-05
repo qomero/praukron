@@ -6,6 +6,10 @@ measurement of that, by three methods, at two chronicle sizes. It describes a
 method and one machine on one day. It is not a guarantee, and every token figure
 is an estimate.
 
+**Self-reported.** The script is public, but the chronicle it was run on is
+private and the raw output is not published, so the figures below cannot be
+reproduced exactly; run the script on your own chronicle to compare.
+
 [write-tokens-2026-10-16.md](write-tokens-2026-10-16.md) measures the other side: whole
 agent sessions, where each turn's fixed cost dominates, on 1.3.0, 2.0.0 and `main`, across
 four models.

@@ -4,6 +4,7 @@
 
 # Praukron
 
+[![CI](https://github.com/qomero/praukron/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/qomero/praukron/actions/workflows/ci.yml?query=branch%3Amain)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.22897871.svg)](https://doi.org/10.5281/zenodo.22897871)
 
 **Praukron keeps people and AI agents working from the same project state.**
@@ -426,7 +427,7 @@ T-PILOT-01 — Run the continuity pilot
 | `praukron authority` | Lists what agents may do on the owner's authority: every capability, its state, who set it and when (`--json`). `authority grant <capability> --scope <project\|ids> --delegate "<agent>" [--until DATE]` and `authority revoke <AG-id>`: owner only, in person, at a terminal or from `praukron dashboard --serve`. |
 | `praukron migrate` | Moves a chronicle written under an earlier layout into the current one. |
 
-The nine write commands, from `task add` to `ref set`, take a JSON payload
+The write commands, from `task add` to `ref set`, take a JSON payload
 (`--schema` prints it, `--dry-run` previews), validate before and after, and
 refuse stale revisions; agents use them instead of editing `TASKS.md`,
 `ACCEPTANCE.md`, `JOURNAL.md`, `MODULES.md` or `CODE.md`. `batch apply`
@@ -437,8 +438,10 @@ combines them into one ordered atomic write and one refresh. See the
 
 **Implemented and tested.** The compiler and its twenty-seven commands, acceptance
 contracts with evidence, phases, gates, computed obstacles, the critical path,
-the dashboard with its lanes, force and 3D views, the execution/operations split, technical debt, the index and retrieval, optional CodeGraph, the optional embedded graph library's `engine` commands with `engine impact`, `why`, the context packet, assumptions, owner responses and the served review page, agent authority and delegated verification, task–code references with their capture from Git at a task's close, and maps with typed tickets. 1618 unit tests plus an installer
-regression suite, and deleting the compiled directory reproduces every generated
+the dashboard with its lanes, force and 3D views, the execution/operations split, technical debt, the index and retrieval, optional CodeGraph, the optional embedded graph library's `engine` commands with `engine impact`, `why`, the context packet, assumptions, owner responses and the served review page, agent authority and delegated verification, task–code references with their capture from Git at a task's close, and maps with typed tickets. A unit suite and an installer regression suite
+run on every push in [CI](https://github.com/qomero/praukron/actions/workflows/ci.yml?query=branch%3Amain);
+each run's summary states the version it tested and how many tests it ran, so
+this page states no count by hand. Deleting the compiled directory reproduces every generated
 file byte for byte:
 
 ```sh
@@ -447,7 +450,8 @@ rm -rf .praukron/compiled && praukron compile && praukron graph
 
 Two different coding agents have audited the same implementation against the
 same contract and reached the same verdicts, after a real disagreement that the
-arbitration order settled.
+arbitration order settled. This is self-reported: the record is in the
+project's own acceptance evidence, which is not published.
 
 **Not yet proven.** Praukron's rules ask an agent to checkpoint before a handoff,
 compaction, session end, or any known or estimated context, token, time, rate,
@@ -455,7 +459,9 @@ or quota limit. **Praukron cannot read hidden quota counters or guarantee a
 final write after an abrupt cutoff.** The
 [continuity pilot](docs/SPEC.md#handoff-pilot) has now been run in full against
 the earlier Prokron continuity workflow and all seven of its criteria pass
-([results](docs/pilot-2026-09-22.md)) — but no host exposed a real limit
+([results](docs/pilot-2026-09-22.md), self-reported: the maintainers' written
+account; the transcripts are not published, but the procedure is, so the run
+can be repeated) — but no host exposed a real limit
 warning to observe, and nothing was simulated in its place. Checkpointing
 against an actual quota boundary is therefore still untested rather than
 passed. The human reading also passed on the owner's attestation, without a
@@ -509,7 +515,8 @@ For OpenCode setup, see its [providers](https://opencode.ai/docs/providers),
 
 ## Releases
 
-The current release is v4.4.0. `VERSION` holds it and [`CHANGELOG.md`](CHANGELOG.md) summarises
+The current release is the one marked *Latest* on the
+[releases page](https://github.com/qomero/praukron/releases/latest). `VERSION` holds it and [`CHANGELOG.md`](CHANGELOG.md) summarises
 what changed. Every release from v0.4.6 is archived and citable:
 [`10.5281/zenodo.22897871`](https://doi.org/10.5281/zenodo.22897871) always resolves to the latest one, and
 [`CITATION.cff`](CITATION.cff) is what GitHub's *Cite this repository* reads.
