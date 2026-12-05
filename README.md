@@ -16,7 +16,8 @@ Chronicle.
 
 Previously published as **Prokron**. Existing DOI identifiers and Git history are preserved.
 
-[The problem](#the-problem) · [Install](#install) · [What you get](#what-you-get) ·
+[The problem](#the-problem) · [Install](#install) ·
+[What the core needs](#what-the-core-needs) · [What you get](#what-you-get) ·
 [See it work](#see-it-work) · [How is this different?](#how-is-this-different) ·
 [Get started](#get-started) ·
 [Guide](docs/GUIDE.md) · [Specification](docs/SPEC.md) ·
@@ -55,6 +56,28 @@ Then type `/pkr-init existing` in Claude Code or OpenCode, or
 `$praukron init existing` in Codex. It needs Python 3.9 or newer. Linux and
 macOS are tested automatically on every change; Windows is not yet covered by
 automated tests. [Get started](#get-started) has the details.
+
+## What the core needs
+
+The core is the chronicle, the `praukron` tool and the agent instructions. It
+needs Python 3.9 or newer and Git, and nothing else: no package outside
+Python's standard library, no network, no model and no account. Git is how it
+records which files a task changed when the task closes. Its only network code
+is the dashboard's optional local server, bound to 127.0.0.1; only the
+one-line installer goes online, to download the release. `validate`,
+`compile`, `status`, `context`, `explain`, `retrieve`, `why`, `graph`,
+`dashboard` and the writes such as `task add` all run with nothing more.
+
+Three parts are optional, and none is installed by default:
+
+| Part | Turned on by | Adds | Without it |
+|---|---|---|---|
+| CodeGraph | installing the `codegraph` program, then `codegraph setup` | code structure after the project context in `retrieve --code` | `codegraph status` reports `UNAVAILABLE`; `retrieve --code` lists the files and symbols the task records |
+| Embedded graph library | downloading it from the `Graph library` workflow to `.praukron/lib/<platform>/`, or naming it in `PRAUKRON_GRAPH_LIB`; the installer never delivers it | a resolved code graph: `engine index`, and calls and dependencies in `engine map` and `engine impact` | `engine status` says no library is present; `engine map` and `engine impact` answer from the files and symbols tasks record |
+| Wayfinder extension | `--with-wayfinder` when installing | three agent skills, `wayfinder`, `grilling` and `research`, to plan by questions | map records still work; no agent skill drives them |
+
+More in [the code graph document](docs/code-graph.md) and the guide's
+[Planning with a map](docs/GUIDE.md#planning-with-a-map).
 
 ## What you get
 
@@ -521,6 +544,13 @@ The current release is the one marked *Latest* on the
 what changed. Every release from v0.4.6 is archived and citable:
 [`10.5281/zenodo.22897871`](https://doi.org/10.5281/zenodo.22897871) always resolves to the latest one, and
 [`CITATION.cff`](CITATION.cff) is what GitHub's *Cite this repository* reads.
+
+From the release after 4.4.0, a renamed or removed command, workflow name, flag
+or installed path keeps working under its old name for at least one minor
+release and says what replaces it; the
+[rule](CONTRIBUTING.md#renaming-or-removing-something-people-type) is in
+`CONTRIBUTING.md`. The 4.4.0 rename of the workflows came before the rule and
+kept no alias.
 
 ### Upgrading from an earlier layout
 
