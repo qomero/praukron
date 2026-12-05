@@ -115,6 +115,51 @@ class Assemble(Fixture):
         )
 
 
+class Headed(Fixture):
+    """A `.breaking.md` or `.deprecated.md` fragment goes under its own heading."""
+
+    def test_breaking_and_deprecated_get_their_own_headings(self):
+        self.write("CHANGELOG.md", BASE)
+        self.write("changelog.d/T-A-01.md", "- Plain\n")
+        self.write("changelog.d/T-A-01.deprecated.md", "- `old` is deprecated; use `new`.\n")
+        self.write("changelog.d/T-B-02.breaking.md", "- `gone` is removed.\n  No alias.\n")
+        done = tool.assemble("2.1.0", "2026-11-01", self.root)
+        self.assertEqual(done, ["T-A-01.deprecated.md", "T-A-01.md", "T-B-02.breaking.md"])
+        self.assertEqual(self.frags(), [])
+        self.assertEqual(
+            self.read("CHANGELOG.md").decode(),
+            "# Changelog\n\nIntro.\n\n## 2.1.0 — 2026-11-01\n\n- Old bullet\n  continued.\n- Plain\n\n"
+            "### Breaking changes\n\n- `gone` is removed.\n  No alias.\n\n"
+            "### Deprecated\n\n- `old` is deprecated; use `new`.\n\n## 1.0.0 — 2026-01-01\n\n- First\n",
+        )
+
+    def test_an_existing_heading_is_extended_not_repeated(self):
+        self.write("CHANGELOG.md", "# C\n\n## Unreleased\n\n- a\n\n### Deprecated\n\n- earlier\n\n## 1.0.0\n\n- x\n")
+        self.write("changelog.d/T-A-01.deprecated.md", "- later\n")
+        tool.assemble("2.0.0", "d", self.root)
+        self.assertEqual(
+            self.read("CHANGELOG.md").decode(),
+            "# C\n\n## 2.0.0 — d\n\n- a\n\n### Deprecated\n\n- earlier\n- later\n\n## 1.0.0\n\n- x\n",
+        )
+
+    def test_only_headed_fragments_in_a_new_section(self):
+        self.write("CHANGELOG.md", "# C\n\n## 1.0.0\n\n- x\n")
+        self.write("changelog.d/T-A-01.breaking.md", "- gone\n")
+        tool.assemble("2.0.0", "d", self.root)
+        self.assertEqual(
+            self.read("CHANGELOG.md").decode(),
+            "# C\n\n## 2.0.0 — d\n\n### Breaking changes\n\n- gone\n\n## 1.0.0\n\n- x\n",
+        )
+
+    def test_crlf_kept_under_a_heading(self):
+        self.write("CHANGELOG.md", BASE.replace("\n", "\r\n"))
+        self.write("changelog.d/T-A-01.breaking.md", "- gone\n")
+        tool.assemble("2.1.0", "d", self.root)
+        out = self.read("CHANGELOG.md")
+        self.assertNotIn(b"\n", out.replace(b"\r\n", b""))
+        self.assertIn(b"### Breaking changes\r\n\r\n- gone\r\n\r\n## 1.0.0", out)
+
+
 class Refusal(Fixture):
     def check_refused(self, bad):
         self.write("CHANGELOG.md", BASE)
@@ -176,7 +221,7 @@ class Repository(unittest.TestCase):
             if name == "README.md":
                 continue
             with self.subTest(fragment=name):
-                self.assertRegex(name, r"^T-[A-Za-z0-9]+(-[A-Za-z0-9]+)*\.md$")
+                self.assertRegex(name, r"^T-[A-Za-z0-9]+(-[A-Za-z0-9]+)*(\.breaking|\.deprecated)?\.md$")
                 tool.read_fragment(os.path.join(directory, name))
 
 

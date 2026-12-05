@@ -537,6 +537,13 @@ what changed. Every release from v0.4.6 is archived and citable:
 [`10.5281/zenodo.22897871`](https://doi.org/10.5281/zenodo.22897871) always resolves to the latest one, and
 [`CITATION.cff`](CITATION.cff) is what GitHub's *Cite this repository* reads.
 
+From the release after 4.4.0, a renamed or removed command, workflow name, flag
+or installed path keeps working under its old name for at least one minor
+release and says what replaces it; the
+[rule](CONTRIBUTING.md#renaming-or-removing-something-people-type) is in
+`CONTRIBUTING.md`. The 4.4.0 rename of the workflows came before the rule and
+kept no alias.
+
 ### Upgrading from an earlier layout
 
 Prokron v0.2 moved authority out of `.prokron/` and into `prokron/` at the repository

@@ -10,6 +10,11 @@ the `## <version>` section, which is made from `## Unreleased` (renamed) or, if
 there is none, created above the newest release. Existing text is kept byte for
 byte, the file's line endings are kept, and merged fragments are deleted. A
 malformed fragment refuses the whole run before anything is written.
+
+A fragment named `<task id>.breaking.md` or `<task id>.deprecated.md` goes
+under its own heading, `### Breaking changes` or `### Deprecated`, at the end
+of the version's section; the heading is added once, or extended when it is
+already there.
 """
 import argparse
 import os
@@ -21,6 +26,8 @@ H2 = re.compile(r"^## ")
 H3_PLUS = re.compile(r"^#{3,6}\s")
 ANY_HEADING = re.compile(r"^\s*#{1,6}(\s|$)")
 BULLET = re.compile(r"^[-*] \S")
+# Fragment kinds that the changelog shows under their own heading, in order.
+HEADED = ((".breaking.md", "### Breaking changes"), (".deprecated.md", "### Deprecated"))
 
 
 class Refusal(Exception):
@@ -55,8 +62,44 @@ def fragments(directory):
     return [(n, read_fragment(os.path.join(directory, n))) for n in names]
 
 
-def assemble_text(text, version, date, bullets):
-    """Return CHANGELOG text with `bullets` (a list of lines) added."""
+def heading_of(name):
+    """The heading a fragment named `name` goes under, or None."""
+    lower = name.lower()
+    return next((h for suffix, h in HEADED if lower.endswith(suffix)), None)
+
+
+def assemble_text(text, version, date, bullets, headed=()):
+    """Return CHANGELOG text with `bullets` (a list of lines) added, and each
+    (heading, lines) of `headed` under that heading in the version's section."""
+    text = _assemble_plain(text, version, date, bullets)
+    for heading, lines in headed:
+        if lines:
+            text = _add_under(text, version, heading, lines)
+    return text
+
+
+def _add_under(text, version, heading, bullets):
+    eol = "\r\n" if "\r\n" in text else "\n"
+    lines = text.split(eol)
+    start = next(i for i, l in enumerate(lines) if H2.match(l) and l[3:].split(" ")[0] == version)
+    end = next((j for j in range(start + 1, len(lines)) if H2.match(lines[j])), len(lines))
+    at_heading = next((j for j in range(start + 1, end) if lines[j].strip() == heading), None)
+    if at_heading is None:
+        at = end
+        while at > start + 1 and not lines[at - 1].strip():
+            at -= 1
+        block = ["", heading, ""] + bullets
+        lines[at:at] = block
+        return eol.join(lines)
+    stop = next((j for j in range(at_heading + 1, end) if H3_PLUS.match(lines[j])), end)
+    at = stop
+    while at > at_heading + 1 and not lines[at - 1].strip():
+        at -= 1
+    lines[at:at] = ([""] if at == at_heading + 1 else []) + bullets
+    return eol.join(lines)
+
+
+def _assemble_plain(text, version, date, bullets):
     eol = "\r\n" if "\r\n" in text else "\n"
     lines = text.split(eol)
     title = "## %s — %s" % (version, date)
@@ -76,7 +119,8 @@ def assemble_text(text, version, date, bullets):
         lines[first:first] = [title, ""]
         start = first
         end = start + 2
-        lines[end:end] = bullets + [""]
+        if bullets:
+            lines[end:end] = bullets + [""]
         return eol.join(lines)
     end = len(lines)
     for j in range(start + 1, len(lines)):
@@ -101,8 +145,10 @@ def assemble(version, date, root=ROOT):
         return []
     with open(path, "rb") as f:
         text = f.read().decode("utf-8")
-    bullets = [line for _, lines in frags for line in lines]
-    out = assemble_text(text, version, date, bullets).encode("utf-8")
+    bullets = [line for name, lines in frags if heading_of(name) is None for line in lines]
+    headed = [(h, [line for name, lines in frags if heading_of(name) == h for line in lines])
+              for _, h in HEADED]
+    out = assemble_text(text, version, date, bullets, headed).encode("utf-8")
     tmp = path + ".tmp"
     with open(tmp, "wb") as f:
         f.write(out)

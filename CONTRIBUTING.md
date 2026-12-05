@@ -77,8 +77,27 @@ python3 scripts/changelog.py assemble <version> <date>
 
 This adds every fragment, in task-id order, to the version's section of
 `CHANGELOG.md` (made from `## Unreleased` if it exists) and deletes the merged
-fragments. A malformed fragment refuses the run and changes nothing. The script
+fragments. Fragments named `<task id>.breaking.md` and
+`<task id>.deprecated.md` go under their own headings, `### Breaking changes`
+and `### Deprecated`. A malformed fragment refuses the run and changes nothing. The script
 is a repository tool; it is not installed.
+
+## Renaming or removing something people type
+
+A command, workflow name, flag or installed path that users or agents type or
+depend on is not renamed or removed in one step. After the change, the old name
+keeps working for at least one minor release. Each time the old name is used,
+it says what replaces it and in which release it goes away. Only then is it
+removed.
+
+An exception needs the project owner's decision, and the changelog names it as
+a breaking change. Record a deprecation or a breaking change in its own
+fragment, as [`changelog.d/README.md`](changelog.d/README.md) describes, so
+that it appears under its own heading.
+
+The rule applies to changes made after release 4.4.0. The 4.4.0 rename of the
+workflows to `/pkr-<name>`, which kept no alias for the old names, was made
+before it.
 
 ## Disagreement
 
