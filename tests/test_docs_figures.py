@@ -2,8 +2,8 @@
 
 README.md, CONTRIBUTING.md and docs/ state no count of tests and no present
 version by hand: CI publishes both on every run (the run's summary and a
-notice, from `.github/workflows/ci.yml`), and README points to that run and to
-the latest release. Versions that date a past event (an install example, a
+notice, from `.github/workflows/ci.yml`); README shows a badge that reads the
+version from GitHub Releases and points to that run and to the latest release. Versions that date a past event (an install example, a
 dated report, "since 4.3.0") are history and stay. Measured claims that cannot
 be reproduced from this repository say that they are self-reported.
 """
@@ -90,6 +90,8 @@ class TestCIPublishesTheFigures(unittest.TestCase):
         self.assertIn("https://github.com/qomero/praukron/actions/workflows/ci.yml/badge.svg?branch=main", readme)
         self.assertIn("each run's summary states the version it tested and how many tests it ran", readme)
         self.assertIn("https://github.com/qomero/praukron/releases/latest", readme)
+        self.assertIn("[![Latest release](https://img.shields.io/github/v/release/qomero/praukron?label=release)]"
+                      "(https://github.com/qomero/praukron/releases/latest)", readme)
 
 
 class TestMeasuredClaimsSayWhereTheyStand(unittest.TestCase):

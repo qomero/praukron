@@ -5,6 +5,7 @@
 # Praukron
 
 [![CI](https://github.com/qomero/praukron/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/qomero/praukron/actions/workflows/ci.yml?query=branch%3Amain)
+[![Latest release](https://img.shields.io/github/v/release/qomero/praukron?label=release)](https://github.com/qomero/praukron/releases/latest)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.22897871.svg)](https://doi.org/10.5281/zenodo.22897871)
 
 **Praukron keeps people and AI agents working from the same project state.**
