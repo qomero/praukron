@@ -1,5 +1,8 @@
 """Archive closed lifecycle records: the owner's command, never an agent's.
 
+The one exception is the handoff write, which any agent runs: it moves the
+older handoff sections, and nothing else, through `handoff_roll`.
+
 DONE and WITHDRAWN tasks and contracts in a COMPLETE phase or P-NONE, plus
 eligible closed assumptions, technical debt, and trace events, move verbatim into
 `archive/<phase>/` (ADR-070). The CLOSED briefs, code references and owner
@@ -718,6 +721,36 @@ class HandoffRule:
                       newline)
 
 
+def handoff_roll(root: Path, snapshot: Snapshot) -> Plan:
+    """Plan the move of every working handoff section but the newest, and nothing else.
+
+    The handoff write calls this after putting its new section on top of the
+    captured working file, so the new section is the one that stays. It uses
+    the archive's own rule and writes: the moved sections keep their bytes,
+    HANDOFF.order.json records the order, and `archive restore` returns them.
+    A handoff has no phase, so they go to `archive/P-NONE/`, the archive of
+    records without one, where `archive apply P-NONE` already puts them.
+    """
+    rule = next(r for r in RECORD_RULES if r.kind == "handoff")
+    result = Plan(NO_PHASE, snapshot=snapshot, operation="handoff")
+    context = EligibilityContext(None, Selection(NO_PHASE), root, result, snapshot)
+    for candidate in rule.candidates(context):
+        result.candidates.append(candidate)
+        if candidate.moves:
+            result.record(candidate.kind, candidate.id)
+    result.writes = _prepare_writes(root, result)
+    return result
+
+
+def handoff_digests(snapshot: Snapshot) -> list[str]:
+    """Every handoff section, working and archived, by digest."""
+    return _handoff_sections(snapshot)
+
+
+def section_digest(section: str) -> str:
+    return _section_digest(section)
+
+
 def _merge(text: str, located: dict[str, list[tuple[int, int]]], entries: list[tuple[str, str]],
            rank, newline: str) -> str:
     """Insert whole sections verbatim without moving those already there.
@@ -1399,8 +1432,10 @@ def _prepare_writes(root: Path, result: Plan) -> dict[Path, str]:
             if archived_text is None and snapshot.is_file(destination):
                 archived_text = snapshot.text(destination)
             phase = PurePosixPath(destination).parent.name
+            by = ("`praukron handoff set`" if result.operation == "handoff"
+                  else "`praukron archive` (ADR-067)")
             header = (f"# {rule.title} · {phase} (archived)\n\n"
-                      f"Moved verbatim from {source} by `praukron archive` (ADR-067). Still authority.\n")
+                      f"Moved verbatim from {source} by {by}. Still authority.\n")
             if hasattr(rule, "place"):
                 for record_id in ids:
                     if len(locations.get(record_id, [])) != 1:
@@ -1830,4 +1865,5 @@ def due(project: Project, root: Path | str) -> list[Due]:
 
 __all__ = ["ArchiveError", "Candidate", "EligibilityContext", "Plan", "RecordRule",
            "RECORD_RULES", "IdRule", "Selection", "Snapshot", "latest_phase", "section_locations",
-           "archive", "archive_mode", "due", "Due", "NOTICE_BYTES", "plan", "preview", "restore"]
+           "archive", "archive_mode", "due", "Due", "NOTICE_BYTES", "plan", "preview", "restore",
+           "handoff_roll", "handoff_digests", "section_digest"]

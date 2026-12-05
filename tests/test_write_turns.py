@@ -20,7 +20,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from praukron import acr, batch, cli, contract, criterion, journal, layout, mutate, task, task_update  # noqa: E402
+from praukron import acr, batch, cli, contract, criterion, handoff, journal, layout, mutate, task, task_update  # noqa: E402
 from test_praukron import FixtureCase, build_fixture  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -31,6 +31,7 @@ COMMANDS = {
     "contract add": ("contract.add", contract.SCHEMA),
     "task update": ("task.update", task_update.SCHEMA),
     "acr add": ("acr.add", acr.SCHEMA),
+    "handoff set": ("handoff.set", handoff.SCHEMA),
 }
 # The commands AGENTS.md gives an example for: the writes, and the batch that composes them.
 EXAMPLE_COMMANDS = {**COMMANDS, "batch apply": ("batch.apply", batch.schema())}
@@ -40,6 +41,8 @@ EXAMPLE_COMMANDS = {**COMMANDS, "batch apply": ("batch.apply", batch.schema())}
 # and whole-lifecycle examples; T-CIL-MAP-05 a task's files and symbols (AC-T-CIL-MAP-05-04).
 AGENTS_BASE_BYTES, AGENTS_BUDGET, ACR_BYTES, BATCH_BYTES, CLOSE_BYTES = 10800, 1200, 300, 400, 600
 CODE_BYTES = 500
+# T-HANDOFF-ROLL-01 adds the handoff write: its command line and its example.
+HANDOFF_BYTES = 150
 # T-PACKET-SLIM-01 moves the coordinator's rules to their own workflow: the budget only tightens.
 COORDINATOR_MOVED_BYTES = 650
 
@@ -221,7 +224,7 @@ class Guidance(unittest.TestCase):
     def test_agents_md_stays_within_its_byte_budget(self):
         size = len((ROOT / "AGENTS.md").read_bytes().replace(b"\r\n", b"\n"))
         self.assertLessEqual(size - AGENTS_BASE_BYTES, AGENTS_BUDGET + ACR_BYTES + BATCH_BYTES + CLOSE_BYTES
-                             + CODE_BYTES - COORDINATOR_MOVED_BYTES)
+                             + CODE_BYTES + HANDOFF_BYTES - COORDINATOR_MOVED_BYTES)
 
     def test_every_installed_copy_comes_from_the_one_source(self):
         # The installer writes the Praukron block from the root AGENTS.md; no other copy exists to drift.
@@ -472,7 +475,8 @@ class SchemaOutput(unittest.TestCase):
 
     def test_printed_example_is_unchanged_and_accepted(self):
         examples = {"journal append": journal.EXAMPLE, "criterion set": criterion.EXAMPLE, "task add": task.EXAMPLE,
-                    "contract add": contract.EXAMPLE, "task update": task_update.EXAMPLE, "acr add": acr.EXAMPLE}
+                    "contract add": contract.EXAMPLE, "task update": task_update.EXAMPLE, "acr add": acr.EXAMPLE,
+                    "handoff set": handoff.EXAMPLE}
         for command, (_, schema) in COMMANDS.items():
             with self.subTest(command):
                 self.assertEqual(self.schema(command)["example"], examples[command])

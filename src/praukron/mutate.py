@@ -56,6 +56,18 @@ GUIDANCE = {
         "compile, graph and dashboard.",
         "EXAMPLE: praukron batch apply --input - < done.json",
     ),
+    "handoff.set": (
+        "WHEN: checkpoint the working handoff: the current position, the active task, what is not done and "
+        "the next action, as the one section of HANDOFF.md. Any agent may run it.",
+        "WHEN NOT: to edit HANDOFF.md by hand, or to change an older section; the body may not hold level one "
+        "or two headings.",
+        "RETURNS: one JSON line with ok, recordId (the new heading), source, revision, moved (older sections "
+        "moved verbatim to archive/P-NONE/HANDOFF.md, ordered by archive/HANDOFF.order.json) and written. "
+        "at (YYYY-MM-DD HH:MM) defaults to the local clock. A section identical to one already kept is "
+        "refused as duplicate-section.",
+        "EXAMPLE: echo '{\"title\":\"Parser done; tests next\",\"body\":\"T-1 is WIP. Next: run the tests.\"}' "
+        "| praukron handoff set --input -",
+    ),
     "journal.append": (
         "WHEN: record a dated progress note, finding or handoff detail in JOURNAL.md.",
         "WHEN NOT: to change a task, criterion or decision (use task update, criterion set or an ADR); "
@@ -221,6 +233,9 @@ NEXT_STEP = {
     "ticket-needs-owner": "include authority owner",
     "grilling-unanswered": "ask the owner to answer at a terminal with `praukron respond <task> GUIDE --confirm`, then retry",
     "ticket-changed-files": "revert the named files, or move the change to a prototype or task ticket, then retry",
+    "empty-body": "write the current position, what is not done and the next action in body",
+    "invalid-time": "give at as YYYY-MM-DD HH:MM, or leave it out to use the clock",
+    "duplicate-section": "the handoff already holds this section; nothing to do, or write the new position",
     "ticket-capture-unavailable": "claim the ticket with task update in a Git work tree so its close can be captured",
 }
 
@@ -639,6 +654,12 @@ def refresh(root: Path) -> None:
     dashboard.mark_stale(compiled / "dashboard.html", dt.date.today().isoformat())
 
 
+# The only archive files a structured write may change: the handoff write's
+# destination for older sections and the order file that places them.
+HANDOFF_ARCHIVE = frozenset({f"{ARCHIVE_DIR}/P-NONE/HANDOFF.md".casefold(),
+                             f"{ARCHIVE_DIR}/HANDOFF.order.json".casefold()})
+
+
 @dataclass
 class Plan:
     changes: dict[Path, bytes]
@@ -647,6 +668,12 @@ class Plan:
     results: list[dict] | None = None
     revisions: dict[str, str] | None = None
     proposed: Project | None = None
+    # Set only by the handoff write: it may change the files in HANDOFF_ARCHIVE.
+    rolls_handoff: bool = False
+    # Run after the files are written and validated; raising undoes the write.
+    check: Callable[[], None] | None = None
+    # Extra fields for the result line.
+    extra: dict | None = None
 
 
 def transaction(root: Path, operation: str, prepare: Callable[[Project], Plan], *, dry_run: bool = False) -> dict:
@@ -673,7 +700,9 @@ def transaction(root: Path, operation: str, prepare: Callable[[Project], Plan], 
                 resolved = path.resolve()
                 if authority not in resolved.parents:
                     raise WriteError("invalid-target", "write target is outside the chronicle")
-                ensure_mutable(resolved.relative_to(authority).as_posix())
+                name = resolved.relative_to(authority).as_posix()
+                if not (plan.rolls_handoff and name.casefold() in HANDOFF_ARCHIVE):
+                    ensure_mutable(name)
                 if resolved in changes:
                     raise WriteError("duplicate-target", "multiple changes resolve to the same chronicle file")
                 changes[resolved] = data
@@ -682,7 +711,8 @@ def transaction(root: Path, operation: str, prepare: Callable[[Project], Plan], 
                 target = (root / AUTHORITY_DIR / name).resolve()
                 result = {"ok": True, "operation": operation, "recordId": plan.record_id,
                           "source": plan.source, "revision": section(changes[target], anchor).revision,
-                          "validation": "passed", "written": False, "refreshed": False}
+                          "validation": "passed", "written": False, "refreshed": False,
+                          **(plan.extra or {})}
             else:
                 result = {"ok": True, "operation": operation, "results": plan.results,
                           "revisions": plan.revisions, "validation": "passed",
@@ -698,8 +728,17 @@ def transaction(root: Path, operation: str, prepare: Callable[[Project], Plan], 
                     {"file": p.relative_to(authority).as_posix(), "bytes": len(data)}
                     for p, data in changes.items()]}
             originals = {p: p.read_bytes() if p.is_file() else None for p in changes}
-            recovery = _write_recovery(root, originals, prefix="write")
+            created = set()
+            for path in changes:
+                directory = path.parent
+                while directory != authority and not directory.exists():
+                    created.add(directory)
+                    directory = directory.parent
+            created = sorted(created, key=lambda p: (len(p.parts), p.as_posix()))
+            recovery = _write_recovery(root, originals, prefix="write", directories=created)
             try:
+                for directory in created:
+                    directory.mkdir(exist_ok=True)
                 with staged_replacements(root, recovery):
                     for path, data in changes.items():
                         _replace(path, data)
@@ -708,6 +747,8 @@ def transaction(root: Path, operation: str, prepare: Callable[[Project], Plan], 
                 if introduced:
                     detail = "; ".join(f"{code}: {message}" for code, _, message in sorted(introduced))
                     raise WriteError("validation-failed", f"nothing was written: {detail}")
+                if plan.check is not None:
+                    plan.check()
                 _discard_recovery(recovery)
                 result["written"] = True
             except Exception:

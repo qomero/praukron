@@ -210,6 +210,9 @@ class TestCoordinatorCommand(unittest.TestCase):
         # Archiving responses and briefs (T-ARCH-LARGE-01) changed one phrase since.
         agents = agents.replace("ADRs and conventions never move",
                                 "`RESPONSES.md`, `COORDINATION.md` and ADRs never move")
+        # The handoff write (T-HANDOFF-ROLL-01) added one write and its example since.
+        agents = agents.replace("and eight validated, atomic", "and seven validated, atomic")
+        agents = re.sub(r"(?m)^(?:\.praukron/praukron )?handoff set .*\n", "", agents)
         # Maps (T-WF-EPIST-01) added one write and one sentence since.
         agents = agents.replace("and seven validated, atomic", "and six validated, atomic")
         agents = re.sub(r"(?m)^\.praukron/praukron module update .*\n", "", agents)
