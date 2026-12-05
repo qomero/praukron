@@ -784,6 +784,34 @@ the working files while an `ACTIVE` brief names it, moves a task's `CLOSED`
 briefs with it to `archive/<phase>/COORDINATION.md`, where they keep resolving,
 and never moves a convention (§2.7).
 
+**Checking before an agent starts.** `praukron preflight <task> [--role
+builder|reviewer] [--base <rev>] [--brief [<BR-id>]] [--json]` is the read-only
+check a coordinator or a host runs before it starts an agent. It writes
+nothing: not the chronicle, not `compiled/`, not the index, not a cache. It
+reports every reason in one run and exits 0 only when there is none, 1 when it
+refuses, and 2 when it cannot check (`unknown-revision`, or `not-a-work-tree`
+when `--base` is given outside a Git work tree). Its reasons:
+
+- `unknown-task` and `no-contract`, each with `where`: `working`, or the
+  revision given to `--base`, whose chronicle is read with `git ls-tree` and
+  `git cat-file` without a checkout. A chronicle Git does not track at that
+  revision gives a note, not a refusal, and only the working chronicle is
+  checked; one that does not parse there gives `unreadable-at-base`.
+- `task-withdrawn` for every role; `task-done` and `dependency-not-done` (one
+  per dependency, naming its state) for the default role `builder`. An
+  unclaimed `TODO` task is not refused.
+- With `--brief`: `no-brief` when no brief that is not `CLOSED` names the task;
+  with `--brief <BR-id>`: `unknown-brief`, `brief-closed`, `brief-other-task`.
+  Without the flag a missing brief is not a reason.
+- With `--base`: `criterion-differs` for each criterion of the task's contract
+  whose text or class differs between that revision and the working chronicle,
+  or that exists on one side only, with both sides. State and evidence are not
+  compared.
+
+`--json` prints one line: `ok`, `task`, `role`, `base`, `reasons` (`code`,
+`message` and the detail above) and `notes`. Preflight does not detect a live
+session in a worktree; there is no lock file and no heartbeat.
+
 ### 2.9 Task–code references
 
 This section defines how a task is linked to the code it touches: the record
@@ -1956,7 +1984,7 @@ The portable workflows are:
 - `/pkr-coordinate [task]` (when one agent or person runs others)
 - `/pkr-baseline` (existing repositories, on request)
 
-`praukron retrieve`, `praukron refs` and `praukron scope capture` (§2.9), `praukron codegraph` and the structured writes
+`praukron retrieve`, `praukron preflight` (§2.8), `praukron refs` and `praukron scope capture` (§2.9), `praukron codegraph` and the structured writes
 (`praukron journal append`, `praukron criterion set`, `praukron task add`,
 `praukron contract add`, `praukron task update`, `praukron acr add`; §2.6) are commands of the tool,
 not workflows; the workflows use them. `praukron archive` (§2.7) is the owner's

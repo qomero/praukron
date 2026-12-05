@@ -630,6 +630,26 @@ def cmd_refs(root: Path, args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_preflight(root: Path, args: argparse.Namespace) -> int:
+    """A read-only check before an agent starts: exit 0 only when no reason is found."""
+    from . import preflight
+
+    try:
+        result = preflight.check(root, args.task, role=args.role, base=args.base, brief=args.brief)
+    except preflight.PreflightError as error:
+        if args.json:
+            print(json.dumps({"ok": False, "task": args.task, "role": args.role, "base": args.base,
+                              "error": {"code": error.code, "message": str(error)}},
+                             separators=(",", ":"), ensure_ascii=False))
+        print(f"{error.code}: {error}", file=sys.stderr)
+        return 2
+    if args.json:
+        print(json.dumps(result.as_json(), separators=(",", ":"), ensure_ascii=False))
+    else:
+        print(preflight.render(result), end="")
+    return 0 if result.ok else 1
+
+
 def cmd_why(root: Path, args: argparse.Namespace) -> int:
     """Why a piece of code is as it is (ADR-103), from the chronicle alone:
     no graph library is looked for and no index is read."""
@@ -1022,6 +1042,18 @@ def build_parser() -> argparse.ArgumentParser:
     lookup.add_argument("target", help="a task id, a repository-relative path, or path#Qualified.symbol")
     lookup.add_argument("--json", action="store_true")
     lookup.set_defaults(handler=cmd_refs)
+
+    ready = subparsers.add_parser(
+        "preflight", help="read-only check before an agent starts on a task; nonzero with every reason found"
+    )
+    ready.add_argument("task")
+    ready.add_argument("--role", choices=("builder", "reviewer"), default="builder")
+    ready.add_argument("--base", metavar="REV",
+                       help="also check the task, contract and criteria at this Git revision")
+    ready.add_argument("--brief", nargs="?", const="", default=None, metavar="BR-ID",
+                       help="require a brief that is not CLOSED and names the task (this one, if given)")
+    ready.add_argument("--json", action="store_true")
+    ready.set_defaults(handler=cmd_preflight)
 
     reasons = subparsers.add_parser(
         "why", help="why code is as it is: the tasks, decisions, criteria and invariants behind a file or symbol"
