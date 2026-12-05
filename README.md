@@ -14,8 +14,8 @@ Chronicle.
 
 Previously published as **Prokron**. Existing DOI identifiers and Git history are preserved.
 
-[The problem](#the-problem) · [Which work touched which code](#which-work-touched-which-code) ·
-[How the code relates to itself](#how-the-code-relates-to-itself) ·
+[The problem](#the-problem) · [Install](#install) · [What you get](#what-you-get) ·
+[See it work](#see-it-work) · [How is this different?](#how-is-this-different) ·
 [Get started](#get-started) ·
 [Guide](docs/GUIDE.md) · [Specification](docs/SPEC.md) ·
 [Thesis](docs/PRODUCT-THESIS.md)
@@ -41,11 +41,20 @@ who touches it.
 
 Praukron's answer: keep that in the repository, as Markdown, and compile it.
 
-## One state, two readers
+## Install
 
-Your project's phases, tasks, dependencies, decisions and definition of done
-live as Markdown inside your repository. A small deterministic tool compiles
-those documents into project state, and that state is then projected two ways.
+From the root of your project:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/qomero/praukron/main/install.sh | sh
+```
+
+Then type `/pkr-init existing` in Claude Code or OpenCode, or
+`$praukron init existing` in Codex. It needs Python 3.9 or newer. Linux and
+macOS are tested automatically on every change; Windows is not yet covered by
+automated tests. [Get started](#get-started) has the details.
+
+## What you get
 
 A person opens a page:
 
@@ -77,50 +86,13 @@ Execution, operations and validation stay separate, and the records stay
 readable without JavaScript. A view of the code or of its architecture layers
 is not built.
 
-<p align="center">
-  <img src="docs/assets/dashboard-force.png" alt="The force view of the same project: tasks clustered by module in named circles, M-PAY, M-CORE, M-BILL, M-ACCT, M-REP, M-OPS and the map M-TAX, with dependency arrows between clusters and the owner tasks marked with a diamond; the waiting strip is collapsed to one line." width="900">
-</p>
-
-<p align="center">
-  <img src="docs/assets/dashboard-3d.png" alt="The 3D view: phases P1 Foundations, P2 Billing, P3 Reports and P-NONE drawn as stacked floors with their modules clustered on them, waiting owner tasks and assumptions labelled, and controls for turning, two axes, whole view and speed, with the turn paused." width="900">
-</p>
-
-<p align="center"><em>The force view (<code>2</code>) for which modules lean on which, and the 3D view (<code>3</code>) for exploring; both draw the same nodes and lines as the lanes.</em></p>
-
-`praukron dashboard --serve` serves the same page on `127.0.0.1` so the owner
-can answer from it. Eligible Review items, and Home's next action, carry a
-**Verify** or **Confirm** tick that records the response in one click; **Approve
-selected** records several at once, all or nothing. Every answer is written to
-`RESPONSES.md` through `praukron respond`, under your `gh` login. The page is in
-English or Vietnamese (`--lang vi`, or `Language:` in `THESIS.md`).
-
-<p align="center">
-  <img src="docs/assets/dashboard-review.png" alt="Review's human decision inbox on the static page: Approve selected is disabled with a note to run praukron dashboard --serve, one decision is actionable now, choosing the payment provider with three tasks downstream, and two owner approvals are upcoming because their dependencies are open." width="900">
-</p>
-
 An agent asks for a packet, and gets the same state as structured text:
 
-```console
-$ praukron context T-PILOT-01
-{
-  "role": "builder",
-  "packetFor": "T-PILOT-01",
-  "phase": { "id": "P1", "status": "COMPLETE", "outcome": "..." },
-  "task": {
-    "id": "T-PILOT-01",
-    "status": "DONE",
-    "validation": "HUMAN_VERIFIED",
-    "dependencies": [ { "id": "T-READINESS-01", "done": true } ]
-  },
-  "blockers": [],
-  "acceptance": [
-    { "id": "AC-T-PILOT-01-01", "class": "RUNTIME", "state": "PASS",
-      "text": "Given a disposable project and a small specification, When ..." }
-  ],
-  "decisions": [ { "id": "ADR-008", "title": "Make Praukron an agent working convention" } ],
-  "handoff": "..."
-}
-```
+<p align="center">
+  <img src="docs/assets/context-packet.png" alt="Output of praukron context T-1 in the demo project, filtered with jq: the task textstats with status DONE and validation SYNTHETIC, the five records to read, TASKS.md#T-1, ACCEPTANCE.md#AC-T-1, MODULES.md#M-TEXTSTATS, ASSUMPTIONS.md#A-001 and HANDOFF.md, its three acceptance criteria all PASS, and 2 planned and 21 observed code references." width="900">
+</p>
+
+<p align="center"><em>Part of the packet for the task in the demo below, picked out with <code>jq</code>. The full packet also carries the task's lineage, decisions, assumptions, handoff and code references.</em></p>
 
 Same project. Different interface. A project meeting and an agent session do not
 need two versions of reality, and neither side has to translate for the other.
@@ -129,424 +101,100 @@ That is also the whole of it: **Praukron owns project understanding, not project
 execution.** Claude, Codex, a person in an editor — they do the work. Praukron
 keeps the record that lets each of them know where they are.
 
-### A project story a newcomer can follow
+## See it work
 
-A team is building an expense tool for freelancers. Months in, a new teammate —
-or an AI advisor — asks why bank synchronization is absent:
+<p align="center">
+  <img src="docs/assets/demo-cold-resume.gif" alt="A terminal recording. Praukron 4.4.0 is installed in a small project with the published curl command. A first Claude Code session is asked to add a textstats tool and to stop early; it writes only the stats function, records the task, its contract and a checkpoint, and stops with the task WIP and three criteria not run. A second session, a new process with no chat history, is told only to continue where the previous session stopped; it reads the chronicle, adds the command line and the tests, passes all three criteria and closes the task. The tests pass and praukron status shows the task done." width="900">
+</p>
 
-| Question | Recorded answer |
+<p align="center"><em>A real run of Praukron 4.4.0 with two Claude Code sessions, recorded without edits; pauses longer than five seconds are shortened. The second session gets one line: continue where the previous session stopped.<br>
+<a href="docs/demo.md">How it was recorded</a>, step by step, to run it yourself.</em></p>
+
+## How is this different?
+
+Most memory tools keep instructions or remembered facts. Praukron keeps a
+project record: tasks, their dependencies, what counts as done for each one,
+the decisions behind them, and where the last session stopped. A tool computes
+what is ready and what is blocked from that record. Nothing is summarized by a
+model.
+
+Writing on harness engineering helps place it. Coding agents give their
+users features to build an outer harness for their own use case and system
+([Böckeler, martinfowler.com](https://martinfowler.com/articles/exploring-gen-ai/harness-engineering.html)).
+Praukron is one part of that outer harness, the part kept in the repository.
+It is not the agent's own harness, such as Claude Code or Codex.
+
+**Plain `CLAUDE.md` or `AGENTS.md` files and a folder of ADRs** are the closest
+alternative, and for many projects they are enough. A `CLAUDE.md` file gives
+Claude Code persistent instructions and is shared with the team through source
+control; Claude Code treats it as context, not as enforced configuration
+([Claude Code memory](https://code.claude.com/docs/en/memory)). `AGENTS.md` is
+the same idea as an open format that many coding agents read
+([agents.md](https://agents.md/)). An ADR records one decision and its
+rationale ([adr.github.io](https://adr.github.io/)); MADR keeps them as
+numbered Markdown files in `docs/decisions`, with a status that can say
+"superseded by" another ([MADR](https://adr.github.io/madr/)). None of these
+holds the work itself: which task is half done, what it waits for, and what
+would have to be true to call it done. Praukron installs an `AGENTS.md` and a
+`CLAUDE.md`, keeps decisions as ADRs, and adds those records and a tool that
+checks them.
+
+| | Where the memory lives | What it needs | Tasks and dependencies | Definition of done |
+|---|---|---|---|---|
+| [Cline Memory Bank](https://docs.cline.bot/prompting/cline-memory-bank) | Markdown files in the project, in a `memory-bank/` folder | Custom instructions; the page says it works with any AI that can read docs | `progress.md` tracks milestones; no dependency graph is described | Not described |
+| [Beads](https://github.com/gastownhall/beads) | A Dolt database in `.beads/`, synced through your Git remote; `.beads/issues.jsonl` is an export, not the source of truth | The `bd` program; the default embedded mode needs no server | Yes: a dependency graph, and `bd ready` lists tasks with no open blockers | An acceptance criteria field on an issue ([CLI reference](https://github.com/gastownhall/beads/blob/main/docs/CLI_REFERENCE.md)) |
+| [Mem0](https://github.com/mem0ai/mem0) | A library, a self-hosted server or a cloud platform | An LLM; OpenAI's `gpt-5-mini` by default | Not described; it remembers user, session and agent state | Not described |
+| Praukron | Markdown in `.praukron/chronicle/`, compiled into views | Python 3.9 or newer; no model, no service, no network | Yes, with ready and blocked work computed | A contract per task, frozen when work starts |
+
+Beads is the nearest in spirit: a task graph built for agents, with more
+platforms covered ([its README](https://github.com/gastownhall/beads) lists
+macOS, Linux, Windows and FreeBSD). [Mem0](https://github.com/mem0ai/mem0)
+answers a different question, what an assistant should remember about its
+users, and is not a project record.
+
+Where Praukron is the weaker choice:
+
+- **It asks for more ceremony.** Every piece of work gets a task and an
+  acceptance contract, and agents write through validated commands with
+  revision checks. For a short script or a solo weekend project, a
+  `CLAUDE.md` file is less work and probably enough.
+- **It is young.** Its layout and commands have changed between releases,
+  with migrations to follow, and it is used mainly to run Qomero's own
+  projects.
+- **Its rules may go stale.** Every component in a harness encodes an
+  assumption about what the model can't do on its own, and such assumptions
+  can go stale as models improve
+  ([Anthropic](https://www.anthropic.com/engineering/harness-design-long-running-apps)).
+  Praukron's ceremony is one of those assumptions.
+- **Windows is not yet covered by automated tests.** Linux and macOS are
+  tested on every change.
+- **It relies on the agent following the rules.** The installed instructions
+  ask the agent to create tasks, record decisions and checkpoint, and the
+  write commands check what is written, but nothing forces an agent to call
+  them. A checkpoint after an abrupt cutoff cannot be guaranteed.
+- **The instructions cost tokens.** Every session reads the rules in
+  `AGENTS.md` and a context packet before it starts work.
+- **Symbols are captured for Python only.** Other languages get file
+  references at a task's close, and their symbols by hand.
+- **There is no semantic search over memories.** Retrieval follows the
+  generated index and record identifiers, not embeddings.
+
+## Documentation
+
+| Document | What it covers |
 |---|---|
-| Why are we building this? | Help freelancers prepare expense records without maintaining a spreadsheet. |
-| What did we originally choose? | `ADR-002` proposed bank synchronization to reduce manual entry. |
-| Why did the direction change? | `ADR-007` superseded it: launch with CSV import, because supported banks did not cover the first users. Revisit when coverage improves. |
-| Where is the project now? | Import is complete; duplicate detection is in progress; validation evidence is linked from the tasks. |
-| What comes next? | Finish duplicate detection before starting monthly summaries. The task graph records that dependency. |
-
-The teammate can explain the tradeoff. The advisor can question whether the
-constraint still holds. The coding agent can choose work consistent with the
-current decision. Nobody has to reconstruct it from commit messages.
-
-*Illustrative example; these are not claims about a deployed project.*
-
-## What the project remembers
-
-Each record answers one question a project keeps being asked.
-
-| The question | What answers it | Where it lives |
-|---|---|---|
-| What are we trying to do right now? | **Intent** — zero or one active task, at its exact stopping point | `INTENT.md` |
-| Why does the project exist? | **Thesis** — the statement every phase, module, and task descends from | `THESIS.md` |
-| What work exists? | **Tasks** — module (and through it, phase), owner, status, the commit it was claimed at, validation, evidence | `TASKS.md`, `MODULES.md` |
-| Which code did this work touch? | **Code references** — the files and symbols each task planned to touch and, captured from Git when it closed, did touch | `CODE.md` |
-| What has to happen first? | **Dependencies**, resolved into a graph of ready and blocked work | computed from `TASKS.md` |
-| What counts as done? | **Acceptance** — a frozen contract per task, criterion by criterion | `ACCEPTANCE.md` |
-| What phase are we in, and what must be true to leave it? | **Phases** and **gates** — outcome, entry, exit, exit authority | `PHASES.md` |
-| What is stopping progress? | **Obstacles**, computed — dependency, acceptance, gate, phase, validation | computed |
-| Why did we choose this? | **Decisions** — append-only, superseded rather than rewritten | `ADR/` |
-| What happened recently? | **Journal** — progress, what was left mid-air, and why | `JOURNAL.md` |
-| Is this product work or support work? | **Domain** — execution advances the project; operations maintains its environment and never counts as progress | `TASKS.md` |
-| What ran, failed, or changed along the way? | **Trace** — tool calls, mini-actions, mutations, failures, retries | `TRACE.md` |
-| What are we knowingly leaving behind? | **Technical debt** — cost, trigger, exit condition, and the decision that created it | `TECH_DEBT.md` |
-| Where should an agent start? | **Index** — generated: what matters now and where each record lives | `INDEX.md` |
-| What does the next participant need? | **Handoff** — the baton, overwritten each checkpoint | `HANDOFF.md` |
-| Why do we believe any of this? | **Evidence**, recorded against the criterion it satisfies | `ACCEPTANCE.md` |
-
-Nothing here is a status report someone wrote by hand. It is computed from the
-authored documents, so it cannot drift away from them.
-
-<p align="center">
-  <img src="docs/assets/dashboard-next.png" alt="The owner task T-PAY-02, Choose the payment provider, selected from the waiting strip: on the lanes its chain through T-PAY-03, T-BILL-05 and T-BILL-06 stays bright while the rest fades, and the side panel shows its status, dependency, the task it blocks and its criterion not yet run." width="900">
-</p>
-
-<p align="center"><em>Select what waits for you and see what it holds up: the chain on the lanes, the record in the side panel.<br>
-What is in flight, ready, waiting on a person, failed or blocked is computed, never written by hand.</em></p>
-
-<p align="center">
-  <img src="docs/assets/dashboard-operations.png" alt="Audit's evidence and governance: Gate A green and Gate B red with its open verifier task, then the validation table counting execution tasks by strength, AI_REVIEWED, DELEGATE_VERIFIED, HUMAN_VERIFIED and UNTESTED, each with its share." width="900">
-</p>
-
-<p align="center">
-  <img src="docs/assets/dashboard-audit.png" alt="Audit's operational trace: a summary of two recorded events and two open operations tasks, the active operations tasks, then a failed test command and its failed retry from task T-BILL-03, both unresolved, and a dependency blocker between two operations tasks." width="900">
-</p>
-
-<p align="center"><em>Audit keeps the evidence, including the operational trace: the support work around the project, the tool calls and commands behind it, what failed, and what was retried.<br>
-None of it counts as progress. All of it stays reviewable, because it can explain why execution is stuck.</em></p>
-
-## Done is a contract, not an opinion
-
-A task is not done because someone says it is done. It is done when every
-mandatory criterion of its contract holds and its evidence is recorded.
-
-Each criterion is written as Given / When / Then, carries an evidence class
-(`TEST`, `MUTATION`, `INSPECTION`, `RUNTIME`, `MANUAL`), and holds a state. A
-contract freezes the moment its task starts. Changing it afterwards takes an
-Acceptance Change Request, not a quiet edit — and a reviewer's preference is not
-an acceptance criterion.
-
-Completion and confidence stay separate. A task can be `DONE` and still be
-`UNTESTED`; only a named human may record `HUMAN_VERIFIED`, and only against
-manual evidence. An agent the owner has granted `verify` may verify an owner
-task it did not build; that is `DELEGATE_VERIFIED`, shown and counted apart.
-
-<p align="center">
-  <img src="docs/assets/dashboard-contract.png" alt="Task T-BILL-03, Issue credit notes, selected on the lanes with its decision ADR-003 linked below; the side panel shows it WIP and untested, its done dependency, the task it blocks, three acceptance criteria marked pass, fail and not run, its acceptance obstacle and its operational events." width="900">
-</p>
-
-<p align="center"><em>Select any task and the side panel shows its contract, its criteria, and the evidence behind each one.<br>
-One criterion passes, one fails, one has not run — so the task cannot close, and the panel says why. Further down are the files and symbols the task plans to touch.</em></p>
-
-That last part matters more than it looks. When two people — or two agents —
-disagree about whether something is finished, the contract makes the
-disagreement **decidable** instead of an argument. Praukron ships an explicit
-arbitration order: product authority, then the contract, then invariants, then
-accepted decisions, then reproducible evidence, then existing convention, and
-only last, reviewer preference.
-
-Taken together, that is as much governance as Praukron has, and it is deliberately
-small: decisions are explicit and dated, dependencies are visible, completion has
-conditions agreed in advance, conflicting evidence can be surfaced and settled by
-a stated order — and no single participant owns the project's context.
-
-### What it refuses to make up
-
-A project tool that invents numbers is worse than no tool. Praukron reports a
-duration only when someone recorded one, a date only when someone set one, and
-`UNKNOWN` the rest of the time. Dependency ordering and calendar scheduling are
-deliberately kept in separate views so one never quietly becomes the other.
-
-Completion is also kept apart from confidence. The validation table counts how
-strongly each finished task is actually backed, which is a different question
-from whether it is done.
-
-<p align="center">
-  <img src="docs/assets/dashboard-views.png" alt="Work's Views tab with Critical path, Phases, Gates and Calendar Gantt: the critical path drawn natively as four boxes, T-BILL-03 WIP then T-BILL-04, T-BILL-05 and T-BILL-06 to do, above a closed Mermaid source disclosure and a schedule note that no task carries schedule metadata." width="900">
-</p>
-
-<p align="center"><em>Beside the lanes, force and 3D views, four views draw offline: critical path, phases, gates and calendar Gantt.<br>
-Each drawing keeps its Mermaid source beside it. Calendar bars use recorded schedules only.</em></p>
-
-## Which work touched which code
-
-A task says what was meant to change. A commit says which lines changed. What
-usually goes missing is the link between them. Months later someone opens a
-file and asks which task changed this function, under which decision, and
-against which acceptance criteria. The reverse question is just as common: a
-task is marked done, so what did it actually touch? Commit messages answer
-this only when someone remembered to write the task identifier, and an agent
-that is asked to record its files by hand forgets as often as a person does.
-
-Praukron records the link itself. When a task is claimed through a structured
-write in a Git repository, the claim notes the commit that is checked out.
-When the task is closed the same way, the closing write records every file
-changed since that commit, the working tree and untracked files included, and
-for Python files the functions, classes and methods whose lines changed. They
-are written to `.praukron/chronicle/CODE.md` as *observed* references of that
-task. There is no extra command to run.
-
-In a small synthetic repository, an agent claims a task:
-
-```console
-$ echo '{"id":"T-BILL-01","expectRevision":"d0a71ca157351098","set":{"status":"WIP","owner":"agent/builder"}}' | praukron task update --input -
-{"ok":true,"operation":"task.update","recordId":"T-BILL-01",…,"capture":{"status":"recorded","commit":"2ad8fafd1f0d823550701da785b47b0cf984d1c8"}}
-```
-
-It changes `src/billing/invoice.py` and `web/app.js`, adds a test, passes the
-task's criterion, and closes it:
-
-```console
-$ echo '{"id":"T-BILL-01","expectRevision":"ceb70f5ce7896bb5","set":{"status":"DONE","evidence":"AC-T-BILL-01-01 PASS: tests/test_invoice.py"}}' | praukron task update --input -
-{"ok":true,"operation":"task.update","recordId":"T-BILL-01",…,"capture":{"status":"captured",
-  "references":9,"files":3,"symbols":6,
-  "base":"2ad8fafd1f0d823550701da785b47b0cf984d1c8","head":"4d3db3177202fc2329b5e19ea22f36a6f5889573",
-  "workingTree":true,"alreadyRecorded":0,"unresolved":0,
-  "symbolsUnresolved":[{"path":"web/app.js","reason":"no deterministic symbol extractor for this file type"}]}}
-```
-
-Three files and six Python symbols were recorded. `web/app.js` keeps its file
-reference, and the reply says why it has no symbols. Either direction can
-now be asked:
-
-```console
-$ praukron refs T-BILL-01
-T-BILL-01 — Apply a discount to an invoice [DONE] — TASKS.md#T-BILL-01
-  10 references: 1 planned, 9 observed
-  - src/billing/invoice.py#Invoice.total · modifies · planned · unverified · proposed — CODE.md#CR-T-BILL-01-01
-  - src/billing/invoice.py · modifies · observed · verified · not_applicable · revision 4d3db31… · evidence: git diff 2ad8fafd1f0d to 4d3db3177202: modified — CODE.md#CR-T-BILL-01-02
-  - src/billing/invoice.py#Invoice · modifies · observed · verified · …
-  - src/billing/invoice.py#Invoice.__init__ · modifies · observed · verified · …
-  - src/billing/invoice.py#Invoice.apply_discount · creates · observed · verified · …
-  - src/billing/invoice.py#Invoice.total · modifies · observed · verified · …
-  - tests/test_invoice.py · creates · observed · verified · not_applicable · evidence: git diff 2ad8fafd1f0d to the working tree at 4d3db3177202: added — CODE.md#CR-T-BILL-01-07
-  - tests/test_invoice.py#DiscountTest · creates · observed · verified · …
-  - tests/test_invoice.py#DiscountTest.test_ten_percent · creates · observed · verified · …
-  - web/app.js · modifies · observed · verified · … · evidence: git diff 2ad8fafd1f0d to 4d3db3177202: modified; symbols unresolved: no deterministic symbol extractor for this file type — CODE.md#CR-T-BILL-01-10
-
-$ praukron refs src/billing/invoice.py
-src/billing/invoice.py — referenced by 2 tasks through 8 references
-
-T-BILL-01 — Apply a discount to an invoice [DONE] — TASKS.md#T-BILL-01
-  - src/billing/invoice.py#Invoice.total · modifies · planned · unverified · proposed — CODE.md#CR-T-BILL-01-01
-  - src/billing/invoice.py · modifies · observed · verified · …
-  …
-  criterion AC-T-BILL-01-01 [PASS] — ACCEPTANCE.md#AC-T-BILL-01
-
-T-BILL-02 — Round totals to cents [DONE] — TASKS.md#T-BILL-02
-  - src/billing/invoice.py · modifies · observed · verified · …
-  - src/billing/invoice.py#format_total · modifies · observed · verified · …
-  decision ADR-001 [ACCEPTED] Round invoice totals half up to whole cents — ADR/ADR-001.md
-  criterion AC-T-BILL-02-01 [PASS] — ACCEPTANCE.md#AC-T-BILL-02
-```
-
-The first reference is *planned*: the agent wrote it with `praukron ref add`
-before starting, to say what it expected to touch. Planned and observed
-references sit side by side and neither replaces the other. Neither one is
-permission to make the change, either: a planned change stays `proposed`
-until an owner response or an accepted decision authorizes it.
-
-An agent that picks the task up later gets the same references in its packet,
-with the paths and symbol names it can start searching from:
-
-```console
-$ praukron context T-BILL-01
-{
-  …
-  "references": {
-    "total": 10,
-    "counts": { "planned": 1, "observed": 9 },
-    "first": [
-      { "id": "CR-T-BILL-01-06", "path": "src/billing/invoice.py", "symbol": "Invoice.total",
-        "relation": "modifies", "scope": "observed", "verification": "verified",
-        "authorization": "not_applicable", "revision": "4d3db3177202fc2329b5e19ea22f36a6f5889573",
-        "evidence": "git diff 2ad8fafd1f0d to 4d3db3177202: method Invoice.total modified (Python ast)",
-        "authority": "CODE.md#CR-T-BILL-01-06" },
-      …
-    ],
-    "rest": null
-  }
-}
-```
-
-A person sees them in the dashboard: the task registry counts each task's Files
-and Symbols, and every task's record, in the side panel and in Audit, carries a
-Code References section.
-
-<p align="center">
-  <img src="docs/assets/dashboard-code.png" alt="The Code References section of task T-BILL-01 in the side panel: one planned symbol, three observed files and three observed symbols, each with relation, authorization, verification, revision and how it was recorded; one file notes that T-BILL-02 also references it, and a scope deviations table lists the unplanned symbol, the new test file and the two unplanned changes to web/app.js." width="900">
-</p>
-
-<p align="center"><em>A task like the one in the example above, in <code>praukron dashboard</code>, after the corrections shown in the guide: the planned reference verified, and the JavaScript function added by hand.<br>
-Each row says where the reference came from: <code>agent</code> for one written by hand, <code>git_diff</code> for a file and <code>static_analysis</code> for a symbol captured at the close.</em></p>
-
-What the capture does not do, stated where you will meet it:
-
-- **Symbols are captured for Python only** (`.py`, `.pyi`, read with the
-  standard library's parser, never imported or run). A file in any other
-  language keeps its file reference, and the reply lists it under
-  `symbolsUnresolved`. Add its symbols yourself with `ref add`.
-- **Two tasks open at once in one working tree cannot be told apart.** Git does
-  not record which task made a change. If another task was claimed earlier and
-  is still `WIP` or `BLOCKED` when this one closes, every file of the closing
-  task is recorded with `Lifecycle: unresolved`, and its evidence names the
-  other task, instead of a guess. The exception is a range you name yourself:
-  `praukron scope capture <task> --base <rev> --head <rev>` takes your word
-  that the range is the task's own, attributes it to the task, marks nothing
-  unresolved, and says in the evidence that the range was named by the caller.
-  That is how a coordinator whose builders work in other worktrees captures
-  each merged task.
-- **Caches are left out.** Besides what Git's ignore rules ignore, a capture
-  leaves out untracked cache files even when the repository has no ignore rule
-  for them: anything under a `__pycache__`, `.pytest_cache`, `.mypy_cache`,
-  `.ruff_cache`, `.tox` or `node_modules` directory, and files named
-  `.DS_Store` or `Thumbs.db` or ending in `.pyc` or `.pyo`. A tracked file is
-  always recorded, and the reply counts what was left out in
-  `untrackedLeftOut`.
-- **Work that arrived from elsewhere is not claimed for the task.** A file
-  changed by a commit that entered the range through a merge's second parent,
-  or by a commit the checkout's own HEAD reflog does not show as made here (a
-  pull, a fast-forward, a rebase onto others' work), is recorded with
-  `Lifecycle: unresolved` and `Verification: unverified`, and the evidence
-  names the commits. A reference of unresolved attribution is never recorded
-  as verified; `refs`, `why`, `engine map`, `engine impact` and the packet mark
-  it `UNRESOLVED ATTRIBUTION`. Settle it with a named capture (`--base` and
-  `--head`) or `ref set`. A patch of others committed here by hand counts as
-  made here.
-- **Capture needs Git.** Without a repository, or for a task that has no
-  recorded claim commit, the write still succeeds and its reply says capture
-  was skipped and why. A task worked in another worktree or claimed
-  elsewhere can be captured afterwards with `praukron scope capture`.
-- **No graph provider is needed.** Capture, `refs`, the packet and the
-  dashboard use Git and the standard library only. A graph provider such as
-  CodeGraph is optional; it is a third-party program, and what it sends over
-  the network, telemetry included, is yours to check and handle. Praukron
-  itself sends nothing.
-
-How to add a reference by hand, correct one, and read its history is in the
-[guide](docs/GUIDE.md#which-code-each-task-touched); the record format is in
-[SPEC §2.9](docs/SPEC.md#29-taskcode-references).
-
-## How the code relates to itself
-
-Praukron joins the layer where a project is governed, why it exists, what was
-decided and what counts as done, to the layer where its code is written, and
-carries both across generations of agents and of people. Two questions are
-what that is for: why a piece of code is as it is, from a symbol back to the
-tasks and decisions behind it, and what a planned change will run into, the
-code within its reach and the decisions attached to that code. The first is
-answered: `praukron why <path|path#symbol|directory>` lists the tasks that
-touched the code, oldest first, with the decisions behind them, their
-criteria and invariants, from the chronicle alone. The second is answered
-too: `praukron engine impact <task>` follows the task's files and symbols
-through the graph to the code that calls or depends on them, the tasks that
-produced that code, and their decisions, frozen criteria and invariants. It
-lists what the change must be checked against and does not decide whether the
-change conflicts; the reader records the conclusion.
-
-References say which task touched which file and symbol. They do not say how
-that code relates to the rest: what a function calls, what calls it, what a
-change to it would reach. An optional code graph adds that half. Its purpose
-is to see: to look at a task and see the code it touched and that code's
-neighbours, or to look at a symbol and see every task that touched it.
-
-It is not there to make an agent find code better. Text search already finds
-code, and a small retrieval benchmark run while the engine was being chosen
-did not show any graph engine finding code better than plain text search.
-
-The graph comes from a native library built from `native/graph/`:
-crowbett/codegraph, which parses with tree-sitter, behind a small C interface.
-Praukron loads it in process with Python's `ctypes`. No separate program,
-daemon, service or account is involved. Without the library Praukron is
-unchanged, and a missing graph is a normal state, not an error. The index the
-library writes is derived output like `.praukron/compiled/`: no record cites
-it, and `validate`, `compile`, `context` and `retrieve` never read it.
-
-<p align="center">
-  <img src="docs/assets/code-graph-layers.svg" alt="Five numbered layers from most certain to most general, each with its source and its state: 1, the resolved graph from the embedded engine, in 4.2.0 through praukron engine index and export; 2, recorded reasoning, an agent reading the code and recording what it found, in 4.2.0, praukron engine map asks the agent to record it; 3, definitions read from the engine's index, in 4.3.0 through praukron engine query; 4, task-code references recorded when a task closes, in 4.0.0; 5, text search, built in since 4.3.0 as praukron engine search. A Question arrow runs down the left and stops at the first layer that answers; the Answer names its layer. A note says the graph is optional: without it, the lower layers still answer." width="800">
-</p>
-
-<p align="center"><em>The layers of the design, in the order a question falls through them. Each answer names the layer it came from.<br>
-Since 4.3.0 <code>praukron engine query</code> walks the five in this order; <code>praukron engine map</code> joins the first two with task–code references.</em></p>
-
-The design has five layers, from most certain to most general. A question
-falls through them in this order and stops at the first one that answers, and
-the answer says which layer it came from:
-
-1. **Resolved graph.** Calls, imports, inheritance and references between
-   symbols, with paths and lines, computed by the embedded engine.
-2. **Recorded reasoning.** A relation the engine left unknown, worked out by an
-   agent reading the code and written as a task–code reference with source
-   `agent`, its evidence and confidence. It stays unverified until someone
-   checks it.
-3. **Definitions.** What a file defines, as the engine's index holds it, read
-   without resolving anything.
-4. **Task–code references.** Which task touched which file and symbol, as
-   described above.
-5. **Text search.** Anything by name: `praukron engine search`, ranked over
-   the index, or through ripgrep or a scan of the files where no index answers.
-
-What the engine computed, what an agent reasoned, what Git capture recorded
-and what a person wrote are shown apart and never blended. Where the engine
-cannot tell which function a call reaches, the relation is shown as unknown,
-never as no relation.
-
-An agent is part of the design because tools give only the certain part. An
-agent can read a function and tell which class a value belongs to, follow a
-registry or a hook, or trace a value from input to storage; no engine that
-was evaluated could. What Praukron adds is that the agent writes down what it
-found, with its source, evidence and confidence, so the work is not repeated
-and can be checked. It does this only for the symbols of the task in hand, so
-the map fills in along the lines of real work. Where the engine leaves an edge
-of a task's symbol unresolved, `engine map` and the agent's work instructions
-tell the agent to read the code and record what it finds with `ref add` and
-source `agent`.
-
-Five commands exist today:
-
-```sh
-praukron engine status     # is a library present, which engine commit and interface version
-praukron engine index      # build or refresh .praukron/engine/graph.db
-praukron engine export     # the whole graph as one JSON document
-praukron engine map <task|path|path#symbol> [--json]
-                           # a task's code and its neighbours, or a symbol's tasks, by source
-praukron engine impact <task> [--depth N] [--exact] [--json]
-                           # what the task's change runs into, grouped by decision
-```
-
-`engine map` labels every item by its source: `engine`, `engine-unresolved`,
-or `reference:` and the reference's own source. Below the task or path it
-names, it says which index it read and when that index was built. Without an
-index it answers from the references alone and says that no graph is present.
-
-`engine impact` starts from the task's references, planned and observed, and
-follows the edges into them backwards, two steps unless `--depth` says
-otherwise, and says how many nodes it reached. Every path carries the marks of
-its edges; `--exact` follows `exact` edges only. It groups what it reached by
-decision: for each, the tasks and code through which the change reaches it,
-with the shortest path spelled out, then their frozen criteria and invariants.
-The task's own decisions are listed apart, a superseded decision is shown as
-superseded, and each link says how its reference was recorded. A reference
-with no node, or an unresolved edge on the code it follows, makes further
-reach unknown, and the answer says so on the item. Without an index it covers
-only the code the task references and says that reach through the graph is
-unknown.
-
-What is not there yet, and the limits of what is:
-
-- **The installer does not deliver the library.** Today you download the
-  `praukron-graph-<platform>` artifact of the `Graph library` workflow and put
-  the file at `.praukron/lib/<platform>/`, or name it in `PRAUKRON_GRAPH_LIB`.
-  The library is a built file and does not belong in the repository. Nothing
-  ignores `.praukron/lib/` yet, so keep it out of your commits by hand for now.
-  It is built for macOS ARM64 and x86_64 and Linux x86_64 and ARM64; the Linux
-  builds need glibc 2.39. Windows is out of scope.
-- **Most method calls in Python stay unresolved.** On this repository the
-  engine resolved about 30 % of the edges that are not imports; most of the
-  rest are method calls on a value whose type it does not know. A relative
-  `from . import x` is attributed to the package file. SQL is not indexed.
-- **A resolved edge can be wrong.** On Rust (ripgrep 16.0.0, 105 files) the
-  engine resolved 51 % of the non-import edges. An independent audit of a
-  sample found 28 of 30 resolved call edges right and 2 wrong, 14 of 30
-  unresolved edges to be misses inside the workspace, and 7 of 30 definitions
-  with a shortened qualified name. The engine marks each edge `exact` or
-  `likely`, and `engine map` and `engine impact` show which.
-- **Planned, in this order:** symbols of TypeScript and Rust, then the other bundled languages,
-  recorded at a task's close; a view of the map in the dashboard; the library
-  delivered by the installer and the release; a
-  container fallback for machines without the native library, and a
-  PostgreSQL store for large codebases.
-
-<p align="center">
-  <img src="docs/assets/code-graph-task-map.svg" alt="Task T-001 on the left, linked to the file orders.py and the symbols it touched, total() and Invoice.save. One step out are their neighbours in the graph, sum_line(), round_total() and Storage.write. One edge ends in unknown, where the engine could not resolve the call. One dashed edge is marked agent, unverified. A legend names four sources: embedded engine, Git capture when a task closes, agent (unverified), and person." width="800">
-</p>
-
-<p align="center"><em>A task map: one task, the symbols it touched, their neighbours, a relation marked unknown and one recorded by an agent.<br>
-<code>praukron engine map &lt;task&gt;</code> gives it as text, or as JSON with <code>--json</code>; a view of it in the dashboard is planned.</em></p>
-
-The data flow and user flow of a program are not produced by the engine; where
-they are wanted, people and agents record them. The graph does not replace
-reading the code, a language server or a type checker. How to get the library,
-where the index lives and what its figures mean are in the
-[guide](docs/GUIDE.md#the-embedded-graph-library-optional); the normative part
-is [SPEC §2.10](docs/SPEC.md#210-the-code-graph).
+| [`docs/how-it-works.md`](docs/how-it-works.md) | One state with two readers, what the project remembers, how the compiler works, and what lives where. |
+| [`docs/contracts.md`](docs/contracts.md) | Done as a contract, the arbitration order, and what Praukron refuses to make up. |
+| [`docs/code-references.md`](docs/code-references.md) | Which work touched which code: the files and symbols recorded for each task. |
+| [`docs/code-graph.md`](docs/code-graph.md) | How the code relates to itself: the optional code graph and its five layers. |
+| [`docs/demo.md`](docs/demo.md) | How the demo above was recorded, step by step, so you can run it yourself. |
+| [`docs/GUIDE.md`](docs/GUIDE.md) | Using it day to day: every command, the agent workflows, and what to do when something looks wrong. |
+| [`docs/SPEC.md`](docs/SPEC.md) | The record format, working lifecycle, invariants, scope, and the continuity pilot. |
+| [`docs/PRODUCT-THESIS.md`](docs/PRODUCT-THESIS.md) | Why shared project state, and how the model is built. |
+| [`CONTRIBUTING.md`](CONTRIBUTING.md) | How a change is accepted here: a task, a contract, evidence. |
+| [`SECURITY.md`](SECURITY.md) | What is in scope, and how to report privately. |
+| [`templates/chronicle/README.md`](templates/chronicle/README.md) | The read order and working rules an agent follows, installed as `.praukron/chronicle/README.md`. |
+| [`CHANGELOG.md`](CHANGELOG.md) | What changed in each release. |
 
 ## Get started
 
@@ -753,7 +401,7 @@ T-PILOT-01 — Run the continuity pilot
 | `praukron ref add --input -` | Record one task–code reference by hand: a planned file or symbol, or one capture could not name. |
 | `praukron ref set --input -` | Verify a reference or change its lifecycle or evidence in place, or append a record that withdraws or replaces it. |
 | `praukron ref history <CR-id>` | A reference and every record it replaces, oldest first. |
-| `praukron scope capture <task> --base <rev>` | Capture a task's changed files and symbols between two revisions, for work claimed elsewhere or in another worktree. |
+| `praukron scope capture <task> --base <rev> [--head <rev>]` | Capture a task's changed files and symbols between two revisions, for work claimed elsewhere or in another worktree. |
 | `praukron scope compare <task>` | Compare a task's observed scope with its planned scope: each file and symbol under one kind, and its scope extensions. |
 | `praukron scope extend --input -` | Ask for a wider scope: the reason and the added artifacts, written proposed until the owner authorizes them. |
 | `praukron batch apply --input -` | Apply several of the writes above in one call, in order, all or nothing (ADR-077). |
@@ -783,82 +431,6 @@ refuse stale revisions; agents use them instead of editing `TASKS.md`,
 `ACCEPTANCE.md`, `JOURNAL.md`, `MODULES.md` or `CODE.md`. `batch apply`
 combines them into one ordered atomic write and one refresh. See the
 [guide](docs/GUIDE.md#writing-records-without-editing-files).
-
-## How it works
-
-```mermaid
-flowchart TD
-    P["People: plan, decide, review"] <--> C["PROJECT CHRONICLE: authored Markdown"]
-    A["AI agents: implement, record, report"] <--> C
-    C --> K["praukron compile"]
-    K --> S["Project state: phases, gates, ready work, blockers, critical path"]
-    S --> D["Dashboard: the human projection"]
-    S --> X["Context packet, project.json: the agent projection"]
-    classDef participants fill:#192b38,color:#f3f6f7,stroke:#7b919f
-    classDef chronicle fill:#203a36,color:#f3f6f7,stroke:#8be0bd
-    classDef derived fill:#382e24,color:#f3f6f7,stroke:#efb373
-    class P,A participants
-    class C,K chronicle
-    class S,D,X derived
-```
-
-People set direction, decide tradeoffs, and accept or reject completion. Agents
-implement, record what they did, and produce evidence. Both maintain the same
-files, and the compiler turns those files into the same state for everyone.
-
-Because the compiler is deterministic, two agents reading the same project
-return the same answer, and a person checking their work reads the same figures.
-That is what "same language" means here: not a shared summary, but a shared
-source and a shared way of computing from it.
-
-### What lives where
-
-Everything Praukron installs is inside one directory, and only one part of it is
-authoritative.
-
-```text
-.praukron/
-├── chronicle/   written by people and agents; the only source of truth
-├── compiled/    generated; safe to delete and rebuild
-├── commands/    the workflows an agent follows
-├── runtime/     the tool's own code
-└── praukron      the command
-```
-
-| File in `.praukron/chronicle/` | What it holds |
-|---|---|
-| **`ACCEPTANCE.md`** | The bar: what must be demonstrated before work counts as done. |
-| **`ADR/`** | The reasoning: append-only decisions and their supersession chain. |
-| `THESIS.md` | The purpose: the product thesis every phase, module, and task descends from. |
-| `PHASES.md` | The arc: maturity stages, exit conditions, exit authority, and gates. |
-| `MODULES.md` | The decomposition: modules, each inside one phase or `P-NONE`. |
-| `TASKS.md` | The work: module, domain (execution or operations), owner, dependencies, status, the claim date and `Claimed at` commit, validation, evidence. |
-| `CODE.md` | The code: which files and symbols each task planned to touch and was observed to touch. Written through `ref add`, `ref set` and the capture at a task's close. |
-| `INTENT.md` | The focus: zero or one active task and its exact execution point. |
-| `HANDOFF.md` | The baton: what the next person or agent needs right now. |
-| `JOURNAL.md` | The diary: progress, validation, what was left mid-air, and why. |
-| `TRACE.md` | The operations trace: tool calls, commands, mini-actions, changes, failures, retries. |
-| `TECH_DEBT.md` | The liabilities: known compromises, what they cost, their trigger, and what would retire them. |
-| `ASSUMPTIONS.md` | The guesses: what an agent assumed to keep going, where it was applied, and how the owner answered. |
-| `RESPONSES.md` | The owner's words: each response, under the owner's `gh` login, never edited by an agent. |
-| `AUTHORITY.md` | The grants: what the owner lets an agent do on the owner's behalf, such as `verify`. |
-| `COORDINATION.md` | How agents are run on the work: conventions and briefs. |
-| `INDEX.md` | Generated, never edited: the map an agent reads first, pointing to the records that matter now. |
-
-`.praukron/compiled/` holds the generated views: a state snapshot, the task
-graph, a `project.json` for other tools, Mermaid diagrams, and the dashboard.
-Delete that directory and `praukron compile` rebuilds it byte for byte. Nothing
-in it is authority, and nothing in it decides a question the authored files
-answer.
-
-Praukron is built with Praukron; the dashboard images above use a synthetic test
-fixture. The project's own chronicle is private, so a
-clone carries the tool and the [chronicle template](templates/chronicle/) but
-not the project's working records.
-
-The [specification](docs/SPEC.md) defines the record format, the working
-lifecycle, and the invariants. The [product thesis](docs/PRODUCT-THESIS.md) goes
-into why the model is shaped this way.
 
 ## What is verified, and what is not
 
@@ -985,19 +557,6 @@ as separate installations, reconcile them before upgrading.
 Published tags from before v1.1.0 still contain Prokron. Use `--ref v1.1.0`
 for the first Praukron release; the new installer refuses a pre-rename source
 archive rather than reinstalling the old product name.
-
-
-## Documentation
-
-| Document | What it covers |
-|---|---|
-| [`docs/GUIDE.md`](docs/GUIDE.md) | Using it day to day: every command, the agent workflows, and what to do when something looks wrong. |
-| [`docs/SPEC.md`](docs/SPEC.md) | The record format, working lifecycle, invariants, scope, and the continuity pilot. |
-| [`docs/PRODUCT-THESIS.md`](docs/PRODUCT-THESIS.md) | Why shared project state, and how the model is built. |
-| [`CONTRIBUTING.md`](CONTRIBUTING.md) | How a change is accepted here: a task, a contract, evidence. |
-| [`SECURITY.md`](SECURITY.md) | What is in scope, and how to report privately. |
-| [`templates/chronicle/README.md`](templates/chronicle/README.md) | The read order and working rules an agent follows, installed as `.praukron/chronicle/README.md`. |
-| [`CHANGELOG.md`](CHANGELOG.md) | What changed in each release. |
 
 ## Help improve it
 

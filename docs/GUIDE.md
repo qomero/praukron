@@ -963,8 +963,8 @@ TypeScript and Rust, then
 the other bundled languages, recorded at a task's close; a view of the task
 map in the dashboard; the library delivered by the
 installer and the release; and a container fallback and a PostgreSQL store for
-large codebases. The README's
-[How the code relates to itself](../README.md#how-the-code-relates-to-itself)
+large codebases.
+[How the code relates to itself](code-graph.md#how-the-code-relates-to-itself)
 shows the layers in the order a question will fall through them.
 
 ### Planning with a map
