@@ -305,7 +305,7 @@ history. Five mechanisms do it, and none involves a model.
   backup. Archived records stay authority and the compiler still reads them, so
   it shortens what an agent reads to edit a working file but not compile time.
   On a real chronicle whose six measured working files totalled 310 KB it cut
-  `TASKS.md` by 93% and `ACCEPTANCE.md` by 91% (those files to 49 KB in all), with `compile` and `validate` unchanged within noise (see
+  `TASKS.md` by 93% and `ACCEPTANCE.md` by 91% (those files to 49 KB in all), with `compile` and `validate` unchanged within noise (self-reported; see
   [benchmarks](benchmarks.md)).
 - Structured writes cost the size of the record: a payload and a one-line result,
   where a direct edit first reads the file it edits. Measured figures, with their
@@ -334,8 +334,8 @@ deciding it. Praukron ships an explicit order:
 This has been exercised, not just written down. Two coding agents audited the
 same implementation against the same contract. They disagreed on one criterion;
 one of them was right, and the disagreement was settled at level 5 by rendering
-both variants and looking. The record of that sits in this repository's own
-acceptance evidence.
+both variants and looking. The record of that sits in this project's own
+acceptance evidence, which is not published: the claim is self-reported.
 
 ## Evidence, and what code cannot tell you
 

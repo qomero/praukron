@@ -3,7 +3,9 @@
 How many tokens does a real agent session spend to make one chronicle write, and
 did the 2.0 work reduce that? This page reports one measurement: real headless
 agent sessions, four subject models, one machine, one day (2026-10-16). It is not
-a guarantee. [benchmarks.md](benchmarks.md) measures the bytes a write costs; this
+a guarantee. **Self-reported:** the session harness, its raw transcripts and the
+private chronicle it ran on are not published, so the figures cannot be
+reproduced from this repository. [benchmarks.md](benchmarks.md) measures the bytes a write costs; this
 page measures whole sessions, where the fixed cost of every turn dominates.
 
 ## Method

@@ -37,8 +37,18 @@ jobs:
 
       # Praukron has no dependencies and no build step. If this ever needs a
       # package installed, something has gone wrong with ADR-016.
+      # The README states no version and no count of tests by hand. Each run
+      # publishes both here instead: the version in VERSION and the number of
+      # tests unittest ran, in the run's summary and as a notice.
       - name: Unit suite
-        run: python -m unittest discover -s tests
+        shell: bash
+        run: |
+          python -m unittest discover -s tests 2>&1 | tee unit-suite.log
+          ran=$(grep -m1 -E '^Ran [0-9]+ tests? ' unit-suite.log | cut -d' ' -f2)
+          version=$(cat VERSION)
+          line="Praukron ${version} at ${GITHUB_SHA::7}: ${ran} unit tests passed on ${{ matrix.os }}, Python ${{ matrix.python }}."
+          echo "::notice title=Unit suite::${line}"
+          echo "${line}" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Installer suite
         run: sh tests/install.sh

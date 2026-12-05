@@ -124,7 +124,8 @@ What is not there yet, and the limits of what is:
   engine resolved 51 % of the non-import edges. An independent audit of a
   sample found 28 of 30 resolved call edges right and 2 wrong, 14 of 30
   unresolved edges to be misses inside the workspace, and 7 of 30 definitions
-  with a shortened qualified name. The engine marks each edge `exact` or
+  with a shortened qualified name. These figures are self-reported: the raw
+  output of the measurements and of the audit is not published. The engine marks each edge `exact` or
   `likely`, and `engine map` and `engine impact` show which.
 - **Planned, in this order:** symbols of TypeScript and Rust, then the other bundled languages,
   recorded at a task's close; a view of the map in the dashboard; the library

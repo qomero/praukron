@@ -2726,10 +2726,18 @@ class TestPublishedDocumentation(unittest.TestCase):
         self.assertEqual(named.group(1).strip('"\''), version)
 
     def test_the_readme_names_the_release_it_ships_with(self) -> None:
-        version = (self.ROOT / "VERSION").read_text(encoding="utf-8").strip()
-        readme = (self.ROOT / "README.md").read_text(encoding="utf-8")
-        named = set(re.findall(r"v(\d+\.\d+\.\d+)", readme))
-        self.assertIn(version, named, f"README names {named or 'no release'}, not {version}")
+        # This test used to assert that README.md names "v" + VERSION, so the
+        # README could not describe an older release than it ships with. That
+        # kept a hand-written version in the README, which a person had to edit
+        # at every release (issue 143). The README now states no present
+        # version: a badge reads the version from GitHub Releases and the text
+        # links to the release marked Latest. The guard is the same, a README
+        # that cannot name a stale current release, reached without the figure.
+        readme = " ".join((self.ROOT / "README.md").read_text(encoding="utf-8").split())
+        stated = re.findall(r"(?i)\b(?:current|latest)\s+(?:release|version)\s+is\s+v?\d+\.\d+\.\d+", readme)
+        self.assertEqual(stated, [], "README states the present release by hand")
+        self.assertIn("https://github.com/qomero/praukron/releases/latest", readme)
+        self.assertIn("https://img.shields.io/github/v/release/qomero/praukron", readme)
 
 
 class TestBaselineWorkflow(unittest.TestCase):
