@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import datetime as dt
 import io
 import json
 import sys
@@ -15,10 +14,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from praukron import analytics, batch, cli, compile as compiler, layout, mutate, ref, refs, validate  # noqa: E402
+from clock import freeze_today  # noqa: E402
 from test_praukron import FixtureCase  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-TODAY = dt.date.today().isoformat()
 
 RESPONSES = """# Owner responses
 
@@ -51,6 +50,7 @@ def planned(**extra) -> dict:
 class RefCase(FixtureCase):
     def setUp(self) -> None:
         super().setUp()
+        self.today = freeze_today(self)
         self.authority = self.root / layout.AUTHORITY_DIR
         self.code = self.authority / "CODE.md"
         (self.authority / "RESPONSES.md").write_text(RESPONSES, encoding="utf-8")
@@ -116,7 +116,7 @@ class TestAdd(RefCase):
 
     def test_recorded_date_defaults_to_today(self) -> None:
         self.added()
-        self.assertEqual(self.fields("CR-T-ONE-01")["Recorded"], f"{TODAY} · agent/builder")
+        self.assertEqual(self.fields("CR-T-ONE-01")["Recorded"], f"{self.today} · agent/builder")
 
     def test_provenance_is_required(self) -> None:
         for missing in ("source", "recordedBy"):
@@ -217,8 +217,8 @@ class TestSet(RefCase):
         self.assertEqual(fields["Lifecycle"], "active")
         self.assertEqual(fields["Evidence"], "Core.run is defined")
         self.assertEqual(fields["Source"], "agent")
-        self.assertEqual(fields["Recorded"], f"{TODAY} · agent/builder")
-        self.assertEqual(fields["Updated"], f"{TODAY} · agent/reviewer")
+        self.assertEqual(fields["Recorded"], f"{self.today} · agent/builder")
+        self.assertEqual(fields["Updated"], f"{self.today} · agent/reviewer")
         self.assertEqual(result["revision"], mutate.revision(self.section("CR-T-ONE-01")))
         lines = self.section("CR-T-ONE-01").decode("utf-8").splitlines()
         self.assertLess(lines.index("- Lifecycle: active"), lines.index("- Verification: verified"))
@@ -237,7 +237,7 @@ class TestSet(RefCase):
         second = self.set("CR-T-ONE-01", first["revision"], set={"lifecycle": "active"}, recordedBy="owner")
         after = self.section("CR-T-ONE-01").decode("utf-8").splitlines()
         self.assertEqual([line for line in after if line.startswith(("- Source:", "- Recorded:"))], origin)
-        self.assertEqual([line for line in after if line.startswith("- Updated:")], [f"- Updated: {TODAY} · owner"])
+        self.assertEqual([line for line in after if line.startswith("- Updated:")], [f"- Updated: {self.today} · owner"])
         self.assertEqual(second["revision"], mutate.revision(self.section("CR-T-ONE-01")))
         self.assertEqual(self.compiled()["CR-T-ONE-01"]["source"], "git_diff")
         self.assertNotIn("updated", self.compiled()["CR-T-ONE-01"])
@@ -353,7 +353,7 @@ class TestHistory(RefCase):
         fields = self.fields("CR-T-ONE-02")
         self.assertEqual((fields["Replaces"], fields["Path"], fields["Symbol"], fields["Kind"], fields["Was"]),
                          ("CR-T-ONE-01", "src/app/engine.py", "Core.run", "method", "src/app/core.py#Core.run"))
-        self.assertEqual(fields["Recorded"], f"{TODAY} · agent/reviewer")
+        self.assertEqual(fields["Recorded"], f"{self.today} · agent/reviewer")
         records = ref.history(self.root, "CR-T-ONE-02")
         self.assertEqual([r["id"] for r in records], ["CR-T-ONE-01", "CR-T-ONE-02"])
         self.assertEqual(records[0]["record"], earlier.rstrip(b"\r\n"))
@@ -447,9 +447,9 @@ class TestLookupAfterSupersede(RefCase):
         code, text = self.run_cli("refs", "T-ONE", "--json")
         listed = {r["id"]: r for r in json.loads(text)["references"]}
         self.assertEqual(listed["CR-T-ONE-01"]["replacedBy"], result["recordId"])
-        self.assertEqual(listed[result["recordId"]]["withdrawn"], f"{TODAY} · dropped")
+        self.assertEqual(listed[result["recordId"]]["withdrawn"], f"{self.today} · dropped")
         code, text = self.run_cli("refs", "T-ONE")
-        self.assertIn(f"withdrawn {TODAY} · dropped", text)
+        self.assertIn(f"withdrawn {self.today} · dropped", text)
 
     def test_a_path_names_only_tasks_with_a_current_reference(self) -> None:
         def file_reference(task: str) -> dict:

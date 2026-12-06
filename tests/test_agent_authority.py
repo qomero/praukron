@@ -21,6 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from praukron import (  # noqa: E402
     analytics, authority, compile as compiler, dashboard, i18n, retrieve, validate,
 )
+from clock import freeze_today  # noqa: E402
 from test_i18n import island, uncovered  # noqa: E402
 from test_owner_verify import OWNERS_ADR, OwnerCase, owner_task  # noqa: E402
 from test_serve import ServeCase  # noqa: E402
@@ -31,6 +32,10 @@ AGENT = "reviewer-agent"
 
 class AuthorityCase(OwnerCase):
     """The owner `thien-owner` (Owners in ADR-003) and owner task T-TWO in M-FOUNDATION (P1)."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        freeze_today(self)
 
     def grant(self, *args: str, tty: bool = True, confirm: str = "grant") -> tuple[int, str, str]:
         return self.run_cli("authority", "grant", *args, tty=tty, answers=(confirm,))
