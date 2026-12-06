@@ -354,8 +354,10 @@ estimated as `index.tokens` does, over the compact JSON without `metrics`.
 Over a budget, expanded records (not the task or its contract), graph items,
 risk signals and comparison findings are removed, in that order; governance,
 the task's own scope (its exact matches) and provenance are never removed, and
-a package that still does not fit says `overBudget`. Duplicates are always
-removed: an artifact appears once. A cut package sets `truncated` and lists
+a package that still does not fit says `overBudget`. An expansion is cut from
+the whole package to its own budget, so code the first budget removed comes
+back as far as that budget holds it, and `overBudget` then says whether the
+expanded package fits. Duplicates are always removed: an artifact appears once. A cut package sets `truncated` and lists
 `continue` commands. With no `--limit`, at most twenty code artifacts are
 returned (the task's scope first, then the code parts in turn) and
 `artifacts.rest` names the command for the rest; `--limit 0` lifts the cap. No
