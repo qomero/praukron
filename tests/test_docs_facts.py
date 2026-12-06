@@ -101,6 +101,21 @@ class TestFacts(unittest.TestCase):
         self.assertIsNotNone(stated)
         self.assertEqual(NUMBERS[stated.group(1)], len(commands.choices))
 
+    def test_the_engine_command_block_lists_every_engine_subcommand(self) -> None:
+        parser = cli.build_parser()
+        commands = next(action for action in parser._actions if isinstance(action, argparse._SubParsersAction))
+        engine = commands.choices["engine"]
+        sub = next(action for action in engine._actions if isinstance(action, argparse._SubParsersAction))
+        defined = set(sub.choices)
+        block = re.search(r"engine` commands[^\n]*:\n\n```sh\n(.*?)```", text("docs/code-graph.md"), flags=re.S)
+        self.assertIsNotNone(block, "docs/code-graph.md has no block of the engine commands")
+        listed = set(re.findall(r"^praukron engine ([a-z-]+)", block.group(1), flags=re.M))
+        self.assertEqual(defined, listed)
+        tabled = set(re.findall(r"^\| `praukron engine ([a-z-]+)", text("README.md"), flags=re.M))
+        self.assertEqual(defined, tabled)
+        self.assertNotRegex(flat("docs/code-graph.md"),
+                            r"(?i)\b(?:one|two|three|four|five|six|seven|eight|nine|ten|\d+) commands exist today")
+
 
 if __name__ == "__main__":
     unittest.main()

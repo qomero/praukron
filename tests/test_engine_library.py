@@ -305,6 +305,26 @@ class RealLibraryTest(unittest.TestCase):
         self.assertTrue(later["results"][0]["olderThanFile"])
         self.assertEqual(db.read_bytes(), before, "a search wrote the index")
 
+    def test_routed_callees_carry_the_engines_exact_edge(self) -> None:
+        """A routed `engine query callees` keeps the engine's answer, with its exact
+        edge, when the walk reaches the search only because that answer was partial."""
+        self.assertEqual(run(self.root, "engine", "index")[0], 0)
+        code, out, err = run(self.root, "engine", "query", "callees", "slug", "--source", "engine", "--json")
+        self.assertEqual((code, err), (0, ""))
+        alone = json.loads(out)
+        code, out, err = run(self.root, "engine", "query", "callees", "slug", "--json")
+        self.assertEqual((code, err), (0, ""))
+        routed = json.loads(out)
+        text = json.dumps(alone["items"])
+        self.assertIn("normalize", text)
+        self.assertIn("exact", text)
+        self.assertEqual(routed["answeredBy"], "engine", routed["steps"])
+        self.assertTrue(routed["graphUsed"])
+        self.assertEqual(routed["answer"]["items"], alone["items"])
+        search = [step for step in routed["steps"] if step["source"] == "search"]
+        if search:
+            self.assertNotEqual(search[0]["reason"], "answered")
+
     def test_go_and_rust_methods_resolve_under_their_type(self) -> None:
         """A Go method with a receiver and a Rust method in an `impl` block resolve
         as Type.method. The engine stores both with no parent and names the type

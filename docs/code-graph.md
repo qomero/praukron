@@ -77,7 +77,7 @@ of a task's symbol unresolved, `engine map` and the agent's work instructions
 tell the agent to read the code and record what it finds with `ref add` and
 source `agent`.
 
-Five commands exist today:
+The `engine` commands, every one the parser defines:
 
 ```sh
 praukron engine status     # is a library present, which engine commit and interface version
@@ -87,6 +87,12 @@ praukron engine map <task|path|path#symbol> [--json]
                            # a task's code and its neighbours, or a symbol's tasks, by source
 praukron engine impact <task> [--depth N] [--exact] [--json]
                            # what the task's change runs into, grouped by decision
+praukron engine search <query> [--exact|--regex] [--limit N] [--json]
+                           # text search by name: the index, else ripgrep, else a scan of the files
+praukron engine query <operation> <subject> [--source S] [--json]
+                           # callers, callees, definition, references or search, through the sources in order
+praukron engine overlap [--json]
+                           # information only: WIP tasks that touch the same code
 ```
 
 `engine map` labels every item by its source: `engine`, `engine-unresolved`,

@@ -279,6 +279,20 @@ class BudgetTest(PackageCase):
         self.assertEqual(capped["metrics"]["tokens"]["budget"], first + 30)
         self.assertTrue(capped["truncated"])
 
+    def test_expand_restores_the_code_a_small_first_budget_emptied(self) -> None:
+        full = self.package(*WIDE)
+        first = self.package("--first-budget", "100")
+        self.assertEqual(self.code_items(first), [])  # the first budget empties every code part
+        self.assertTrue(first["overBudget"])
+        argv = ("--expand", "--first-budget", "100", "--expanded-budget", "100000", "--package-budget", "200000")
+        expanded = self.package(*argv)
+        self.assertEqual(self.code_items(expanded), self.code_items(full))
+        self.assertEqual(expanded["metrics"]["removed"]["graph"], 0)
+        tokens = expanded["metrics"]["tokens"]
+        self.assertLessEqual(tokens["used"], tokens["budget"])
+        self.assertFalse(expanded["overBudget"])
+        self.assertNotIn("Still over the budget", self.text(*argv))
+
 
 class GraphBoundTest(PackageCase):
     """AC-T-CIL-RETR-02-03: the default request never returns a whole code graph."""

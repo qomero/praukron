@@ -946,7 +946,8 @@ sources in order: a source that lacks the operation, has no usable library,
 fails, reads a stale or incompatible index, or finds nothing is left, and the
 next is asked. An answer that names nothing matching what you asked, says it
 is cut, or leaves a call unresolved is *partial*, and the walk goes on; a
-whole answer ends it. The result lists each source asked, why it was left,
+whole answer ends it. The built-in search never replaces a partial answer to
+another operation: that first partial answer is kept. The result lists each source asked, why it was left,
 its latency, its output size and what it added, and says so when graph data
 was not used because only the built-in search answered.
 

@@ -354,8 +354,10 @@ estimated as `index.tokens` does, over the compact JSON without `metrics`.
 Over a budget, expanded records (not the task or its contract), graph items,
 risk signals and comparison findings are removed, in that order; governance,
 the task's own scope (its exact matches) and provenance are never removed, and
-a package that still does not fit says `overBudget`. Duplicates are always
-removed: an artifact appears once. A cut package sets `truncated` and lists
+a package that still does not fit says `overBudget`. An expansion is cut from
+the whole package to its own budget, so code the first budget removed comes
+back as far as that budget holds it, and `overBudget` then says whether the
+expanded package fits. Duplicates are always removed: an artifact appears once. A cut package sets `truncated` and lists
 `continue` commands. With no `--limit`, at most twenty code artifacts are
 returned (the task's scope first, then the code parts in turn) and
 `artifacts.rest` names the command for the rest; `--limit 0` lifts the cap. No
@@ -1539,7 +1541,11 @@ source says it is incomplete (a `--limit` cut, an engine tree marked
 `truncated` or with `more` children, references with a `total` beyond the
 sites shown), or when a relationship in it is unresolved (an `external` callee,
 an edge to nothing); the walk goes on. Any other non-empty answer ends the
-walk and no later source is asked. The result names the `intent`, every step
+walk and no later source is asked. When the operation is not `search` and an
+earlier source answered it in part, the search the walk ends on does not
+answer the operation: its step is recorded with what it found and added, its
+`reason` is `not-chosen`, and the first partial answer stays the answer. When
+no earlier source answered the operation, the search answers as above. The result names the `intent`, every step
 (`source`, `operation`, whether it was `called`, its `status`, the `reason` it
 was left or `answered`, a redacted `detail`, the index `freshness` for a graph
 source, `latencyMs`, `outputBytes`, the artifacts it returned and those it

@@ -425,14 +425,26 @@ def build(project: Project, report: Report, root: Path, task_id: str, *, first: 
                 settle()
                 return False
 
+    # What the first cut may remove, kept so that an expansion starts again from all of it.
+    whole = {part: list(code[part]["items"]) for part in PARTS}
+    whole_risk, whole_findings = list(pkg["risk"]), list(scope["comparison"]["findings"])
     pkg.update({"truncated": False, "overBudget": False, "continue": []})
     fits = fit_settled(first)
     first_tokens = _tokens(pkg)
     applied = first
     if expand:
         applied = first_tokens + min(expanded, max(package - first_tokens, 0))
+        # The expansion is cut to its own budget from the whole package, so code the
+        # first budget removed comes back as far as the expanded budget holds it.
+        for part in PARTS:
+            code[part]["items"] = list(whole[part])
+        pkg["risk"] = list(whole_risk)
+        scope["comparison"]["findings"][:] = whole_findings
+        removed_order[:] = [(part, i) for part, i in reversed(_interleave(
+            [[(part, i) for i in code[part]["items"]] for part in PARTS]))]
+        trimmed.update({key: 0 for key in trimmed})
         pkg["records"] = _records(project, report, root, task.id)
-        fits = fit_settled(applied) and fits
+        fits = fit_settled(applied)
     pkg["overBudget"] = not fits
     used = _tokens(pkg)
     pkg["metrics"] = {
