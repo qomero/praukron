@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import datetime as dt
 import io
 import json
 import sys
@@ -16,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from praukron import cli, compile as compiler, layout, mutate, task_update  # noqa: E402
 from praukron.parse import _fields  # noqa: E402
+from clock import freeze_today  # noqa: E402
 from test_praukron import ADR, FixtureCase  # noqa: E402
 
 
@@ -81,6 +81,7 @@ class TestTaskUpdate(UpdateCase):
                     self.tasks.write_bytes(original[Path("TASKS.md")])
 
     def test_wip_requires_owner_and_claims_today(self):
+        today = freeze_today(self)
         before = self.snapshot()
         code, result = self.update({"status": "WIP"})
         self.assertEqual(result["error"]["code"], "owner-required")
@@ -88,7 +89,7 @@ class TestTaskUpdate(UpdateCase):
         code, result = self.update({"status": "WIP", "owner": "Rhea"})
         self.assertEqual(code, 0, result)
         task = compiler.load(self.root).task("T-TWO")
-        self.assertEqual((task.status, task.owner, task.claimed), ("WIP", "Rhea", dt.date.today().isoformat()))
+        self.assertEqual((task.status, task.owner, task.claimed), ("WIP", "Rhea", today))
         code, result = self.update({"status": "WIP", "owner": "Rhea", "claimed": "2026-10-01"}, "T-THREE")
         self.assertEqual(code, 0, result)
         self.assertEqual(compiler.load(self.root).task("T-THREE").claimed, "2026-10-01")

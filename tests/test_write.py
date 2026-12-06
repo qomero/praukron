@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import datetime as dt
 import hashlib
 import io
 import json
@@ -24,6 +23,7 @@ from praukron import (  # noqa: E402
 )
 from praukron.model import DOMAINS, Source  # noqa: E402
 from praukron.parse import _sections  # noqa: E402
+from clock import freeze_today  # noqa: E402
 from test_praukron import FixtureCase  # noqa: E402
 
 
@@ -148,13 +148,14 @@ class TestJournalWrite(WriteCase):
         self.assertEqual(self.snapshot(), before)
 
     def test_default_date_missing_journal_and_json_file_input(self):
+        today = freeze_today(self)
         self.journal.unlink()
         payload = {"title": "First", "body": ""}
         source = self.root / "entry.json"
         source.write_text(json.dumps(payload), encoding="utf-8")
         code, result = self.run_cli("--input", str(source))
         self.assertEqual(code, 0, result)
-        self.assertEqual(result["recordId"], f"{dt.date.today().isoformat()} — First")
+        self.assertEqual(result["recordId"], f"{today} — First")
         self.assertTrue(self.journal.read_bytes().startswith(b"# Journal\n\n## "))
 
     def test_title_whitespace_is_preserved_and_locator_resolves(self):

@@ -1,0 +1,1 @@
+- Tests that compare a date the product writes with today's date now fix the day for the test, so a run of the suite that crosses midnight no longer fails for no reason. Only the tests changed.
