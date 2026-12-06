@@ -1,0 +1,2 @@
+- `docs/code-graph.md` lists every `engine` subcommand the parser defines (`search`, `query` and `overlap` were missing) and no longer states a count; a test ties the list to the parser and to the README's command table.
+- `retrieve <task> --package --expand` brings back the code parts the first budget removed, as far as the expanded budget holds them, and no longer reports the package as over budget while its tokens are under the expanded budget.
