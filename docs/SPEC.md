@@ -1541,7 +1541,11 @@ source says it is incomplete (a `--limit` cut, an engine tree marked
 `truncated` or with `more` children, references with a `total` beyond the
 sites shown), or when a relationship in it is unresolved (an `external` callee,
 an edge to nothing); the walk goes on. Any other non-empty answer ends the
-walk and no later source is asked. The result names the `intent`, every step
+walk and no later source is asked. When the operation is not `search` and an
+earlier source answered it in part, the search the walk ends on does not
+answer the operation: its step is recorded with what it found and added, its
+`reason` is `not-chosen`, and the first partial answer stays the answer. When
+no earlier source answered the operation, the search answers as above. The result names the `intent`, every step
 (`source`, `operation`, whether it was `called`, its `status`, the `reason` it
 was left or `answered`, a redacted `detail`, the index `freshness` for a graph
 source, `latencyMs`, `outputBytes`, the artifacts it returned and those it

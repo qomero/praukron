@@ -790,8 +790,11 @@ ANSWERED = "answered"
 LEFT_UNSUPPORTED, LEFT_UNAVAILABLE, LEFT_ERROR = "unsupported", "unavailable", "error"
 LEFT_STALE, LEFT_INDEXING, LEFT_INCOMPATIBLE = "stale", "indexing", "incompatible"
 LEFT_EMPTY, LEFT_PARTIAL = "empty", "partial"
+# A fallback search that found something, kept out of the answer because an
+# earlier source answered the operation asked, in part.
+NOT_CHOSEN = "not-chosen"
 REASONS = (ANSWERED, LEFT_UNSUPPORTED, LEFT_UNAVAILABLE, LEFT_ERROR, LEFT_STALE, LEFT_INDEXING,
-           LEFT_INCOMPATIBLE, LEFT_EMPTY, LEFT_PARTIAL)
+           LEFT_INCOMPATIBLE, LEFT_EMPTY, LEFT_PARTIAL, NOT_CHOSEN)
 
 # Why an answer is partial.
 NO_MATCH = "no artifact matches the symbol or path the query named"
@@ -1007,7 +1010,10 @@ def route(root: Path, operation: str, subject: str, *, limit: int = 20, engine_a
     or finds nothing is left and the next is asked; the built-in search is the
     last, asked to search. A non-empty answer that matches what was named,
     says it is whole and leaves no relationship unresolved ends the walk; any
-    other non-empty answer is partial and the walk goes on. Each source asked
+    other non-empty answer is partial and the walk goes on. When the operation
+    is not a search and an earlier source answered it in part, the search the
+    walk ends on is recorded but not chosen: the first partial answer stays
+    the answer, since a search does not answer the operation. Each source asked
     is recorded with why it was left, its latency, its output size and the
     artifacts it added. Never raises for a fault in a source and never
     refreshes an index."""
@@ -1082,6 +1088,11 @@ def route(root: Path, operation: str, subject: str, *, limit: int = 20, engine_a
             step["reason"] = LEFT_EMPTY
             continue
         why = partial_reasons(answer, found, subject)
+        if op != operation and first_partial is not None:
+            # The fallback search does not answer the operation an earlier source answered in part.
+            step.update(reason=NOT_CHOSEN, detail=(
+                f"{first_partial[0].source} answered {operation} in part; a search does not answer it"))
+            continue
         if why:
             step.update(reason=LEFT_PARTIAL, detail="; ".join(why))
             step["partialBecause"] = why

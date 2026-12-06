@@ -332,6 +332,45 @@ class TestPartial(RouteCase):
         self.assertEqual((result["answeredBy"], result["partial"], result["partialReasons"]),
                          (sources.ENGINE, True, [sources.INCOMPLETE]))
 
+    def test_routed_callees_keep_the_engines_exact_edge_over_the_fallback_search(self) -> None:
+        root = self.root
+        exact = sym(root, "slug", "pkg.util.slug", "pkg/util.py", 5, confidence="exact")
+        open_end = tree(sym(root, "normalize", "pkg.util.normalize", "pkg/util.py", 1,
+                            children=[exact, {"external": "text.strip", "site": "pkg/util.py:2"}]))
+        self.engine(lambda request: open_end)
+        alone = self.route("callees", "normalize")
+        steps = self.steps(alone)
+        search = steps[sources.SEARCH]
+        # The search was asked, found the definition of normalize itself, and is not the answer.
+        self.assertTrue(search["called"])
+        self.assertGreater(search["total"], 0)
+        self.assertEqual(search["reason"], sources.NOT_CHOSEN)
+        self.assertEqual((alone["answeredBy"], alone["partial"], alone["partialReasons"]),
+                         (sources.ENGINE, True, [sources.UNRESOLVED_EDGE]))
+        self.assertTrue(alone["graphUsed"])
+        self.assertIsNone(alone["note"])
+        named = {a.get("qname") for a in sources.artifacts(alone["answer"]["items"]) if isinstance(a, dict)}
+        self.assertIn("pkg.util.slug", named)
+        # The routed answer is the one the engine gives when asked alone.
+        only = sources.ask(self.root, sources.ENGINE, "callees", "normalize", engine_api=engine,
+                           project=self.project, db=self.db)
+        self.assertEqual(alone["answer"]["items"], only.as_dict()["items"])
+
+    def test_with_no_earlier_answer_the_search_still_answers(self) -> None:
+        self.engine(lambda request: tree())
+        result = self.route("callees", "normalize")
+        self.assertEqual(self.steps(result)[sources.ENGINE]["reason"], sources.LEFT_EMPTY)
+        self.assertEqual(self.steps(result)[sources.SEARCH]["reason"], sources.ANSWERED)
+        self.assertEqual((result["answeredBy"], result["partial"], result["graphUsed"]),
+                         (sources.SEARCH, False, False))
+        self.assertIn("built-in search answered", result["note"])
+
+    def test_a_search_asked_for_is_answered_by_the_search(self) -> None:
+        self.engine(lambda request: tree())
+        result = self.route("search", "normalize")
+        self.assertEqual(self.steps(result)[sources.SEARCH]["reason"], sources.ANSWERED)
+        self.assertEqual((result["answeredBy"], result["partial"]), (sources.SEARCH, False))
+
     def test_a_cut_answer_is_partial(self) -> None:
         result = self.route("definition", "value", limit=1)  # two definitions, one shown
         step = self.steps(result)[sources.DEFINITIONS]
