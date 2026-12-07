@@ -812,7 +812,9 @@ function uiNodes(root = document.body) {
   const nodes = [];
   while (walker.nextNode()) {
     const node = walker.currentNode;
-    if (node.textContent.trim() && !node.parentElement.closest('script,style,code,pre')) nodes.push(node);
+    // Text added after rendering, such as the out-of-date notice, carries
+    // data-i18n-skip: it has no recorded source and must not shift the map.
+    if (node.textContent.trim() && !node.parentElement.closest('script,style,code,pre,[data-i18n-skip]')) nodes.push(node);
   }
   return nodes;
 }

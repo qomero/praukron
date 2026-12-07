@@ -54,9 +54,11 @@ class TestDashboardOnDemand(FixtureCase):
         self.assertEqual(stale.count('class="stale-notice"'), 1)
         self.assertIn("This page is out of date", stale)
         self.assertIn("praukron dashboard --serve", stale)
-        # Everything but the notice is the page as it was rendered.
+        # Everything but the notice is the page as it was rendered; the notice
+        # sits at the end of <body>, after every recorded text node.
         notice = stale[stale.index('<p class="stale-notice"'):stale.index("</p>", stale.index("stale-notice")) + 4]
-        self.assertEqual(stale.replace(notice, dashboard.STALE_MARKER), fresh)
+        self.assertEqual(stale.replace(notice + "\n", "", 1), fresh.replace(dashboard.STALE_MARKER, "", 1))
+        self.assertIn(notice + "\n</body>", stale)
         self.journal("Second")
         self.assertEqual(self.page.read_text(encoding="utf-8"), stale)
         self.assertEqual(run(self.root, "dashboard")[0], 0)
