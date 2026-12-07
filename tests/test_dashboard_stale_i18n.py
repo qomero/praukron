@@ -138,8 +138,39 @@ class TestStaleNoticeKeepsTranslationsAligned(FixtureCase):
                 self.assertTrue(all(notice for _, notice in rest))
                 self.assertIn(words, "".join(text for text, _ in rest))
                 notice = stale[stale.index('<p class="stale-notice"'):]
-                self.assertIn("position:fixed;top:", notice[:notice.index(">")])
+                self.assert_on_top_without_covering(stale)
                 self.assertRegex(stale, r'class="stale-notice"[^<]*(?:<(?!/p>)[^<]*)*</p>\s*</body>')
+
+    def assert_on_top_without_covering(self, page: str) -> None:
+        """The notice is the first box of the window and lies over nothing."""
+        start = page.index('<p class="stale-notice"')
+        style = re.search(r'style="([^"]*)"', page[start:page.index(">", start)])[1]
+        declarations = dict(item.split(":", 1) for item in style.split(";") if item)
+        # In the flow: not positioned, so it cannot lie over the header or any control.
+        self.assertNotIn("position", declarations)
+        self.assertNotIn("transform", declarations)
+        self.assertNotIn("z-index", declarations)
+        self.assertEqual(declarations["margin"], "0")
+        # Ordered ahead of everything else in a column body: the top of the window.
+        self.assertEqual(declarations["order"], "-1")
+        sheet = re.search(r"<style>(.*?)</style>", page[start:page.index("</p>", start)], re.S)[1]
+        self.assertIn("body{display:flex;flex-direction:column}", sheet)
+        # The one-screen shell, 100vh tall on wide windows, gives up the notice's
+        # height instead of running under it: the header moves down.
+        self.assertIn("html.js .shell { display: grid; height: 100vh;", page)
+        self.assertIn("@media (min-width:900px){html.js body>.shell{height:auto;flex:1 1 auto;min-height:0}}", sheet)
+        self.assertIn('<body>\n<a class="skip"', page)
+        self.assertIn('\n<div class="shell">', page)
+        # Every other child of the body keeps order 0, so the header comes right after it.
+        head = page[page.index("<head>"):page.index("</head>")]
+        ordered = [m[1].strip() for m in re.finditer(r"([^{}]*)\{[^{}]*(?<![\w-])order\s*:", head)]
+        self.assertTrue(all(selector.startswith(".toptabs ") for selector in ordered), ordered)
+
+    def test_the_notice_sits_at_the_top_and_covers_no_control(self):
+        for lang in ("vi", "en"):
+            with self.subTest(lang=lang):
+                self.render(lang)
+                self.assert_on_top_without_covering(self.mark())
 
     def test_the_notice_before_the_fix_shifted_the_labels(self):
         # The same walk detects the defect: a notice where the page used to put it.
