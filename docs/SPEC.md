@@ -468,11 +468,11 @@ again.
   ids already listed are skipped and reported in `alreadyGoverned`, entries are
   never removed or reordered, an unknown id is refused as `unknown-decision`).
   `set.validation` takes `UNTESTED`, `SYNTHETIC` or `AI_REVIEWED`; `HUMAN_VERIFIED`
-  is refused. `WIP`
+  is refused, except on a `DONE` grilling ticket the owner confirmed (§2.12). `WIP`
   needs an owner and sets `Claimed` to today unless given. `DONE` needs every
   mandatory criterion of the task's contract at `PASS` and recorded evidence. An
   `Authority: owner` task is never set `DONE` (`owner-held`), and no command sets
-  `HUMAN_VERIFIED`.
+  `HUMAN_VERIFIED` except on a grilling ticket the owner confirmed (§2.12).
 - `task update` adds and removes dependencies of a `TODO` task with
   `addDependencies` and `removeDependencies` (task ids), rewriting only its
   `Dependencies:` line. Ids already listed, or not listed, are skipped and
@@ -1746,6 +1746,27 @@ path, so a relayed, piped or batched response never counts, and refuses a
 the check does not stop a program that imitates a terminal. Every other task
 closes exactly as before.
 
+The owner's typed confirmation of a `grilling` ticket is the owner's
+verification of it. A qualifying confirmation is a `GUIDE` response to the
+ticket with `Via: cli (terminal, typed confirmation)`, `By:` a login named in
+`Owners`, and no `Delegate`. The structured write (`task update`, alone or in
+`batch apply`) that sets such a ticket `DONE` also records `Validation:
+HUMAN_VERIFIED`, and the ticket's `Evidence` names the ids of every
+qualifying response to it in `RESPONSES.md`: `Verified by the owner: R-7,
+R-9` is appended to the evidence given or already recorded (after `; ` when it
+does not end with a full stop), never in place of it. A `grilling` ticket
+closed on any other typed answer keeps its `Validation`. A project marks a
+`grilling` ticket closed before this rule with `task update` setting
+`set.validation` to `HUMAN_VERIFIED`: it is accepted for a `DONE` ticket with
+a qualifying confirmation and appends the same phrase to its evidence; for a
+ticket that is not `DONE` it is refused as `grilling-not-done`, and without a
+qualifying confirmation as `grilling-unconfirmed`, whose message names what
+is missing (no `GUIDE` response, one relayed or piped, one recorded by a
+delegate, or one by a login not in `Owners`). For any task that is not a
+`grilling` ticket, `HUMAN_VERIFIED` is refused as before (`invalid-value`).
+`validate` reports a `grilling` ticket marked `HUMAN_VERIFIED` without a
+qualifying confirmation (`grilling-verified-without-confirmation`, an error).
+
 `respond <task> GUIDE --confirm` refuses, recording nothing, unless stdin
 and stdout are a terminal (`--confirm is recorded only interactively`), and
 with any other action, no target, `--text-file` or `--date`. When the target
@@ -1937,7 +1958,8 @@ of these values:
 
 Only a named human may record `HUMAN_VERIFIED`. The tool enforces part of
 this: an `Authority: owner` task is `DONE` only with `HUMAN_VERIFIED`, and no
-structured write sets it. Who the human is stays a rule people follow.
+structured write sets it except on a grilling ticket the owner confirmed by
+typing its id at a terminal (§2.12), which is the owner's verification. Who the human is stays a rule people follow.
 
 ### 4.3 Decide
 

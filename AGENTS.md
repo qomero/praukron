@@ -101,10 +101,10 @@ validation and one refresh, so one batch can claim, pass and close a task. A
 revision read once serves every operation on that record in the batch, even
 after an earlier operation changed it.
 `criterion set` records state/evidence on any task, including `WIP`.
-Writes cannot set `HUMAN_VERIFIED`, close `Authority: owner` tasks, edit criterion
+Writes cannot set `HUMAN_VERIFIED` (bar grilling, below), close `Authority: owner` tasks, edit criterion
 text/class, or touch `archive/`. A map's research or grilling ticket does not
 close over a change outside `.praukron/`; a grilling ticket closes only on the
-owner's `respond <task> GUIDE --confirm`. Add contracts only to `TODO` tasks; for frozen
+owner's `respond <task> GUIDE --confirm`, which verifies it. Add contracts only to `TODO` tasks; for frozen
 criteria, use `acr add`; the owner decides.
 
 For any other direct edit of a chronicle file, do not read the whole file. Read
@@ -168,7 +168,7 @@ never edit or clear one. Feedback the owner gives anywhere else goes into
 `By:` is the active `gh` login, never a typed name. Never issue `VERIFY` unless
 the packet's `capabilities` grant `verify` for a task you did not build:
 `respond <task> VERIFY --delegate <you>`, set `DELEGATE_VERIFIED`.
-`HUMAN_VERIFIED` needs the owner's own `VERIFY`.
+`HUMAN_VERIFIED` needs the owner's own `VERIFY` or typed `--confirm`.
 
 ## Completion
 

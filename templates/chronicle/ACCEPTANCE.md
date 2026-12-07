@@ -46,7 +46,9 @@ Each criterion carries one evidence class and one state.
 | `MANUAL` | A named human performing and reporting a procedure. |
 
 `MANUAL` evidence is the only class that may support `HUMAN_VERIFIED`
-validation, and only a named human may record it.
+validation, and only a named human may record it. A grilling ticket is the one
+exception: the owner's answer typed with `respond <ticket> GUIDE --confirm` is
+the owner's verification of it.
 
 ## Criterion states
 

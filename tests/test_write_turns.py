@@ -435,11 +435,15 @@ def without_additions(value):
 def without_withdrawn(schema: dict) -> dict:
     """task update less the WITHDRAWN status and its withdrawnBy field, both additive; and
     less the map fields (T-WF-EPIST-01), additive too: task add's ticket, task update's
-    addDependencies and removeDependencies."""
+    addDependencies and removeDependencies; and less HUMAN_VERIFIED on task update's validation."""
     schema = json.loads(json.dumps(schema))
     for added in ("ticket", "addDependencies", "removeDependencies"):
         schema.get("properties", {}).pop(added, None)
     fields = schema.get("properties", {}).get("set", {}).get("properties", {})
+    if "$comment" in fields.get("validation", {}):
+        # A grilling ticket's HUMAN_VERIFIED (T-WF-GRILL-VERIFIED-01) is additive too: one value, one comment.
+        fields["validation"].pop("$comment")
+        fields["validation"]["enum"] = [v for v in fields["validation"]["enum"] if v != "HUMAN_VERIFIED"]
     if "withdrawnBy" in fields:
         fields.pop("withdrawnBy")
         fields["status"]["enum"] = [s for s in fields["status"]["enum"] if s != "WITHDRAWN"]

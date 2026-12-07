@@ -611,7 +611,9 @@ fails `validate` (ADR-078). A criterion's state and evidence stay writable.
 
 Two more fields can be set in the same way (ADR-074). `{"id":"T-DOCS-01",
 "expectRevision":"<revision>","set":{"validation":"AI_REVIEWED"}}` records a
-review; `HUMAN_VERIFIED` is refused, because only a person verifies.
+review; `HUMAN_VERIFIED` is refused, because only a person verifies. The one
+exception is a grilling ticket you answered at a terminal (see
+[Working a grilling ticket](#working-a-grilling-ticket)).
 `{"id":"T-DOCS-01","expectRevision":"<revision>","addGovernedBy":["ADR-074"]}`
 appends an existing ADR to `Governed by`; an id already listed is skipped and
 named in `alreadyGoverned`, and entries are never removed or reordered.
@@ -677,7 +679,8 @@ That reply is from the example in
 was recorded and how to read and correct it.
 
 An `Authority: owner` task is never closed this way (`owner-held`), and no
-command sets `HUMAN_VERIFIED`.
+command sets `HUMAN_VERIFIED`, except on a grilling ticket the owner answered
+with `respond <ticket> GUIDE --confirm`.
 
 **6. Append a journal entry.** The heading is `## <date> — <title>`; the date
 defaults to today. Repeating the request is refused instead of duplicated.
@@ -1335,6 +1338,32 @@ batched answer never counts, and a `--via` with a line break is refused. Like
 `VERIFY`, the check cannot stop a program that imitates a terminal. Once your
 typed answer is recorded, the agent closes the ticket with the same batch as
 a research ticket.
+
+Your typed answer is your verification of the ticket. The close records
+`Validation: HUMAN_VERIFIED`, and the ticket's evidence names your answers to
+it in `RESPONSES.md`: `Verified by the owner: R-7` is appended to what the
+evidence already says, never in place of it. `status` lists no
+`VALIDATION_GAP` for the ticket, and the verified count includes it. An
+answer counts when it is a `GUIDE` typed with `--confirm` by a login named in
+`Owners`; a ticket closed on any other login's typed answer stays `UNTESTED`.
+`validate` reports a grilling ticket marked `HUMAN_VERIFIED` without such an
+answer (`grilling-verified-without-confirmation`).
+
+A project whose grilling tickets were closed before this release marks each
+one with a single write:
+
+```sh
+echo '{"id":"T-EXPORT-02","expectRevision":"<revision>","set":{"validation":"HUMAN_VERIFIED"}}' \
+  | .praukron/praukron task update --input -
+```
+
+It is accepted for a `DONE` grilling ticket with your typed answer, and it
+appends the same phrase to the evidence. For a grilling ticket without one it
+is refused with `grilling-unconfirmed`, and the message names what is missing:
+no `GUIDE` response, one that was relayed or piped, one recorded by a
+delegate, or one typed by a login not named in `Owners`. For a ticket that is
+not yet `DONE` it is refused with `grilling-not-done`; for every other task
+`HUMAN_VERIFIED` is refused as before.
 
 #### The map packet and its responses
 

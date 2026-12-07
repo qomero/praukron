@@ -15,7 +15,8 @@ an acceptance criterion.
 
 Completion and confidence stay separate. A task can be `DONE` and still be
 `UNTESTED`; only a named human may record `HUMAN_VERIFIED`, and only against
-manual evidence. An agent the owner has granted `verify` may verify an owner
+manual evidence, or by confirming a grilling ticket at a terminal, which is the
+owner's verification of that decision. An agent the owner has granted `verify` may verify an owner
 task it did not build; that is `DELEGATE_VERIFIED`, shown and counted apart.
 
 <p align="center">
