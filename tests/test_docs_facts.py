@@ -89,8 +89,10 @@ class TestFacts(unittest.TestCase):
 
     def test_a_grilling_tickets_typed_confirmation_is_described_as_the_owners_verification(self) -> None:
         # AC-T-WF-GRILL-VERIFIED-01-04.
+        # The fragment is assembled into CHANGELOG.md, and deleted, at release.
+        fragment = "changelog.d/T-WF-GRILL-VERIFIED-01.md"
         for name in ("docs/GUIDE.md", "docs/SPEC.md", "templates/wayfinder/TRACKER.md",
-                     "changelog.d/T-WF-GRILL-VERIFIED-01.md"):
+                     fragment if (ROOT / fragment).exists() else "CHANGELOG.md"):
             body = flat(name)
             with self.subTest(document=name):
                 self.assertRegex(body, r"typed confirmation (of a `?grilling`? ticket )?is the owner's verification"

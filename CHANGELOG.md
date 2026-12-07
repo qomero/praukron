@@ -4,6 +4,47 @@ Praukron records its own history in `.praukron/chronicle/JOURNAL.md` and its
 decisions in `.praukron/chronicle/ADR/`. This file is the short version, for
 people arriving from a release page.
 
+From 4.5.0, version numbers follow semantic versioning: a patch release only
+fixes, a minor release adds and breaks nothing, and a major release breaks
+something people depend on. Earlier numbers were not always chosen that way;
+4.4.0, for one, removed the old workflow names. The rule is in
+[`CONTRIBUTING.md`](CONTRIBUTING.md#choosing-the-version-number).
+
+## 4.5.0 — 2026-12-07
+
+- `docs/code-graph.md` lists every `engine` subcommand the parser defines (`search`, `query` and `overlap` were missing) and no longer states a count; a test ties the list to the parser and to the README's command table.
+- `retrieve <task> --package --expand` brings back the code parts the first budget removed, as far as the expanded budget holds them, and no longer reports the package as over budget while its tokens are under the expanded budget.
+- A routed `engine query` for an operation other than `search` keeps the first partial answer an earlier source gave, such as the engine's exact `callees` edge, instead of ending on the built-in search's match of the symbol's own definition; the search step is still recorded, with the reason `not-chosen`. When no earlier source answered, the search answers as before.
+- A written rule for renames and removals. From the release after 4.4.0, a renamed or removed command, workflow name, flag or installed path keeps working under its old name for at least one minor release, and says, when used, what replaces it and in which release it goes away; an exception needs the project owner's decision and is named as breaking in the changelog. `CONTRIBUTING.md` states the rule and the README's "Releases" section links to it. The 4.4.0 rename of the workflows stays as it is, with no alias. `scripts/changelog.py assemble` now puts a fragment named `<task id>.deprecated.md` under `### Deprecated` and one named `<task id>.breaking.md` under `### Breaking changes`, and `changelog.d/README.md` tells authors when to use each.
+- The README says what the core needs and what each optional part adds. A new section, "What the core needs", linked from the top, states that the core runs on Python 3.9 or newer and Git, with no package outside the standard library, no network and no model, and gives for CodeGraph, the embedded graph library and the Wayfinder extension how each is turned on, what it adds and what you see without it. `tests/test_core_alone.py` installs a project with none of the three and runs every command the section names; it fails if the section names a command it does not run.
+- The chronicle's own guide, installed as `.praukron/chronicle/README.md`, now tells an agent to write the handoff with `.praukron/praukron handoff set --input -` in its working rules and its checkpoint steps, instead of updating or rewriting `HANDOFF.md` by hand; the guide's troubleshooting row for a stale reference in the handoff says the same. A new test reads every shipped guidance surface and fails when one tells an agent to rewrite, update or edit `HANDOFF.md` without naming `handoff set`.
+- `praukron handoff set --input -` writes the working handoff as one section and moves every older section, byte for byte, into `archive/P-NONE/HANDOFF.md`, placed and restored by `archive/HANDOFF.order.json` like the sections `archive apply` moves. Any agent may run it: it takes no phase, no plan digest and no owner step, and it moves handoff sections and nothing else. `/pkr-checkpoint` uses it instead of rewriting `HANDOFF.md`, so a resume reads one checkpoint instead of the whole history; a handoff of 86 sections and 234,601 bytes drops to 261 bytes, and a task packet's `handoff` from 13,297 to 259 bytes. Upgrading changes no `HANDOFF.md`; the first `handoff set` does.
+- `praukron preflight <task> [--role builder|reviewer] [--base <rev>] [--brief [<BR-id>]] [--json]` is a read-only check a coordinator or a host runs before it starts an agent. It refuses, with every reason in one run and a nonzero exit, when the task or its contract is missing in the working chronicle or at the Git revision named by `--base` (read with Git, nothing checked out), when the task's state does not fit the role (a builder on a `DONE` or `WITHDRAWN` task or one with an unfinished dependency, a reviewer on a `WITHDRAWN` task), when `--brief` finds no brief that is not `CLOSED` and names the task, and when a criterion's text or class differs between the base and the working chronicle. `--json` prints the same as one line. It writes nothing and does not detect a live session in a worktree. `/pkr-coordinate` says to run it before starting an agent.
+- The README states no version and no count of tests by hand any more
+  (issue 143). A badge reads the version from GitHub Releases, a CI badge
+  links to the runs on `main`, and each run of the unit suite writes the
+  version from `VERSION` and the number of tests it ran into its summary and
+  a notice. A new test, `tests/test_docs_figures.py`, fails when a count of
+  tests or a present version is written into `README.md`, `CONTRIBUTING.md` or
+  `docs/` again, and when the CI step that publishes them is removed; the
+  test that required the README to name `VERSION` now requires it to name no
+  present version and to link to the release marked *Latest*. Measured claims
+  whose raw output is not published (the two-agent audit, the continuity
+  pilots, the write benchmarks, the session token study, the graph engine's
+  resolution figures) now say in place that they are self-reported. The README
+  and the guide no longer state a count of write commands that had gone stale.
+- The README is shorter and starts with what a new reader needs: the problem,
+  the one-line install, what you get (the dashboard and a context packet), a
+  recorded demo of a cold resume, and a section "How is this different?" that
+  compares Praukron with plain `CLAUDE.md` or `AGENTS.md` files and ADR
+  folders and with other memory tools, including where Praukron is the weaker
+  choice. The longer sections moved unchanged to `docs/how-it-works.md`,
+  `docs/contracts.md`, `docs/code-references.md` and `docs/code-graph.md`.
+  `docs/demo.md` gives the steps that reproduce the demo.
+- Tests that compare a date the product writes with today's date now fix the day for the test, so a run of the suite that crosses midnight no longer fails for no reason. Only the tests changed.
+- A grilling ticket of a map that the owner confirmed with `praukron respond <ticket> GUIDE --confirm` is now `HUMAN_VERIFIED`: the owner's typed confirmation is the owner's verification of the ticket. The structured write that sets such a ticket `DONE` records `Validation: HUMAN_VERIFIED` and appends `Verified by the owner: <response ids>` to its evidence, naming the owner's typed answers to it in `RESPONSES.md`, so `status` lists no `VALIDATION_GAP` for it. A confirmation counts when it is a `GUIDE` response typed at a terminal by a login named in `Owners`, not recorded by a delegate; a ticket closed on any other answer stays `UNTESTED`.
+- An existing project marks a grilling ticket it closed before this release with `task update` setting `{"validation":"HUMAN_VERIFIED"}` on the `DONE` ticket; the evidence it already holds is kept and the same phrase appended. The write is refused as `grilling-unconfirmed`, naming what is missing, when the ticket has no such confirmation, and as `grilling-not-done` before the ticket is `DONE`. For every other task `HUMAN_VERIFIED` is refused as before. `validate` reports a grilling ticket marked `HUMAN_VERIFIED` without the owner's typed confirmation (`grilling-verified-without-confirmation`).
+
 ## 4.4.0 — 2026-12-04
 
 **The slash commands are renamed.** They are now `/pkr-<name>` (`/pkr-work`,

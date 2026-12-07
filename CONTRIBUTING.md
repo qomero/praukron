@@ -82,6 +82,22 @@ fragments. Fragments named `<task id>.breaking.md` and
 and `### Deprecated`. A malformed fragment refuses the run and changes nothing. The script
 is a repository tool; it is not installed.
 
+### Choosing the version number
+
+From 4.5.0, releases follow [semantic versioning](https://semver.org): the
+number is chosen from what the release holds, not raised by habit.
+
+- **Patch** (`4.5.1`): it only fixes behaviour that did not work as
+  documented.
+- **Minor** (`4.6.0`): it adds a command, flag, feature or document, and
+  everything that worked before still works. A deprecation, where the old
+  name still works with a warning, is minor.
+- **Major** (`5.0.0`): it renames or removes something users or agents type
+  or depend on without the period above, or changes behaviour they rely on.
+  A major release is put to the project owner before it is published.
+
+Published tags and releases are never renumbered, moved or deleted.
+
 ## Renaming or removing something people type
 
 A command, workflow name, flag or installed path that users or agents type or
