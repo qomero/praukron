@@ -232,6 +232,8 @@ NEXT_STEP = {
     "ticket-outside-map": "use a module marked Map: wayfinder, or leave out ticket",
     "ticket-needs-owner": "include authority owner",
     "grilling-unanswered": "ask the owner to answer at a terminal with `praukron respond <task> GUIDE --confirm`, then retry",
+    "grilling-unconfirmed": "ask the owner to answer at a terminal with `praukron respond <task> GUIDE --confirm`, then retry",
+    "grilling-not-done": "close the ticket first; its close records HUMAN_VERIFIED when the owner confirmed it",
     "ticket-changed-files": "revert the named files, or move the change to a prototype or task ticket, then retry",
     "empty-body": "write the current position, what is not done and the next action in body",
     "invalid-time": "give at as YYYY-MM-DD HH:MM, or leave it out to use the clock",

@@ -818,6 +818,26 @@ class Project:
         return [response for response in self.responses_to(task_id)
                 if response.action == VERIFY and not response.delegated and self.is_owner(response.by)]
 
+    def confirmed_by_owner(self, task_id: str) -> list[Response]:
+        """GUIDE answers a named owner typed and confirmed at a terminal; for a
+        grilling ticket each one is the owner's verification of it."""
+        return [response for response in self.responses_to(task_id)
+                if response.action == "GUIDE" and response.typed and self.is_owner(response.by)]
+
+    def unconfirmed_reason(self, task_id: str) -> str | None:
+        """Why no GUIDE answer to the task is an owner's typed confirmation; None if one is."""
+        if self.confirmed_by_owner(task_id):
+            return None
+        guides = [r for r in self.responses_to(task_id) if r.action == "GUIDE"]
+        if not guides:
+            return "it has no GUIDE response"
+        if all(r.delegated for r in guides):
+            return "its GUIDE response was recorded by a delegate"
+        if not any(r.typed for r in guides):
+            return "its GUIDE response was not typed and confirmed at a terminal (it was relayed or piped)"
+        return ("its typed GUIDE response is by a login not named in Owners "
+                f"({', '.join(sorted({r.by or 'nobody' for r in guides if r.typed}))})")
+
     def verified_by_delegate(self, task_id: str) -> list[Response]:
         """VERIFYs an agent recorded on the owner's authority; validate checks their grants."""
         return [response for response in self.responses_to(task_id)

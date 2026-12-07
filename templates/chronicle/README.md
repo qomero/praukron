@@ -145,7 +145,9 @@ question that an authored document answers.
    and its evidence is recorded. Keep completion separate from validation
    strength: `UNTESTED`, `SYNTHETIC`, `AI_REVIEWED`, or `HUMAN_VERIFIED`.
 6. Only a named human may record `HUMAN_VERIFIED`, and only against `MANUAL`
-   evidence.
+   evidence. The one write that records it is the close of a grilling ticket
+   the owner confirmed with `respond <ticket> GUIDE --confirm`: that typed
+   confirmation is the owner's verification.
 7. Append an ADR as soon as a material choice is made, accepted, or acted on.
    When a decision changes, supersede the earlier ADR and preserve its file.
 8. Write the handoff with `.praukron/praukron handoff set --input -` and append

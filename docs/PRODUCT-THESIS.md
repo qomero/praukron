@@ -248,7 +248,9 @@ particular. What the code enforces, and what it leaves to people:
 
 - **Implemented, enforced.** A task marked `Authority: owner` is `DONE` only with
   `HUMAN_VERIFIED` (`validate` reports it otherwise). The structured write
-  commands never set `HUMAN_VERIFIED` and never close an owner-held task.
+  commands never close an owner-held task and never set `HUMAN_VERIFIED`,
+  except on a grilling ticket the owner confirmed by typing its id at a
+  terminal: that confirmation is the owner's verification.
 - **A rule people follow, not enforced.** `HUMAN_VERIFIED` is for a named human
   who checked manual evidence. The tool reads Markdown and cannot tell who typed
   the word; that discipline rests on the protocol and on review.

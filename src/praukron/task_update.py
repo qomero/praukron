@@ -28,8 +28,12 @@ SCHEMA = {
                 "evidence": {"type": "string", "minLength": 1,
                              "description": "Single spaces, no blank line, no leading or trailing em dash; caller line breaks become spaces; the text is re-wrapped",
                              "examples": ["unit tests pass"]},
-                "validation": {"type": "string", "enum": [v for v in VALIDATIONS if v != "HUMAN_VERIFIED"],
-                               "description": "Validation strength; HUMAN_VERIFIED is never set by a command"},
+                "validation": {"type": "string", "enum": list(VALIDATIONS),
+                               "description": "Validation strength; HUMAN_VERIFIED is never set by a command",
+                               # Additive, so the published description stands: the one exception.
+                               "$comment": "Except HUMAN_VERIFIED on a DONE grilling ticket a login named in Owners "
+                                           "answered with `praukron respond <ticket> GUIDE --confirm`; its close "
+                                           "records it, and the evidence names those responses"},
                 "withdrawnBy": {"type": "array", "items": {"type": "string"}, "minItems": 1,
                                 "description": "Existing ADR ids that withdrew or superseded the task; only with status WITHDRAWN, "
                                                "which needs them: the task will not be done and counts neither as open nor as done",
@@ -198,6 +202,12 @@ def update(root: Path, payload: dict, *, dry_run: bool = False) -> dict:
             task = next((t for t in project.tasks if t.id == task_id), None)
             if task is None:
                 raise mutate.WriteError("record-not-found", f"no task {task_id}", "id")
+            grilling = project.ticket(task) == "grilling"
+            if changes.get("validation") == "HUMAN_VERIFIED" and not grilling:
+                # Unchanged refusal for every task that is not a grilling ticket.
+                allowed = [v for v in VALIDATIONS if v != "HUMAN_VERIFIED"]
+                raise mutate.WriteError("invalid-value", f"validation must be one of {', '.join(allowed)}",
+                                        "validation")
             current = mutate.working_section(root, task.source)
             if current.revision != expected:
                 stale.update(currentRevision=current.revision,
@@ -278,6 +288,8 @@ def update(root: Path, payload: dict, *, dry_run: bool = False) -> dict:
                 blockers = done_blockers(project, task, evidence)
                 if blockers:
                     raise blockers[0]
+            if grilling:
+                _grilling_verified(project, task, status, changes, edits)
             if all(_current(task, label) == value for label, value in edits.items()):
                 unchanged = {**({"alreadyGoverned": list(skipped)} if skipped else {}), **listed}
                 raise mutate.WriteError("no-change", "the update would change nothing", details=unchanged or None)
@@ -309,6 +321,36 @@ def update(root: Path, payload: dict, *, dry_run: bool = False) -> dict:
     if stale and not result.get("ok", True) and result.get("error", {}).get("code") == "stale-revision":
         result["error"].update(stale)
     return result
+
+
+def _grilling_verified(project: Project, task, status: str, changes: dict, edits: dict[str, str]) -> None:
+    """The owner's typed confirmation of a grilling ticket is the owner's verification of it."""
+    reason = project.unconfirmed_reason(task.id)
+    if changes.get("validation") == "HUMAN_VERIFIED":
+        if status != "DONE":
+            raise mutate.WriteError(
+                "grilling-not-done", f"{task.id} is {status}: HUMAN_VERIFIED goes on a grilling ticket only once "
+                "it is DONE", "validation")
+        if reason:
+            raise mutate.WriteError(
+                "grilling-unconfirmed", f"{task.id} cannot be HUMAN_VERIFIED: {reason}; only a GUIDE answer a "
+                f"login named in Owners typed with `praukron respond {task.id} GUIDE --confirm` verifies a "
+                "grilling ticket", "validation")
+    elif status == "DONE" and task.status != "DONE" and not reason:
+        edits["Validation"] = "HUMAN_VERIFIED"
+    else:
+        return
+    # The evidence names the owner's responses the verification rests on; what was there stays.
+    ids = ", ".join(r.id for r in project.confirmed_by_owner(task.id))
+    evidence = (edits.get("Evidence", task.evidence or "") or "").strip("—").strip()
+    if f"verified by the owner: {ids}".lower() in evidence.lower():
+        return
+    if not evidence:
+        edits["Evidence"] = f"Verified by the owner: {ids}"
+    elif evidence.endswith("."):
+        edits["Evidence"] = f"{evidence} Verified by the owner: {ids}"
+    else:
+        edits["Evidence"] = f"{evidence}; verified by the owner: {ids}"
 
 
 def _current(task, label: str) -> str | None:

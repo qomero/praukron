@@ -667,6 +667,17 @@ def assumption_findings(project: Project) -> list[Finding]:
                                     "Only the owner may do this, never an agent.", where,
                                     owner_action=(command, windows_command)))
 
+    for task in project.tasks:
+        if task.validation == "HUMAN_VERIFIED" and project.ticket(task) == "grilling":
+            if not project.confirmed_by_owner(task.id):
+                # One fixed message, so a later answer to the ticket is not read as a new error.
+                findings.append(Finding(
+                    "error", "grilling-verified-without-confirmation",
+                    "a grilling ticket is HUMAN_VERIFIED only on the owner's typed confirmation, a GUIDE answer "
+                    f"a login named in Owners typed with `praukron respond {task.id} GUIDE --confirm`; "
+                    "this ticket has none",
+                    f"{task.source.file}#{task.id}"))
+
     findings += authority_findings(project)
 
     named_owners = [decision for decision in project.decisions if decision.owners is not None]

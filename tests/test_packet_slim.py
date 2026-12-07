@@ -213,6 +213,9 @@ class TestCoordinatorCommand(unittest.TestCase):
         # The handoff write (T-HANDOFF-ROLL-01) added one write and its example since.
         agents = agents.replace("and eight validated, atomic", "and seven validated, atomic")
         agents = re.sub(r"(?m)^(?:\.praukron/praukron )?handoff set .*\n", "", agents)
+        # The grilling verification (T-WF-GRILL-VERIFIED-01) added three phrases since.
+        agents = (agents.replace(" (bar grilling, below)", "").replace("`, which verifies it.", "`.")
+                  .replace(" or typed `--confirm`.", "."))
         # Maps (T-WF-EPIST-01) added one write and one sentence since.
         agents = agents.replace("and seven validated, atomic", "and six validated, atomic")
         agents = re.sub(r"(?m)^\.praukron/praukron module update .*\n", "", agents)

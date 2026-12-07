@@ -87,6 +87,19 @@ class TestFacts(unittest.TestCase):
                 with self.subTest(document=name, phrase=phrase):
                     self.assertIn(phrase, body)
 
+    def test_a_grilling_tickets_typed_confirmation_is_described_as_the_owners_verification(self) -> None:
+        # AC-T-WF-GRILL-VERIFIED-01-04.
+        for name in ("docs/GUIDE.md", "docs/SPEC.md", "templates/wayfinder/TRACKER.md",
+                     "changelog.d/T-WF-GRILL-VERIFIED-01.md"):
+            body = flat(name)
+            with self.subTest(document=name):
+                self.assertRegex(body, r"typed confirmation (of a `?grilling`? ticket )?is the owner's verification"
+                                       r"|typed answer is your verification")
+                self.assertRegex(body, r"(?i)verified by the owner: ")
+                self.assertIn("RESPONSES.md", body)
+                self.assertRegex(body, r'"validation":\s?"HUMAN_VERIFIED"|`set.validation` to `HUMAN_VERIFIED`')
+                self.assertNotRegex(body, r"(?i)(only|all) (that )?(it|the record) proves|proves only")
+
     def test_what_is_not_built_is_said_to_be_not_built(self) -> None:
         for name in DOCUMENTS:
             body = flat(name)

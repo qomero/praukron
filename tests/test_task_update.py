@@ -261,8 +261,10 @@ class TestValidationField(UpdateCase):
 
     def test_schema_describes_the_field_and_the_exclusion(self):
         spec = task_update.SCHEMA["properties"]["set"]["properties"]["validation"]
-        self.assertEqual(spec["enum"], ["UNTESTED", "SYNTHETIC", "AI_REVIEWED"])
+        # HUMAN_VERIFIED is in the enum for grilling tickets only; any other task is refused as before.
+        self.assertEqual(spec["enum"], ["UNTESTED", "SYNTHETIC", "AI_REVIEWED", "HUMAN_VERIFIED"])
         self.assertIn("HUMAN_VERIFIED", spec["description"])
+        self.assertIn("grilling ticket", spec["$comment"])
         self.assertIn("HUMAN_VERIFIED", task_update.SCHEMA["description"])
 
 

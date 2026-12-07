@@ -220,7 +220,14 @@ batch.
   when the owner types it at a terminal. The command refuses on a ticket that
   is not `WIP` or has no such proposed ADR, and prints the proposal to the
   owner before its prompt. The agent never runs that command, and never answers
-  for the person.
+  for the person. The owner's typed confirmation is the owner's verification
+  of the ticket: when the answer is by a login named in `Owners`, the close
+  records `Validation: HUMAN_VERIFIED` and appends `Verified by the owner:
+  <response ids>` to the evidence, naming the owner's answers to the ticket in
+  `RESPONSES.md`. A grilling ticket closed before this rule is marked with
+  `task update` setting `{"validation":"HUMAN_VERIFIED"}` on the `DONE`
+  ticket; it is refused (`grilling-unconfirmed`) without the owner's typed
+  answer.
 - `prototype` and `task`: the work is done with the owner; only the owner closes
   them (see below).
 
@@ -322,7 +329,7 @@ stay unchanged.
 | Close a prototype or task ticket as an agent: it is the owner's to close, in person with `VERIFY`, after seeing what it changed | `owner-held` |
 | Close a research or grilling ticket after changing a file outside `.praukron/` since its claim | `ticket-changed-files`; keep notes and throwaway work under `.praukron/evidence/<map>/`, or revert |
 | Close a research or grilling ticket where no capture can run, such as without Git or without a claim through `task update` | `ticket-capture-unavailable` |
-| Record `VERIFY` as an agent, or set `HUMAN_VERIFIED` | `respond` refuses `VERIFY` outside an interactive terminal; `HUMAN_VERIFIED` is not a value a write accepts |
+| Record `VERIFY` as an agent, or set `HUMAN_VERIFIED` on anything but a `DONE` grilling ticket the owner answered with `respond <ticket> GUIDE --confirm` | `respond` refuses `VERIFY` outside an interactive terminal; a write refuses `HUMAN_VERIFIED` on any other task (`invalid-value`) and on a grilling ticket without the owner's typed answer (`grilling-unconfirmed`) |
 
 ## Upstream steps answered here
 
