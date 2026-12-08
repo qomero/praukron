@@ -152,7 +152,7 @@ class TestNativeViews(FixtureCase):
             self.assertIsNone(drawings.interval(entry))
         self.assertEqual(drawings.interval({'start': '2026-10-01', 'estimate': '1w'})[1], datetime(2026, 10, 8))
 
-    def test_native_view_tabs_switch_drawings_and_keyboard_focus(self):
+    def test_the_kind_of_map_switch_shows_one_drawing(self):
         script = dashboard._SCRIPT.split('// Native drawings', 1)[1].split('// --- Cross-filtering', 1)[0]
         result = run_js('''
           const panels = Array.from({length: 6}, () => ({selected: false, classList: {
@@ -166,13 +166,14 @@ class TestNativeViews(FixtureCase):
         ''' + '// Native drawings' + script + '''
           buttons[3].events.click();
           const clicked = panels.map(p => p.selected);
-          buttons[3].events.keydown({key: 'End', preventDefault() {}});
-          const end = focused;
-          buttons[5].events.keydown({key: 'ArrowRight', preventDefault() {}});
-          console.log(JSON.stringify({clicked, end, wrapped: focused, selected: buttons[0].attrs['aria-selected']}));
+          const pressed = buttons.map(b => b.attrs['aria-pressed']);
+          buttons[0].events.click();
+          console.log(JSON.stringify({clicked, pressed, back: panels.map(p => p.selected), keys: 'keydown' in buttons[0].events}));
         ''')
+        # A switch of toggle buttons, reached with Tab like any button: no arrow keys of a tab row.
         self.assertEqual(result, {'clicked': [False, False, False, True, False, False],
-                                  'end': 5, 'wrapped': 0, 'selected': 'true'})
+                                  'pressed': ['false', 'false', 'false', 'true', 'false', 'false'],
+                                  'back': [True, False, False, False, False, False], 'keys': False})
 
 
 if __name__ == '__main__':

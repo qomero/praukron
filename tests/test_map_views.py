@@ -179,7 +179,7 @@ class TestDashboard(ViewCase):
         def chrome(page: str) -> list:
             return [re.findall(r'data-tab="(\w+)"', page), re.findall(r'<section[^>]* id="panel-(\w+)"', page),
                     re.findall(r'const TOP = \[[^\]]*\]', page), page.count("<script"), page.count("<style"),
-                    re.findall(r'data-work-view="([\w-]+)"', page)]
+                    re.findall(r'data-subview="([\w-]+)"', page)]
 
         self.assertEqual(chrome(mapped), chrome(plain))
 

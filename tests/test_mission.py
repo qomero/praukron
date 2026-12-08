@@ -219,8 +219,8 @@ class TestMissionPage(FixtureCase):
     def test_four_workspaces_no_sidebar_and_all_views_reachable(self):
         d, page = self.page()
         self.assertEqual(re.findall(r'role="tab" id="tab-([^"]+)"', page), ["home", "work", "review", "audit"])
-        # T-DASH-SHELL-01: the shell's side panel is the one aside; no other sidebar.
-        self.assertEqual(re.findall(r'<aside[^>]*>', page), ['<aside id="side" class="shell-side" aria-labelledby="side-h">'])
+        # T-DASH-SHELL-01, T-DASH-SHELL-02: the right panel is the one aside; no other sidebar.
+        self.assertEqual(re.findall(r'<aside[^>]*>', page), ['<aside id="side" class="shell-side" aria-label="Right panel">'])
         for label in ["Full task registry", "Critical path", "Calendar Gantt", "Architecture decisions",
                       "Operational trace", "Technical debt", "Journal history", "Assumptions requiring validation"]:
             self.assertIn(label, page)
@@ -287,7 +287,7 @@ class TestMissionPage(FixtureCase):
                 self.assertNotIn('value="VERIFY"', card)
 
     def test_work_scope_changes_rows_counts_empty_states_and_buttons(self):
-        script = dashboard._MISSION_SCRIPT.split('const scopeButtons =', 1)[1].split('function selectWorkView', 1)[0]
+        script = dashboard._MISSION_SCRIPT.split('const scopeButtons =', 1)[1].split('// Subtabs: one row', 1)[0]
         result = run_js("""
           const DATA = {mission: {relevant: ['NOW']}};
           const rows = ['NOW', 'LATER'].map(id => ({dataset: {workTask: id}, classList: {

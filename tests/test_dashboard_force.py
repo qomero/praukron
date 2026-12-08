@@ -39,6 +39,7 @@ globalThis.innerWidth = 1400; globalThis.innerHeight = 900; globalThis.window = 
 const winHandlers = {};
 globalThis.addEventListener = (t, f) => { (winHandlers[t] = winHandlers[t] || []).push(f); };
 globalThis.removeEventListener = () => {};
+globalThis.location = { hash: '' };
 class El {
   constructor(tag, id) {
     this.tagName = String(tag || 'div').toUpperCase(); this.id = id || ''; this.attrs = {}; this.children = [];
@@ -176,8 +177,7 @@ class TestOpensOnWork(ShellCase):
         self.assertEqual(self.boot("#assumptions", None), "review")
 
     def test_the_lanes_are_the_first_view_and_home_stays_reachable(self) -> None:
-        self.assertIn("base = { waiting: true, side: true, bottom: false, pin: false, sideW: 380, bottomH: 260,"
-                      " before: null, tab: null, view: 'lanes' }", shell.SCRIPT)
+        self.assertIn("base = { side: true, pin: false, sideW: 380, before: null, tab: null, view: 'lanes' }", shell.SCRIPT)
         self.assertIn("shState.view = SH_VIEWS.includes(shPanels.view) ? shPanels.view : 'lanes';", shell.SCRIPT)
         page = self.page()
         self.assertIn('role="tab" id="tab-home"', page)

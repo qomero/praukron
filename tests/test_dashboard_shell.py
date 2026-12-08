@@ -1,4 +1,5 @@
-"""The dashboard shell: lanes, the waiting model, panels and keys (T-DASH-SHELL-01).
+"""The dashboard shell: lanes, the waiting model, panels and keys (T-DASH-SHELL-01),
+with one right panel and subtabs (T-DASH-SHELL-02).
 
 Every test reads a small synthetic chronicle written here; no project's own
 records are used. The page script is checked as text and, where node is
@@ -270,9 +271,14 @@ class TestShell(ShellCase):
         body = page.split("<body>", 1)[1]
         shell_part = body.split('<div class="shell">', 1)[1]
         order = [shell_part.index(marker) for marker in (
-            '<header class="top shell-top">', 'id="search-open"', '<section id="waiting"', '<main id="main">',
-            '<aside id="side"', '<section id="bottom"')]
+            '<header class="top shell-top">', 'id="search-open"', '<main id="main">',
+            '<aside id="side"', '<section id="waiting"', 'id="side-body"')]
         self.assertEqual(order, sorted(order))
+        # One right panel; no strip above the tabs and no list strip below.
+        self.assertEqual(page.count("<aside"), 1)
+        for gone in ('id="bottom"', 'class="shell-bottom"', 'data-toggle="bottom"', 'data-toggle="waiting"',
+                     'id="waiting-handle"'):
+            self.assertNotIn(gone, page)
         main = shell_part.split('<main id="main">', 1)[1].split("</main>", 1)[0]
         self.assertEqual(re.findall(r'role="tab" id="tab-([^"]+)"', main), ["home", "work", "review", "audit"])
         for name in ("home", "work", "review", "audit"):
@@ -345,7 +351,7 @@ class TestLanes(ShellCase):
     def test_the_view_opens_framed_on_the_current_phase(self) -> None:
         self.assertEqual(shell.lanes(self.compiled)["current"], "P2")
         self.assertIn("if (!shState.built) { lBuild(); shDrawView(); }", shell.SCRIPT)
-        self.assertIn("if (force) lFit(); else lFitPhase(SHELL.lanes.current);", shell.SCRIPT)
+        self.assertIn("  lFitPhase(SHELL.lanes.current);\n  lReadable();\n}", shell.SCRIPT)
 
 
 class TestWaiting(ShellCase):
@@ -442,27 +448,26 @@ class TestPanels(ShellCase):
 
     def test_toggles_handles_and_defaults(self) -> None:
         page = self.page()
-        for panel in ("waiting", "side", "bottom"):
-            self.assertGreaterEqual(page.count(f'data-toggle="{panel}"'), 2, panel)
-            self.assertIn(f"html.hide-{panel} ", page)
-        handle = re.search(r'<button[^>]*id="waiting-handle".*?</button>', page, re.S).group(0)
+        self.assertGreaterEqual(page.count('data-toggle="side"'), 2)
+        self.assertIn("html.hide-side ", page)
+        # Hidden, the right panel leaves a handle that still carries the waiting count.
+        handle = re.search(r'<button[^>]*id="side-handle".*?</button>', page, re.S).group(0)
         self.assertIn('<span class="count">4</span>', handle)
         boot = page.split("</head>", 1)[0]
-        # First visit: strip and side panel shown, bottom collapsed, system theme.
-        self.assertIn("if (panels.waiting === false) root.className += ' hide-waiting';", boot)
+        # First visit: the right panel shown, system theme.
         self.assertIn("if (panels.side === false) root.className += ' hide-side';", boot)
-        self.assertIn("if (panels.bottom !== true) root.className += ' hide-bottom';", boot)
+        self.assertNotIn("hide-waiting", page)
+        self.assertNotIn("hide-bottom", page)
         self.assertIn("matchMedia('(prefers-color-scheme: dark)')", boot)
-        self.assertIn("base = { waiting: true, side: true, bottom: false", shell.SCRIPT)
-        # Visibility, sizes and the workspace persist; storage may throw.
-        for key in ("sideW", "bottomH", "tab", "view"):
+        self.assertIn("base = { side: true, pin: false", shell.SCRIPT)
+        # Visibility, width and the workspace persist; storage may throw.
+        for key in ("sideW", "tab", "view"):
             self.assertIn(key + ":", shell.SCRIPT)
         self.assertIn("try { panels = JSON.parse(localStorage.getItem('praukron-panels') || 'null'); } catch (error) {}", boot)
         self.assertIn("function shStore() { try { localStorage.setItem(SH_KEY, JSON.stringify(shPanels)); } catch (error) {} }",
                       shell.SCRIPT)
-        # Focus hides all three and brings back what was shown; the graph takes the space.
-        self.assertIn("shPanels.before = { waiting: shPanels.waiting, side: shPanels.side, bottom: shPanels.bottom };",
-                      shell.SCRIPT)
+        # Focus hides the panel and brings back what was shown; the graph takes the space.
+        self.assertIn("shPanels.before = { side: shPanels.side };", shell.SCRIPT)
         self.assertIn("html.js.hide-side .shell-middle { grid-template-columns: minmax(0, 1fr) auto; }", page)
         self.assertIn("shRoot.style.setProperty('--lanes-h'", shell.SCRIPT)
 
@@ -474,9 +479,10 @@ class TestKeysAndWords(ShellCase):
         script = shell.SCRIPT
         handler = script.split("// --- Keys, outside text fields", 1)[1]
         self.assertIn("target.closest('input, textarea, select')", handler)
-        for key in ("s: () => shToggle('side')", "b: () => shToggle('bottom')", "W: () => shToggle('waiting')",
-                    "f: shFocusMode", "'1': () => shOpenLanes(shState.sel, 'lanes')", "Escape:"):
+        for key in ("s: () => shToggle('side')", "W: shOpenWaiting", "f: shFocusMode",
+                    "'1': () => shOpenLanes(shState.sel, 'lanes')", "Escape:"):
             self.assertIn(key, handler)
+        self.assertNotIn("b: ", handler)
         for key in ("case 'ArrowLeft':", "case 'ArrowRight':", "case 'ArrowUp': case 'ArrowDown':", "case 'Enter':"):
             self.assertIn(key, script)
         self.assertIn("(!editing && event.key === '/')", self.page())
@@ -551,9 +557,9 @@ class TestWrites(ShellCase):
         for control in ("<form", "<textarea", 'method="post"', "fetch(", 'class="aform"'):
             self.assertNotIn(control, page)
         # The shell itself adds no field at all: its controls are buttons and selects.
-        parts = [shell.waiting_strip(shell.waiting(self.compiled, self.project, DAY), self.compiled),
-                 shell.lanes_section(self.compiled), shell.side_panel(), shell.help_dialog(),
-                 shell.bottom_panel({"grants": shell.grants_pane(shell.grants(self.project, DAY))})]
+        waiting = shell.waiting_pane(shell.waiting(self.compiled, self.project, DAY), self.compiled)
+        parts = [waiting, shell.lanes_section(self.compiled), shell.side_panel(waiting, 4), shell.help_dialog(),
+                 shell.grants_pane(shell.grants(self.project, DAY))]
         for part in parts:
             self.assertNotRegex(part, r"<(?:input|textarea|form)\b")
 
@@ -565,12 +571,12 @@ class TestWrites(ShellCase):
         self.assertEqual(served.count("fetch("), before.count("fetch("))
         self.assertNotIn("fetch(", shell.SCRIPT)
         self.assertNotIn("XMLHttpRequest", shell.SCRIPT)
-        grants = served.split('id="p-grants"', 1)[1].split('id="p-text"', 1)[0]
-        self.assertEqual(grants, static.split('id="p-grants"', 1)[1].split('id="p-text"', 1)[0])
+        grants = served.split('id="p-grants"', 1)[1].split('</section>', 1)[0]
+        self.assertEqual(grants, static.split('id="p-grants"', 1)[1].split('</section>', 1)[0])
         self.assertNotIn("<button", grants)
 
     def test_grants_tab_lists_only_recorded_grants(self) -> None:
-        pane = self.page().split('id="p-grants"', 1)[1].split('id="p-text"', 1)[0]
+        pane = self.page().split('id="p-grants"', 1)[1].split('</section>', 1)[0]
         self.assertIn("<code>AG-01</code>", pane)
         self.assertIn("reviewer-agent", pane)
         for mock in ("G-MOCK", "MOCK", "mock", "codex/primary"):
@@ -595,7 +601,7 @@ class TestWrites(ShellCase):
         self.assertEqual([(v["kind"], v["delegate"], v["grant"]) for v in found], [("delegate", "reviewer-agent", "AG-01")])
         self.assertNotIn("T-GRANTED", [i["id"] for i in model["waiting"]["items"]])
         page = self.page()
-        pane = page.split('id="p-grants"', 1)[1].split('id="p-text"', 1)[0]
+        pane = page.split('id="p-grants"', 1)[1].split('</section>', 1)[0]
         self.assertIn("DELEGATE_VERIFIED, shown apart from HUMAN_VERIFIED.", pane)
         self.assertIn("<code>T-GRANTED</code>", pane)
         self.assertIn('class="delegatebox"', shell.SCRIPT)
@@ -607,7 +613,7 @@ class TestNoAuthorityFile(ShellCase):
     grant = False
 
     def test_grants_tab_says_so_without_the_file(self) -> None:
-        pane = self.page().split('id="p-grants"', 1)[1].split('id="p-text"', 1)[0]
+        pane = self.page().split('id="p-grants"', 1)[1].split('</section>', 1)[0]
         self.assertIn("No AUTHORITY.md in this chronicle: no grant is recorded.", pane)
         self.assertEqual(self.waiting()["delegable"], [])
 
@@ -621,7 +627,7 @@ class TestLanguage(ShellCase):
             self.assertEqual({uncovered(s).strip() for s in sources if uncovered(s)}, set())
         vi = dashboard.render(self.project, analytics.report(self.project), self.compiled, lang="vi")
         visible = re.sub(r"<script\b.*?</script>", "", vi, flags=re.S)
-        for english in ("Waiting for you", "Hide strip", "Review queue", "Skip to the text view"):
+        for english in ("Waiting for you", "Details", "Review queue", "Skip to the text view", "Agent permissions"):
             self.assertNotIn(">" + english, visible)
         self.assertIn(i18n.CATALOGUES["vi"]["messages"]["Skip to the text view"], visible)
 
@@ -634,13 +640,20 @@ class TestDocumentation(unittest.TestCase):
         doc = (ROOT / "docs" / "dashboard-ux.md").read_text(encoding="utf-8")
         section = doc.split("## The shell", 1)[1].split("\n## ", 1)[0]
         for words in ("one shell", "Lanes", "Panels", "Waiting for you", "*now*", "*upcoming*", "Focus",
-                      "derived view and\nnever authority", "**Keys**", "`s` the side panel", "`b` the bottom panel",
-                      "`Shift+W`", "`f` focus", "`1` the lanes", "`/` search", "arrows", "`Enter`", "`Escape`",
-                      "Text view", "Relations", "not recorded"):
+                      "derived view and\nnever authority", "**Keys**", "`s` the right panel", "`Shift+W` its Waiting tab",
+                      "`f`\nfocus", "`1` the lanes", "`/` search", "arrows", "`Enter`", "`Escape`",
+                      "Text view", "Relations", "not recorded", "**Subtabs.**", "`#work-view-registry`"):
             self.assertIn(words, section)
+        self.assertNotIn("bottom panel", section)
         guide = (ROOT / "docs" / "GUIDE.md").read_text(encoding="utf-8")
         self.assertIn("The page is one shell", guide)
         self.assertIn("never authority", guide)
+        for words in ("one right panel with two tabs", "**Details**", "one row of subtabs", "**Map**",
+                      "**Breakdown**", "**Evidence**", "Nothing scrolls\nsideways"):
+            self.assertIn(words, guide)
+        fragment = (ROOT / "changelog.d" / "T-DASH-SHELL-02.md").read_text(encoding="utf-8")
+        for words in ("one right panel", "Waiting for you", "Details", "subtabs", "20 px", "Fit all"):
+            self.assertIn(words, fragment)
         fragment = released("T-DASH-SHELL-01.md")
         for words in ("one shell", "lanes", "Waiting for you", "*now*", "*upcoming*", "hides, shows and resizes",
                       "`Shift+W`", "derived\n  view"):

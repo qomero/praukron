@@ -425,7 +425,7 @@ class TestStatus(SourceCase):
         code, out, err = run(self.root, "dashboard")
         self.assertEqual(code, 0, err)
         page = (self.root / ".praukron/compiled/dashboard.html").read_text(encoding="utf-8")
-        section = re.search(r'<details class="group" id="code-sources">.*?</details>', page, re.S)
+        section = re.search(r'<section id="code-sources">.*?</section>', page, re.S)
         self.assertIsNotNone(section)
         body = section.group(0)
         positions = [body.index(f"<b>{name}</b>") for name in sources.ORDER]

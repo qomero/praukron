@@ -50,7 +50,7 @@ document.createElement = tag => new El(tag);
 const COLORS = { '--bg': '#f3f4f6', '--panel': '#ffffff', '--ink': '#14171c' };
 globalThis.getComputedStyle = () => ({ getPropertyValue: k => COLORS[k] || '#808080', fontFamily: 'sans-serif' });
 document.documentElement.dataset.tab = 'work';
-selectTab = name => { openTab = name; document.documentElement.dataset.tab = name; };
+selectTab = name => { openTab = name; document.documentElement.dataset.tab = name.replace(/^v-(\w+)-.*$/, '$1'); };
 // Move the clock one display frame at a time: due timers fire, then the frames asked for.
 function advance(ms) {
   const end = CLOCK + ms; let frames = 0;

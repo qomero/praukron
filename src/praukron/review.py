@@ -402,12 +402,15 @@ def guidance(compiled: dict, ref) -> str:
     ) + "</div>"
 
 
-def panel_body(compiled: dict, ref, interactive: bool = False, mission: bool = False) -> tuple[str, str, int, int]:
+def panel_body(compiled: dict, ref, interactive: bool = False, mission: bool = False,
+               split: bool = False) -> tuple:
     """The Assumptions tab, and the queue the side panel shows instead of it.
 
     Returns the tab body, the queue markup, how many cards the queue holds, and
     how many answered assumptions wait for the agent. The queue's cards render
-    only in the side panel, never also in the tab (ADR-065)."""
+    only in the side panel, never also in the tab (ADR-065). With `split`, the
+    mission body comes back as its parts, for the Review subtabs: the head,
+    what can be answered now, what is upcoming, and the assumptions."""
     assumptions = compiled["assumptions"]
     report = compiled["assumptionReport"]
     if not assumptions and not mission:
@@ -597,8 +600,11 @@ def panel_body(compiled: dict, ref, interactive: bool = False, mission: bool = F
                  + (filters if assumptions else '<p class="note">No assumptions to filter.</p>')
                  + '<p class="note">Ordered by immediate impact, recorded permission or HIGH-impact sensitivity, then downstream cost. '
                  'Permission or HIGH-impact sensitivity is the recorded proxy for irreversible consequences.</p></details>')
-        return ('<p class="note">Owner decisions are separate from agent work. Assumptions are provisional, never approval.</p>'
-                + approval_bar(interactive) + tools + ''.join(sections), "", len(compiled["mission"]["review"]["now"])
+        head = ('<p class="note">Owner decisions are separate from agent work. Assumptions are provisional, never approval.</p>'
+                + approval_bar(interactive))
+        body = ({"head": head, "now": sections[0], "upcoming": sections[1],
+                 "assumptions": tools + sections[2] + sections[3]} if split else head + tools + ''.join(sections))
+        return (body, "", len(compiled["mission"]["review"]["now"])
                 + len(compiled["mission"]["review"]["assumptions"]), len(waiting))
 
     opened = [a for a in assumptions if a["status"] == "OPEN" and a["id"] not in waiting]

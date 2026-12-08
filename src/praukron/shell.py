@@ -399,9 +399,9 @@ def marks_text(item: dict) -> list[str]:
     return out
 
 
-def waiting_strip(w: dict, compiled: dict) -> str:
-    """The strip: one card per waiting item. Hidden, it leaves a handle that
-    still carries the count (AC-T-DASH-SHELL-01-06)."""
+def waiting_pane(w: dict, compiled: dict) -> str:
+    """The Waiting for you tab of the right panel: one card per waiting item,
+    the counts and the filter to show only these and what they block."""
     titles = _titles(compiled)
     cards = []
     for item in w["items"]:
@@ -420,21 +420,12 @@ def waiting_strip(w: dict, compiled: dict) -> str:
     summary = f'{w["now"]} can be answered now · {w["upcoming"]} upcoming'
     return (
         '<section id="waiting" class="shell-waiting" aria-labelledby="waiting-h">'
-        '<div class="waiting-head">'
-        f'<h2 id="waiting-h"><span class="wglyph" aria-hidden="true">!</span> Waiting for you '
-        f'<span class="count" data-waiting-count>{w["count"]}</span></h2>'
+        f'<h2 id="waiting-h" class="sr">Waiting for you</h2>'
         f'<p class="note" id="waiting-sum">{summary}</p>'
         '<button type="button" id="waiting-only" class="chip" aria-pressed="false">Show only these and what they block</button>'
-        '<span class="grow"></span>'
-        '<button type="button" class="edge-btn" data-toggle="waiting" aria-controls="waiting-cards" aria-expanded="true"'
-        ' title="Hide the waiting strip (Shift+W)">Hide strip</button></div>'
         + (f'<ol id="waiting-cards" class="wcards">{"".join(cards)}</ol>' if cards else
            '<p class="note" id="waiting-cards">Nothing recorded waits for you.</p>')
-        + f'<p class="note waiting-unrecorded">{unrecorded}</p>' + left_out
-        + '<button type="button" id="waiting-handle" class="handle handle-row wait-handle" data-toggle="waiting"'
-        f' aria-expanded="false" title="Show the waiting strip (Shift+W)"><span class="wglyph" aria-hidden="true">!</span>'
-        f' Waiting for you <span class="count">{w["count"]}</span> · {summary} · Show the strip</button>'
-        '</section>')
+        + f'<p class="note waiting-unrecorded">{unrecorded}</p>' + left_out + '</section>')
 
 
 def queue_pane(w: dict, compiled: dict) -> str:
@@ -536,47 +527,38 @@ def relations_pane() -> str:
             '<ul class="plain shell-list" id="rel-rows"></ul>')
 
 
-BOTTOM_TABS = (
-    ("queue", "Review queue"), ("journal", "Journal"), ("findings", "Validation"),
-    ("grants", "Agent grants"), ("text", "Text view"), ("rel", "Relations"),
-)
+# The right panel's two tabs (one panel, never a second column).
+SIDE_TABS = (("waiting", "Waiting for you"), ("details", "Details"))
 
 
-def bottom_panel(panes: dict[str, str]) -> str:
+def side_panel(waiting_html: str = "", count: int = 0) -> str:
+    """One right panel with two tabs: what waits for the owner, and the
+    selected item. It opens on Waiting when something waits; the page script
+    switches it to Details when an item is selected."""
+    opened = "waiting" if count else "details"
     tabs = "".join(
-        f'<button type="button" role="tab" id="{name}-tab" aria-controls="p-{name}"'
-        f' aria-selected="{str(i == 0).lower()}" tabindex="{0 if i == 0 else -1}">{label}</button>'
-        for i, (name, label) in enumerate(BOTTOM_TABS))
-    bodies = "".join(
-        f'<div role="tabpanel" id="p-{name}" class="bpane{" is-selected" if i == 0 else ""}"'
-        f' aria-labelledby="{name}-tab" tabindex="0">{panes.get(name, "")}</div>'
-        for i, (name, _) in enumerate(BOTTOM_TABS))
+        f'<button type="button" role="tab" id="side-tab-{name}" data-side-tab="{name}" aria-controls="side-{name}"'
+        f' aria-selected="{str(name == opened).lower()}" tabindex="{0 if name == opened else -1}">'
+        + (f'<span class="wglyph" aria-hidden="true">!</span> {label} <span class="count" data-waiting-count>{count}</span>'
+           if name == "waiting" else label) + '</button>'
+        for name, label in SIDE_TABS)
     return (
-        '<section id="bottom" class="shell-bottom" aria-labelledby="bottom-h">'
-        '<h2 id="bottom-h" class="sr">Lists</h2>'
-        '<div class="resizer resizer-h" role="separator" aria-orientation="horizontal" aria-label="Resize the bottom panel"'
-        ' tabindex="0" data-resize="bottom"></div>'
-        '<button type="button" id="bottom-handle" class="handle handle-row" data-toggle="bottom" aria-expanded="false"'
-        ' title="Show the bottom panel (b)">Review queue · Journal · Validation · Agent grants · Text view · Relations'
-        ' · Show the panel</button>'
-        f'<div class="btabs"><div role="tablist" aria-label="Lists" class="btablist">{tabs}</div><span class="grow"></span>'
-        '<button type="button" class="edge-btn" data-toggle="bottom" aria-controls="bottom-panes" aria-expanded="true"'
-        ' title="Hide the bottom panel (b)">Hide panel</button></div>'
-        f'<div class="bpanes" id="bottom-panes">{bodies}</div></section>')
-
-
-def side_panel() -> str:
-    return (
-        '<aside id="side" class="shell-side" aria-labelledby="side-h">'
+        '<aside id="side" class="shell-side" aria-label="Right panel">'
         '<div class="resizer resizer-v" role="separator" aria-orientation="vertical" aria-label="Resize the side panel"'
         ' tabindex="0" data-resize="side"></div>'
-        '<div class="side-bar"><button type="button" class="edge-btn" data-toggle="side" aria-controls="side-body"'
+        '<div class="side-bar"><button type="button" class="edge-btn" data-toggle="side" aria-controls="side-panes"'
         ' aria-expanded="true" title="Hide the side panel (s)">Hide panel</button>'
         '<button type="button" id="side-pin" class="edge-btn" aria-pressed="false">Keep hidden on select</button></div>'
         '<button type="button" id="side-handle" class="handle handle-col" data-toggle="side" aria-expanded="false"'
-        ' title="Show the side panel (s)"><span class="vlabel">Details</span></button>'
+        f' title="Show the side panel (s)"><span class="vlabel">Waiting for you <span class="count">{count}</span>'
+        ' · Details</span></button>'
+        f'<div id="side-panes"><div class="side-tabs" role="tablist" aria-label="Right panel">{tabs}</div>'
+        f'<div id="side-waiting" class="side-pane{" is-selected" if opened == "waiting" else ""}" data-pane="waiting"'
+        f' role="tabpanel" aria-labelledby="side-tab-waiting" tabindex="-1">{waiting_html}</div>'
+        f'<div id="side-details" class="side-pane{" is-selected" if opened == "details" else ""}" data-pane="details"'
+        ' role="tabpanel" aria-labelledby="side-tab-details">'
         '<div id="side-body" tabindex="-1"><h2 id="side-h">Nothing selected</h2>'
-        '<p class="note">Select a node, a waiting item or a row. Its record shows here.</p></div></aside>')
+        '<p class="note">Select a node, a waiting item or a row. Its record shows here.</p></div></div></div></aside>')
 
 
 LEGEND = (
@@ -637,7 +619,7 @@ def lanes_section(compiled: dict) -> str:
           '<div id="stage" class="stage" tabindex="0" role="application" aria-roledescription="graph"'
           ' aria-label="Lanes graph" aria-describedby="stage-desc" data-view="lanes">'
           '<p id="stage-desc" class="sr">Arrow keys move the selection: left to a dependency, right to what it unblocks, '
-          'up and down within its module. Enter opens the record. Escape clears it. The text view in the bottom panel '
+          'up and down within its module. Enter opens the record. Escape clears it. The text view in Audit, under Records, '
           'lists the same content.</p>'
           '<svg id="lanes-svg" aria-hidden="true" focusable="false"><defs><marker id="lanes-arrow" viewBox="0 0 10 10" refX="9" refY="5"'
           ' markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="arrowhead"/>'
@@ -653,10 +635,10 @@ KEYS = (
     ("/", "Search"), ("1", "Work: the lanes view"), ("2", "Work: the force view, tasks clustered by module"),
     ("3", "Work: the 3D view, to explore"),
     ("← →", "To a dependency, or to what the task unblocks"),
-    ("↑ ↓", "Previous or next in the same module"), ("Enter", "Open the record in the side panel"),
-    ("Escape", "Clear the selection"), ("s", "Hide or show the side panel"), ("b", "Hide or show the bottom panel"),
-    ("Shift+W", "Hide or show the waiting strip; its count stays on the handle"),
-    ("f", "Focus: hide every panel; press again to bring them back"), ("w", "Next item waiting for you"),
+    ("↑ ↓", "Previous or next in the same module"), ("Enter", "Open the record in the Details tab"),
+    ("Escape", "Clear the selection"), ("s", "Hide or show the right panel; its waiting count stays on the handle"),
+    ("Shift+W", "Open the Waiting for you tab of the right panel"),
+    ("f", "Focus: hide the right panel; press again to bring it back"), ("w", "Next item waiting for you"),
     ("+ − 0", "Zoom in, out, fit"),
     ("p", "3D: pause or resume the turn"), ("m", "3D: turn on two axes or on one"), ("[ ]", "3D: turn slower or faster"),
     ("Shift+arrows", "3D: move the view across the screen; drag to orbit"), ("?", "This list"),
@@ -674,7 +656,7 @@ def help_dialog() -> str:
 def header_controls() -> str:
     return ('<div class="shell-controls">'
             '<button type="button" id="focus-btn" class="edge-btn" aria-pressed="false"'
-            ' title="Hide every panel so the graph fills the screen, or bring them back (f)">Focus</button>'
+            ' title="Hide the right panel so the page fills the screen, or bring it back (f)">Focus</button>'
             '<button type="button" id="keys-btn" class="edge-btn" aria-haspopup="dialog" aria-controls="shell-help">Keys</button>'
             '</div>')
 
@@ -698,25 +680,24 @@ STYLE = """
 .edge-btn:hover { border-color: var(--accent); }
 .edge-btn[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 .grow { flex: 1; }
-/* The waiting strip */
-.shell-waiting { background: var(--waitbg); border-bottom: 1px solid var(--line); padding: 6px 20px 6px; min-width: 0; }
-.waiting-head { display: flex; gap: 6px 14px; align-items: center; flex-wrap: wrap; }
-.waiting-head h2 { font-size: 15px; margin: 0; }
-.waiting-head p { margin: 0; }
+/* The right panel's Waiting for you tab */
+.shell-waiting { min-width: 0; }
+.shell-waiting > p { margin: 4px 0; }
 .count { display: inline-block; min-width: 22px; text-align: center; background: var(--warn); color: var(--on-warn);
          border-radius: 999px; padding: 0 7px; font-size: 13px; font-weight: 700; }
 .wglyph { position: relative; display: inline-grid; place-items: center; width: 18px; height: 18px;
           font-size: 11px; font-weight: 800; color: var(--ink); }
 .wglyph::before { content: ""; position: absolute; inset: 3px; border: 2px solid var(--warn); transform: rotate(45deg); }
-.chip { border: 1px solid var(--warn); background: transparent; border-radius: 999px; padding: 2px 10px; cursor: pointer; font-size: 13px; }
+.chip { border: 1px solid var(--warn); background: transparent; border-radius: 999px; padding: 2px 10px; cursor: pointer;
+        font-size: 13px; max-width: 100%; text-align: left; }
 .chip[aria-pressed="true"] { background: var(--warn); color: var(--on-warn); }
-.wcards { display: flex; gap: 8px; overflow-x: auto; list-style: none; margin: 6px 0 2px; padding: 0 0 4px; }
-.wcard { display: flex; flex-direction: column; gap: 1px; min-width: 240px; max-width: 290px; width: 100%; text-align: left;
-         background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--warn); border-radius: 8px;
-         padding: 4px 8px; cursor: pointer; font-size: 12.5px; line-height: 1.35; }
+.wcards { display: flex; flex-direction: column; gap: 8px; list-style: none; margin: 8px 0 4px; padding: 0; }
+.wcard { display: flex; flex-direction: column; gap: 1px; min-width: 0; width: 100%; text-align: left;
+         background: var(--waitbg); border: 1px solid var(--line); border-left: 4px solid var(--warn); border-radius: 8px;
+         padding: 4px 8px; cursor: pointer; font-size: 12.5px; line-height: 1.35; overflow-wrap: anywhere; }
 .wcard[aria-current="true"] { outline: 2px solid var(--accent); }
 .wcard[data-category="upcoming"] { border-left-style: dashed; }
-.wtitle { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wtitle { font-weight: 600; }
 .wmeta { color: var(--muted); }
 .when { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; }
 .when.now { color: var(--warn); } .when.upcoming { color: var(--muted); }
@@ -724,18 +705,21 @@ STYLE = """
 .waiting-unrecorded { margin: 2px 0 0; }
 .handle { display: none; border: 0; background: var(--panel); color: var(--ink); cursor: pointer; font-size: 12.5px; }
 .handle:hover { background: var(--sunken); }
-.handle-row { width: 100%; text-align: left; padding: 4px 20px; }
-.wait-handle { background: var(--waitbg); font-weight: 600; }
 .handle-col { writing-mode: vertical-rl; width: 28px; height: 100%; padding: 10px 0; }
-html.hide-waiting .shell-waiting { padding: 0; }
-html.hide-waiting .shell-waiting > :not(#waiting-handle) { display: none; }
-html.hide-waiting #waiting-handle { display: block; }
+.handle-col .count { writing-mode: horizontal-tb; }
 /* The middle: the workspace and the side panel */
 .shell-middle { min-height: 0; }
 .shell-side { position: relative; background: var(--panel); border-left: 1px solid var(--line); min-width: 0; min-height: 0;
               display: flex; flex-direction: column; overflow: hidden; }
 .side-bar { display: flex; gap: 6px; justify-content: space-between; padding: 8px 14px 2px; flex-wrap: wrap; }
-#side-body { overflow: auto; padding: 4px 16px 24px; flex: 1; min-height: 0; }
+#side-panes { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.side-tabs { display: flex; gap: 2px; padding: 0 10px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.side-tabs [role="tab"] { border: 0; background: none; padding: 7px 8px; border-bottom: 2px solid transparent; cursor: pointer;
+                          color: var(--muted); font-size: 13px; display: inline-flex; align-items: center; gap: 4px; }
+.side-tabs [role="tab"][aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); font-weight: 650; }
+.side-pane { overflow: auto; flex: 1; min-height: 0; padding: 4px 16px 24px; overflow-wrap: anywhere; }
+.side-pane:focus { outline: none; }
+html.js .side-pane:not(.is-selected) { display: none; }
 #side-body:focus { outline: none; }
 #side-body h2 { font-size: 16px; margin: 6px 0 8px; }
 #side-body dl { display: grid; grid-template-columns: 1fr; gap: 2px; font-size: 13px; }
@@ -747,28 +731,15 @@ html.hide-waiting #waiting-handle { display: block; }
 .delegatebox { border: 1px dashed var(--decision); border-radius: 8px; padding: 6px 10px; margin: 8px 0; font-size: 13px; }
 html.hide-side .shell-side > :not(#side-handle) { display: none; }
 html.hide-side #side-handle { display: block; }
-/* The bottom panel */
-.shell-bottom { position: relative; background: var(--panel); border-top: 1px solid var(--line); min-height: 0;
-                display: flex; flex-direction: column; }
-.btabs { display: flex; align-items: center; gap: 6px; padding: 0 12px; border-bottom: 1px solid var(--line); }
-.btablist { display: flex; gap: 2px; overflow-x: auto; }
-.btablist [role="tab"] { border: 0; background: none; padding: 7px 10px; border-bottom: 2px solid transparent; cursor: pointer;
-                         white-space: nowrap; color: var(--muted); font-size: 13px; }
-.btablist [role="tab"][aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); font-weight: 650; }
-.bpanes { overflow: auto; flex: 1; min-height: 0; padding: 6px 16px 14px; }
-html.js .bpane:not(.is-selected) { display: none; }
 .shell-table { border-collapse: collapse; width: 100%; font-size: 13px; }
 .shell-table th, .shell-table td { text-align: left; padding: 3px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
 .shell-table th { position: sticky; top: -6px; background: var(--panel); }
 .shell-table tr[data-select], .shell-table tr[data-node] { cursor: pointer; }
 .shell-table tr[aria-current="true"] { background: var(--sunken); }
 .shell-list li { padding: 2px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
-html.hide-bottom .shell-bottom > :not(#bottom-handle) { display: none; }
-html.hide-bottom #bottom-handle { display: block; }
 .resizer { position: absolute; z-index: 6; background: transparent; }
 .resizer:hover, .resizer:focus-visible, .resizer.dragging { background: var(--accent); opacity: .5; }
 .resizer-v { left: -3px; top: 0; bottom: 0; width: 6px; cursor: col-resize; }
-.resizer-h { top: -3px; left: 0; right: 0; height: 6px; cursor: row-resize; }
 html.resizing { user-select: none; }
 /* Lanes */
 .lanes { display: flex; flex-direction: column; height: var(--lanes-h, 70vh); min-height: 320px; margin: 4px 0 18px;
@@ -843,21 +814,22 @@ html.resizing { user-select: none; }
    workspace scrolls inside the middle. Without script, the page flows. */
 @media (min-width: 900px) {
   html.js body { height: 100vh; overflow: hidden; }
-  html.js .shell { display: grid; height: 100vh; grid-template-rows: auto auto minmax(0, 1fr) auto; }
+  html.js .shell { display: grid; height: 100vh; grid-template-rows: auto minmax(0, 1fr); }
   html.js .shell-middle { display: grid; grid-template-columns: minmax(0, 1fr) var(--side-w, 380px); }
   html.js.hide-side .shell-middle { grid-template-columns: minmax(0, 1fr) auto; }
-  html.js .shell-bottom { height: var(--bottom-h, 260px); }
-  html.js.hide-bottom .shell-bottom { height: auto; }
-  html.js .shell-middle > main { overflow: auto; min-height: 0; max-width: none; margin: 0; padding: 0 20px 40px; }
+  /* The scroll container has no inline padding: the gutters belong to its
+     children, so the sticky head can reach both edges without making the
+     main area 20 px wider than its box. */
+  html.js .shell-middle > main { overflow: auto; min-height: 0; max-width: none; margin: 0; padding: 0 0 40px; }
+  html.js .shell-middle > main > .layout, html.js .shell-middle > main > footer { padding-inline: 20px; }
 }
 @media (max-width: 899px) {
   .resizer { display: none; }
   .shell-side { border-left: 0; border-top: 1px solid var(--line); }
   .handle-col { writing-mode: horizontal-tb; width: 100%; height: auto; padding: 4px 20px; text-align: left; }
-  .shell-bottom .bpanes { max-height: 60vh; }
   .lanes { height: 70vh; }
 }
-@media print { .shell-waiting, .shell-side, .shell-bottom, .lanes { display: none; } }
+@media print { .shell-side, .lanes { display: none; } }
 """ + view3d.STYLE
 
 
@@ -878,16 +850,16 @@ const shState = { sel: null, waitOnly: false, built: false, tf: { x: 0, y: 0, k:
 const shSideEmpty = document.getElementById('side-body').innerHTML;
 function shSay(text) { document.getElementById('shell-live').textContent = text; }
 
-// Panels: visibility, sizes and the workspace, remembered in this browser.
-// Storage may throw (blocked, private mode): the page then keeps its defaults.
+// The right panel: visibility, width and the workspace, remembered in this
+// browser. Storage may throw (blocked, private mode): the page then keeps its defaults.
 const SH_KEY = 'praukron-panels';
-const SH_PANELS = ['waiting', 'side', 'bottom'];
-const SH_SHOWN = { waiting: 'Waiting strip shown.', side: 'Side panel shown.', bottom: 'Bottom panel shown.' };
-const SH_HIDDEN = { waiting: 'Waiting strip hidden. Its count stays on the handle.', side: 'Side panel hidden.', bottom: 'Bottom panel hidden.' };
+const SH_PANELS = ['side'];
+const SH_SHOWN = { side: 'Right panel shown.' };
+const SH_HIDDEN = { side: 'Right panel hidden. Its waiting count stays on the handle.' };
 function shLoad() { try { return JSON.parse(localStorage.getItem(SH_KEY) || 'null'); } catch (error) { return null; } }
 function shStore() { try { localStorage.setItem(SH_KEY, JSON.stringify(shPanels)); } catch (error) {} }
 const shPanels = (() => {
-  const base = { waiting: true, side: true, bottom: false, pin: false, sideW: 380, bottomH: 260, before: null, tab: null, view: 'lanes' };
+  const base = { side: true, pin: false, sideW: 380, before: null, tab: null, view: 'lanes' };
   const saved = shLoad();
   if (saved && typeof saved === 'object') Object.keys(base).forEach(key => { if (key in saved) base[key] = saved[key]; });
   return base;
@@ -899,12 +871,10 @@ shState.view = SH_VIEWS.includes(shPanels.view) ? shPanels.view : 'lanes';
 shState.tfs = {};
 function shClamp() {
   shPanels.sideW = Math.round(Math.max(260, Math.min(Number(shPanels.sideW) || 380, Math.max(260, innerWidth - 420))));
-  shPanels.bottomH = Math.round(Math.max(120, Math.min(Number(shPanels.bottomH) || 260, Math.max(120, innerHeight - 300))));
 }
 function shApply() {
   shClamp();
   shRoot.style.setProperty('--side-w', shPanels.sideW + 'px');
-  shRoot.style.setProperty('--bottom-h', shPanels.bottomH + 'px');
   SH_PANELS.forEach(panel => {
     shRoot.classList.toggle('hide-' + panel, !shPanels[panel]);
     document.querySelectorAll('[data-toggle="' + panel + '"]').forEach(control =>
@@ -934,15 +904,15 @@ function shToggle(panel) {
 }
 function shFocusMode() {
   if (SH_PANELS.every(panel => !shPanels[panel])) {
-    const before = shPanels.before || { waiting: true, side: true, bottom: false };
+    const before = shPanels.before || { side: true };
     SH_PANELS.forEach(panel => { shPanels[panel] = Boolean(before[panel]); });
-    if (SH_PANELS.every(panel => !shPanels[panel])) { shPanels.waiting = true; shPanels.side = true; }
+    if (SH_PANELS.every(panel => !shPanels[panel])) shPanels.side = true;
     shPanels.before = null;
     shSay('Panels back.');
   } else {
-    shPanels.before = { waiting: shPanels.waiting, side: shPanels.side, bottom: shPanels.bottom };
+    shPanels.before = { side: shPanels.side };
     SH_PANELS.forEach(panel => { shPanels[panel] = false; });
-    shSay('Focus: every panel is hidden. The waiting count stays on its handle. Press f to bring the panels back.');
+    shSay('Focus: the right panel is hidden. The waiting count stays on its handle. Press f to bring it back.');
   }
   shApply(); shStore();
 }
@@ -951,56 +921,69 @@ document.querySelectorAll('[data-toggle]').forEach(control =>
 document.getElementById('focus-btn').addEventListener('click', shFocusMode);
 document.getElementById('side-pin').addEventListener('click', () => {
   shPanels.pin = !shPanels.pin; shApply(); shStore();
-  shSay(shPanels.pin ? 'The side panel stays hidden when you select.' : 'Selecting shows the side panel.');
+  shSay(shPanels.pin ? 'The right panel stays hidden when you select.' : 'Selecting shows the right panel.');
 });
 document.querySelectorAll('.resizer').forEach(handle => {
-  const which = handle.dataset.resize;
   handle.addEventListener('pointerdown', event => {
     event.preventDefault();
     handle.classList.add('dragging'); shRoot.classList.add('resizing');
-    const x0 = event.clientX, y0 = event.clientY, w0 = shPanels.sideW, h0 = shPanels.bottomH;
-    const move = e => { if (which === 'side') shPanels.sideW = w0 + (x0 - e.clientX); else shPanels.bottomH = h0 + (y0 - e.clientY); shApply(); };
+    const x0 = event.clientX, w0 = shPanels.sideW;
+    const move = e => { shPanels.sideW = w0 + (x0 - e.clientX); shApply(); };
     const up = () => { removeEventListener('pointermove', move); handle.classList.remove('dragging'); shRoot.classList.remove('resizing'); shStore(); };
     addEventListener('pointermove', move);
     addEventListener('pointerup', up, { once: true });
     addEventListener('pointercancel', up, { once: true });
   });
   handle.addEventListener('keydown', event => {
-    const grow = which === 'side' ? { ArrowLeft: 1, ArrowRight: -1 } : { ArrowUp: 1, ArrowDown: -1 };
+    const grow = { ArrowLeft: 1, ArrowRight: -1 };
     if (!(event.key in grow)) return;
     event.preventDefault();
-    const step = (event.shiftKey ? 80 : 20) * grow[event.key];
-    if (which === 'side') shPanels.sideW += step; else shPanels.bottomH += step;
+    shPanels.sideW += (event.shiftKey ? 80 : 20) * grow[event.key];
     shApply(); shStore();
   });
 });
 addEventListener('resize', () => shApply());
 
-// The bottom panel's tabs.
-const shTabs = [...document.querySelectorAll('.btablist [role="tab"]')];
-function shShowTab(tab, focus) {
-  shTabs.forEach(other => {
-    const on = other === tab;
-    other.setAttribute('aria-selected', String(on));
-    other.tabIndex = on ? 0 : -1;
-    document.getElementById(other.getAttribute('aria-controls')).classList.toggle('is-selected', on);
+// The right panel's two tabs: Waiting for you and Details. It opens on
+// Waiting when something waits and nothing is selected; a selection switches
+// it to Details; the reader can switch at any time.
+const shSideTabs = [...document.querySelectorAll('[data-side-tab]')];
+function shSideTab(name, focus) {
+  shSideTabs.forEach(tab => {
+    const on = tab.dataset.sideTab === name;
+    tab.setAttribute('aria-selected', String(on));
+    tab.tabIndex = on ? 0 : -1;
+    document.getElementById(tab.getAttribute('aria-controls')).classList.toggle('is-selected', on);
+    if (on && focus) tab.focus();
   });
-  if (focus) tab.focus();
-  shRenderLists();
+  shState.sideTab = name;
 }
-shTabs.forEach((tab, index) => {
-  tab.addEventListener('click', () => shShowTab(tab));
+function shSideOpening() { return SHELL.waiting.items.length && !shState.sel ? 'waiting' : 'details'; }
+shSideTabs.forEach((tab, index) => {
+  tab.addEventListener('click', () => shSideTab(tab.dataset.sideTab));
   tab.addEventListener('keydown', event => {
-    const next = event.key === 'ArrowRight' ? (index + 1) % shTabs.length : event.key === 'ArrowLeft'
-      ? (index + shTabs.length - 1) % shTabs.length : event.key === 'Home' ? 0 : event.key === 'End' ? shTabs.length - 1 : null;
-    if (next === null) return;
+    const next = event.key === 'ArrowRight' || event.key === 'End' ? shSideTabs.length - 1
+      : event.key === 'ArrowLeft' || event.key === 'Home' ? 0 : null;
+    if (next === null || next === index) return;
     event.preventDefault();
-    shShowTab(shTabs[next], true);
+    shSideTab(shSideTabs[next].dataset.sideTab, true);
   });
 });
+function shOpenWaiting() { shSet('side', true, true); shSideTab('waiting', true); }
+
+// The lists that once sat in a bottom strip are sections of Audit. The text
+// view and the relations are drawn when their section is on screen.
+function shListOpen(id) {
+  const pane = document.getElementById(id);
+  const view = pane && pane.closest('.subview');
+  return Boolean(pane) && shRoot.dataset.tab === 'audit' && (!view || view.classList.contains('is-selected'));
+}
 function shOpenList(name) {
-  shSet('bottom', true, true);
-  shShowTab(document.getElementById(name + '-tab'), true);
+  const pane = document.getElementById('p-' + name);
+  selectTab(pane.closest('.subview').id);
+  shRenderLists();
+  pane.focus();
+  pane.scrollIntoView({ block: 'start' });
 }
 document.querySelector('.skip').addEventListener('click', event => { event.preventDefault(); shOpenList('text'); });
 
@@ -1063,6 +1046,7 @@ function shSelect(id, options = {}) {
   if (id && !shKind(id)) return;
   shState.sel = id || null;
   if (id && !shPanels.pin) shSet('side', true, true);
+  if (id) shSideTab('details');
   shRenderSide();
   lRefresh();
   if (id && shState.built && options.frame !== false && lVisible() && !lFrameFocus()) lCenter(id);
@@ -1282,13 +1266,24 @@ function lFrame(box, mode, maxZoom, pad) {
   return true;
 }
 function lFit() { if (shState.view === '3d') return V3.fit(); lFrame(lBox(n => !n.gone && lPassed.get(n.id) !== false), 'all', 2, 60); }
+// A node's label is 10 drawing units high: at a scale of 1.1 it reads at 11 px
+// on screen. The map opens at no less; Fit all, on its control, shows everything.
+const L_READ = 1.1;
+function lReadable() {
+  if (shState.view === '3d' || shState.tf.k >= L_READ) return;
+  const r = lStage.getBoundingClientRect(), f = L_READ / shState.tf.k;
+  shState.tf = { k: L_READ, x: r.width / 2 - (r.width / 2 - shState.tf.x) * f, y: r.height / 2 - (r.height / 2 - shState.tf.y) * f };
+  lApply();
+}
 // The current phase: its column, from its label down to its last band.
 function lFitPhase(phase) {
   if (shState.view === '3d') return V3.framePhase(phase);
   if (shState.view === 'force') {
     shState.fitPhase = phase;
     const shown = n => !n.gone && lPassed.get(n.id) !== false;
-    return lFrame(lBox(n => shown(n) && n.kind === 'task' && n.rec.phase === phase), 'phase', 1.3, 80) || lFit();
+    const framed = lFrame(lBox(n => shown(n) && n.kind === 'task' && n.rec.phase === phase), 'phase', 1.3, 80) || lFit();
+    lReadable();
+    return framed;
   }
   const column = SHELL.lanes.columns.find(c => c.id === phase);
   if (!column) return lFit();
@@ -1296,7 +1291,9 @@ function lFitPhase(phase) {
   const bottom = Math.max(80, ...bands.map(b => b.y + b.h));
   const r = lStage.getBoundingClientRect();
   if (!r.width) return;
-  const k = Math.max(0.08, Math.min(1.1, r.width / (column.w + 80), r.height / (bottom + 30)));
+  // The phase's column from its top-left corner, at the readable scale or
+  // larger when the whole column fits; the rest of the map is a pan away.
+  const k = Math.max(L_READ, Math.min(1.6, r.width / (column.w + 80), r.height / (bottom + 30)));
   shState.tf = { k, x: 30 - column.x * k, y: 10 };
   shState.fitPhase = phase;
   lApply('phase');
@@ -1333,7 +1330,7 @@ function lEnsure() {
   return true;
 }
 function shOpenLanes(id, view) {
-  selectTab('work');
+  selectTab('v-work-map');
   shLayout();
   if (view) shView(view);
   if (lEnsure() && id && shKind(id)) { shSelect(id); lFrameFocus() || lCenter(id); }
@@ -1655,7 +1652,8 @@ function shDrawView() {
   const saved = shState.tfs[view];
   if (shState.sel && lFrameFocus()) return;
   if (saved) { shState.tf = { ...saved.tf }; shState.fitPhase = saved.fitPhase; lApply(saved.fit); if (saved.fit === 'all') lFit(); return; }
-  if (force) lFit(); else lFitPhase(SHELL.lanes.current);
+  lFitPhase(SHELL.lanes.current);
+  lReadable();
 }
 function shView(name) {
   if (!SH_VIEWS.includes(name)) return;
@@ -1680,7 +1678,8 @@ document.querySelectorAll('.viewswitch [data-view]').forEach(b => b.addEventList
 // graph takes the space a hidden panel frees. A resize repeats the framing.
 function shLayout() {
   const main = document.getElementById('main'), head = document.querySelector('.stickyhead');
-  const height = main.clientHeight - (head ? head.offsetHeight : 0) - 24;
+  const sub = document.querySelector('#panel-work > .subtabs');
+  const height = main.clientHeight - (head ? head.offsetHeight : 0) - (sub ? sub.offsetHeight : 0) - 24;
   shRoot.style.setProperty('--lanes-h', Math.max(320, height) + 'px');
 }
 if (typeof ResizeObserver === 'function') {
@@ -1742,10 +1741,8 @@ function shRenderRelations() {
   document.getElementById('rel-rows').innerHTML = lines.map(e => '<li>' + shSentence(e) + '.</li>').join('');
 }
 function shRenderLists() {
-  const open = document.querySelector('.btablist [aria-selected="true"]');
-  if (!open || !shPanels.bottom) return;
-  if (open.id === 'text-tab') shRenderText();
-  if (open.id === 'rel-tab') shRenderRelations();
+  if (shListOpen('p-text')) shRenderText();
+  if (shListOpen('p-rel')) shRenderRelations();
 }
 // The page's cross-filters call this after every change (applyFilters).
 function shFiltersChanged() { lRefresh(); shRenderLists(); if (shState.built && lVisible() && filtering()) lFit(); }
@@ -1769,7 +1766,7 @@ document.addEventListener('keydown', event => {
   const in3d = shState.view === '3d' && shRoot.dataset.tab === 'work' && V3.isActive();
   const turn = k => () => (in3d ? V3.key(k) : false);
   const keys = {
-    s: () => shToggle('side'), b: () => shToggle('bottom'), W: () => shToggle('waiting'), f: shFocusMode,
+    s: () => shToggle('side'), W: shOpenWaiting, f: shFocusMode,
     '1': () => shOpenLanes(shState.sel, 'lanes'), '2': () => shOpenLanes(shState.sel, 'force'),
     '3': () => shOpenLanes(shState.sel, '3d'),
     p: turn('p'), m: turn('m'), '[': turn('['), ']': turn(']'),
@@ -1784,6 +1781,9 @@ document.addEventListener('keydown', event => {
 // --- Start ---------------------------------------------------------------
 shApply();
 shViewControls();
+// A link to the waiting list opens its tab; otherwise the rule above.
+shSideTab(/^#(side-)?waiting\b/.test(location.hash) ? 'waiting' : shSideOpening());
 window.shReady = true;
 lEnsure();
+shRenderLists();
 """
