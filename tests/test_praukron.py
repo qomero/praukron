@@ -157,17 +157,23 @@ ADR = """# ADR-001: Do the simple thing
 """
 
 
+def write_lf(path: Path, text: str) -> None:
+    # A chronicle is checked out with LF (.gitattributes); text mode on Windows
+    # would write CRLF instead.
+    path.write_bytes(text.encode("utf-8"))
+
+
 def build_fixture(root: Path, authority: str = layout.AUTHORITY_DIR) -> Path:
     authority = root / authority
     (authority / "ADR").mkdir(parents=True)
-    (authority / "PHASES.md").write_text(PHASES, encoding="utf-8")
-    (authority / "THESIS.md").write_text(THESIS, encoding="utf-8")
-    (authority / "MODULES.md").write_text(MODULES, encoding="utf-8")
-    (authority / "TASKS.md").write_text(TASKS, encoding="utf-8")
-    (authority / "ACCEPTANCE.md").write_text(ACCEPTANCE, encoding="utf-8")
-    (authority / "ADR" / "ADR-001.md").write_text(ADR, encoding="utf-8")
-    (authority / "INTENT.md").write_text("# Intent\n\nNo active intent.\n", encoding="utf-8")
-    (authority / "HANDOFF.md").write_text("# Handoff\n\nNothing in flight.\n", encoding="utf-8")
+    write_lf(authority / "PHASES.md", PHASES)
+    write_lf(authority / "THESIS.md", THESIS)
+    write_lf(authority / "MODULES.md", MODULES)
+    write_lf(authority / "TASKS.md", TASKS)
+    write_lf(authority / "ACCEPTANCE.md", ACCEPTANCE)
+    write_lf(authority / "ADR" / "ADR-001.md", ADR)
+    write_lf(authority / "INTENT.md", "# Intent\n\nNo active intent.\n")
+    write_lf(authority / "HANDOFF.md", "# Handoff\n\nNothing in flight.\n")
     return root
 
 
@@ -182,7 +188,7 @@ class FixtureCase(unittest.TestCase):
         path = self.root / layout.AUTHORITY_DIR / name
         text = path.read_text(encoding="utf-8")
         self.assertIn(old, text)
-        path.write_text(text.replace(old, new, 1), encoding="utf-8")
+        write_lf(path, text.replace(old, new, 1))
         self.project = compiler.load(self.root)
 
     def codes(self) -> set[str]:

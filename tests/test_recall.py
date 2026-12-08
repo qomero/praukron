@@ -6,6 +6,7 @@ import ast
 import importlib.util
 import io
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -331,6 +332,9 @@ def standard(name: str) -> bool:
         else:
             where = Path(origin).resolve()
             roots = {Path(sysconfig.get_paths()[key]).resolve() for key in ("stdlib", "platstdlib")}
+            if os.name == "nt":
+                # Windows keeps the standard library's extension modules in DLLs.
+                roots.add((Path(sys.base_prefix) / "DLLs").resolve())
             found = (any(root in where.parents for root in roots)
                      and "site-packages" not in where.parts and "dist-packages" not in where.parts)
     listed = getattr(sys, "stdlib_module_names", None)

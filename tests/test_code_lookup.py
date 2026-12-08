@@ -221,10 +221,15 @@ class TestCodeToTasks(LookupCase):
             self.assertIn(f"invalid-reference-path: {target}: {message}", err)
 
 
-def _provider(directory: Path, name: str, log: Path) -> None:
+def _provider(directory: Path, name: str, log: Path) -> Path:
     script = directory / name
     script.write_text(f"#!/bin/sh\necho \"$0 $*\" >> '{log}'\necho provider-output\n", encoding="utf-8")
     script.chmod(script.stat().st_mode | stat.S_IEXEC)
+    if os.name == "nt":
+        # Windows finds a command only by an extension listed in PATHEXT.
+        script = directory / f"{name}.cmd"
+        script.write_text(f'@echo %0 %* >> "{log}"\n@echo provider-output\n', encoding="utf-8")
+    return script
 
 
 class TestNoProvider(LookupCase):
@@ -244,8 +249,7 @@ class TestNoProvider(LookupCase):
         bin_dir = Path(tempfile.mkdtemp(prefix="praukron-providers-"))
         self.addCleanup(shutil.rmtree, bin_dir, True)
         log = bin_dir / "calls.log"
-        for name in ("codegraph", "codebase-memory-mcp"):
-            _provider(bin_dir, name, log)
+        scripts = {name: _provider(bin_dir, name, log) for name in ("codegraph", "codebase-memory-mcp")}
         (self.root / ".codegraph").mkdir()
         real_run = subprocess.run
         calls: list = []
@@ -257,7 +261,7 @@ class TestNoProvider(LookupCase):
         path = os.environ.get("PATH", "")
         with mock.patch.dict(os.environ, {"PATH": f"{bin_dir}{os.pathsep}{path}"}), \
                 mock.patch("subprocess.run", recording):
-            self.assertEqual(shutil.which("codegraph"), str(bin_dir / "codegraph"))
+            self.assertEqual(os.path.normcase(shutil.which("codegraph")), os.path.normcase(str(scripts["codegraph"])))
             present = self.outputs()
         empty = Path(tempfile.mkdtemp(prefix="praukron-no-providers-"))
         self.addCleanup(shutil.rmtree, empty, True)

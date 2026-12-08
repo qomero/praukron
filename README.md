@@ -54,8 +54,8 @@ curl -fsSL https://raw.githubusercontent.com/qomero/praukron/main/install.sh | s
 
 Then type `/pkr-init existing` in Claude Code or OpenCode, or
 `$praukron init existing` in Codex. It needs Python 3.9 or newer. Linux and
-macOS are tested automatically on every change; Windows is not yet covered by
-automated tests. [Get started](#get-started) has the details.
+macOS are tested automatically on every change with Python 3.9 to 3.13, and
+Windows with Python 3.13. [Get started](#get-started) has the details.
 
 ## What the core needs
 
@@ -191,8 +191,8 @@ Where Praukron is the weaker choice:
   can go stale as models improve
   ([Anthropic](https://www.anthropic.com/engineering/harness-design-long-running-apps)).
   Praukron's ceremony is one of those assumptions.
-- **Windows is not yet covered by automated tests.** Linux and macOS are
-  tested on every change.
+- **Windows is tested on one Python version.** Linux and macOS are tested
+  on every change with Python 3.9 to 3.13; Windows with Python 3.13 only.
 - **It relies on the agent following the rules.** The installed instructions
   ask the agent to create tasks, record decisions and checkpoint, and the
   write commands check what is written, but nothing forces an agent to call
@@ -250,13 +250,14 @@ the installer says so and `.praukron/praukron` works exactly the same. Pass
 `--no-link` to skip it.
 
 It needs Python 3.9 or newer. Linux and macOS are tested automatically on
-every change; Windows is not yet covered by automated tests. On Windows, run
+every change with Python 3.9 to 3.13, and Windows with Python 3.13. On Windows, run
 the installer from Git Bash; afterwards `praukron` works in Git Bash,
 PowerShell and cmd alike, through a `praukron.cmd` beside each launcher. The
 tool finds a real interpreter under `py`, `python3` or `python`, so the
-Microsoft Store `python3` placeholder does not get in the way. Known on
-Windows: install with the release command above, not from a Git checkout that
-converts line endings.
+Microsoft Store `python3` placeholder does not get in the way. A checkout
+of this repository holds LF line endings on every system; a clone made before
+that was set may still hold CRLF files, so install from the release command
+above or a fresh clone.
 
 <details>
 <summary>Starting a new project, installing from a checkout, or using the GitHub CLI</summary>

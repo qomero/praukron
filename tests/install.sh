@@ -2,6 +2,12 @@
 set -eu
 
 root=$(CDPATH= cd "$(dirname "$0")/.." && pwd)
+# Git Bash copies a link's target unless told to make a real Windows link, and
+# a dangling one cannot be copied: the link checks below need real links.
+case $(uname -s) in
+  MINGW*|MSYS*) export MSYS=winsymlinks:nativestrict ;;
+  CYGWIN*) export CYGWIN=winsymlinks:nativestrict ;;
+esac
 fixture=$(mktemp -d "${TMPDIR:-/tmp}/praukron-install.XXXXXX")
 # A directory with no Praukron above it, for checking what happens outside a
 # project. It cannot live under the fixture, which is itself an installation.
@@ -524,11 +530,14 @@ test -x "$plain/.praukron/praukron"
 # The command goes on PATH, in a directory that already exists and is already
 # on it. Nothing is created, and no shell configuration is touched.
 machine="$fixture/machine"
-mkdir -p "$machine/.local/bin" "$machine/project/nested/deeper"
+mkdir -p "$machine/.local/bin" "$machine/fake" "$machine/project/nested/deeper"
 printf 'KEEP\n' > "$machine/.zshrc"
+# The machine is not Windows, whatever runs this suite.
+printf '#!/bin/sh\necho Linux\n' > "$machine/fake/uname"
+chmod +x "$machine/fake/uname"
 (
   export HOME="$machine"
-  export PATH="$machine/.local/bin:/usr/bin:/bin"
+  export PATH="$machine/fake:$machine/.local/bin:/usr/bin:/bin"
   "$root/install.sh" "$machine/project" > "$machine/output"
 )
 grep -Fq 'The command is `praukron`' "$machine/output"
@@ -545,7 +554,8 @@ test ! -e "$machine/.local/bin/praukron.cmd"
   cd "$machine/project/nested/deeper" && praukron validate
 ) | grep -Fq 'consistent'
 # And it runs that project's own runtime, not a global copy.
-printf 'echo PROJECT-COPY\n' > "$machine/project/.praukron/praukron"
+# With a #! line: Git Bash reads a file as executable only by its content.
+printf '#!/bin/sh\necho PROJECT-COPY\n' > "$machine/project/.praukron/praukron"
 chmod +x "$machine/project/.praukron/praukron"
 (
   export PATH="$machine/.local/bin:$PATH"

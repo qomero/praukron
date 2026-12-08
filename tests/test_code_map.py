@@ -171,7 +171,7 @@ class MapCase(unittest.TestCase):
         self.root = build_fixture(self.dir / "shop")
         for path, text in SOURCES.items():
             (self.root / path).parent.mkdir(parents=True, exist_ok=True)
-            (self.root / path).write_text(text, encoding="utf-8")
+            (self.root / path).write_bytes(text.encode("utf-8"))  # as indexed, no CR on Windows
         authority = self.root / layout.AUTHORITY_DIR
         (authority / "CODE.md").write_text(CODE, encoding="utf-8")
         tasks = authority / "TASKS.md"
@@ -300,7 +300,7 @@ class TestParentlessMembers(MapCase):
         super().setUp()
         for path, text in PARENTLESS_SOURCES.items():
             (self.root / path).parent.mkdir(parents=True, exist_ok=True)
-            (self.root / path).write_text(text, encoding="utf-8")
+            (self.root / path).write_bytes(text.encode("utf-8"))  # as indexed, no CR on Windows
         con = sqlite3.connect(str(self.db))
         for file_id, path, language in PARENTLESS_FILES:
             size = len(PARENTLESS_SOURCES[path].encode("utf-8"))

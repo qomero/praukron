@@ -25,6 +25,10 @@ jobs:
         include:
           - os: ubuntu-24.04
             python: "3.9"
+          # One Windows job, with Git for Windows' default configuration
+          # (core.autocrlf true); .gitattributes keeps the checkout LF.
+          - os: windows-latest
+            python: "3.13"
     steps:
       - uses: actions/checkout@v4
         with:
@@ -51,6 +55,7 @@ jobs:
           echo "${line}" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Installer suite
+        shell: bash
         run: sh tests/install.sh
 
   runtime-boundary:
