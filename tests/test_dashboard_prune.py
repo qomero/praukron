@@ -55,7 +55,7 @@ class TestWork(ShellCase):
         # lanes do not.
         self.assertIn('<section class="lanes" id="lanes"', work)
         self.assertIn('class="work-board"', work)
-        self.assertIn('id="work-view-critical"', work)
+        self.assertIn('<section id="work-critical"><h2>Critical path</h2>', work)
         self.assertIn('<ol class="chain">', work)
         for diagram, label in (("critical-path.mmd", "Critical path"), ("phases.mmd", "Phases"),
                                ("gates.mmd", "Gates"), ("gantt.mmd", "Calendar Gantt")):
@@ -64,8 +64,14 @@ class TestWork(ShellCase):
         self.assertEqual(re.findall(r'data-diagram="([^"]+)"', work),
                          ["critical-path.mmd", "phases.mmd", "gates.mmd", "gantt.mmd"])
         self.assertEqual(work.count('class="diagram-source"'), 4)
-        self.assertIn('<a id="work-tab-graph" href="#work-view-graph" data-work-view="work-view-graph"'
-                      ' aria-controls="work-view-graph">Views</a>', work)
+        # The kinds of map are a switch inside the Map subtab, not a second row of tabs.
+        self.assertIn('<a id="tab-work-map" href="#v-work-map" data-subview="v-work-map"'
+                      ' aria-controls="v-work-map">Map</a>', work)
+        map_view = work.split('id="v-work-map"', 1)[1].split('<section class="subview', 1)[0]
+        self.assertIn('<div class="viewswitch diagram-switch" role="group" aria-label="Kind of map">', map_view)
+        self.assertEqual(re.findall(r'data-diagram="([^"]+)"', map_view),
+                         ["critical-path.mmd", "phases.mmd", "gates.mmd", "gantt.mmd"])
+        self.assertNotIn('role="tablist" aria-label="Diagram views"', page)
         self.assertIn('<h2>Phases</h2><div class="phases">', work)
         self.assertIn("<h2>Schedule</h2>", work)
         # The embedded sources carry only the views that remain.

@@ -447,7 +447,7 @@ _VI.update({
     'DELEGATE_VERIFIED, not verified by you in person.': 'DELEGATE_VERIFIED, không phải bạn trực tiếp xác minh.',
     'login': 'đăng nhập', 'Failed to fetch': 'Không kết nối được. Hãy mở lại liên kết từ máy chủ đang chạy.',
 })
-# The dashboard shell (T-DASH-SHELL-01): waiting strip, lanes, panels and keys.
+# The dashboard shell (T-DASH-SHELL-01, T-DASH-SHELL-02): the right panel, subtabs, lanes and keys.
 _VI.update({
     '{now} can be answered now · {upcoming} upcoming': '{now} mục trả lời được ngay · {upcoming} mục sắp tới',
     '{count} entries, newest first.': '{count} mục, mới nhất trước.',
@@ -476,11 +476,12 @@ _VI.update({
     'Phase exit:': 'Lối ra giai đoạn:', 'Since': 'Từ', 'Since: not recorded': 'Từ: chưa ghi',
     'first journal mention': 'lần đầu nhắc trong nhật ký', 'date recorded': 'ngày đã ghi',
     'Show only these and what they block': 'Chỉ hiện các mục này và những gì chúng chặn',
-    'Hide strip': 'Ẩn dải', 'Show the strip': 'Hiện dải', 'Hide panel': 'Ẩn khung', 'Show the panel': 'Hiện khung',
-    'Hide the waiting strip (Shift+W)': 'Ẩn dải đang chờ (Shift+W)',
-    'Show the waiting strip (Shift+W)': 'Hiện dải đang chờ (Shift+W)',
+    'Hide panel': 'Ẩn khung', 'Show the panel': 'Hiện khung',
     'Hide the side panel (s)': 'Ẩn khung bên (s)', 'Show the side panel (s)': 'Hiện khung bên (s)',
-    'Hide the bottom panel (b)': 'Ẩn khung dưới (b)', 'Show the bottom panel (b)': 'Hiện khung dưới (b)',
+    'Right panel': 'Khung bên phải',
+    'Map': 'Bản đồ', 'List': 'Danh sách', 'Operations': 'Vận hành', 'Agent permissions': 'Quyền hạn của agent',
+    'Work views': 'Các dạng xem Công việc', 'Review views': 'Các dạng xem Duyệt', 'Audit views': 'Các dạng xem Kiểm tra',
+    'Kind of map': 'Loại bản đồ',
     'Nothing recorded waits for you.': 'Không có mục đã ghi nào đang chờ bạn.',
     'Everything recorded that needs the owner. Select a row for its record.':
         'Mọi mục đã ghi cần chủ dự án. Chọn một hàng để xem bản ghi.',
@@ -497,8 +498,8 @@ _VI.update({
     'DELEGATE_VERIFIED, shown apart from HUMAN_VERIFIED.': 'DELEGATE_VERIFIED, hiển thị tách khỏi HUMAN_VERIFIED.',
     'delegate': 'người được ủy quyền', 'on the authority of': 'thay mặt',
     'Review queue': 'Hàng đợi duyệt', 'Agent grants': 'Quyền của agent', 'Text view': 'Dạng văn bản',
-    'Relations': 'Quan hệ', 'Lists': 'Danh sách',
-    'Resize the bottom panel': 'Đổi cỡ khung dưới', 'Resize the side panel': 'Đổi cỡ khung bên',
+    'Relations': 'Quan hệ',
+    'Resize the side panel': 'Đổi cỡ khung bên',
     'Keep hidden on select': 'Giữ ẩn khi chọn', 'Details': 'Chi tiết', 'Nothing selected': 'Chưa chọn gì',
     'Select a node, a waiting item or a row. Its record shows here.':
         'Chọn một nút, một mục đang chờ hoặc một hàng. Bản ghi của nó hiện ở đây.',
@@ -510,8 +511,8 @@ _VI.update({
     'Lanes': 'Làn', 'Lanes graph': 'Đồ thị làn', 'Governs lines': 'Đường chi phối', 'Whole chain': 'Cả chuỗi',
     'Fit all': 'Vừa khung tất cả', 'Fit the whole graph (0)': 'Thu cả đồ thị vào khung (0)',
     'Current phase': 'Giai đoạn hiện tại', 'Legend': 'Chú giải',
-    'Arrow keys move the selection: left to a dependency, right to what it unblocks, up and down within its module. Enter opens the record. Escape clears it. The text view in the bottom panel lists the same content.':
-        'Phím mũi tên di chuyển lựa chọn: trái đến một phụ thuộc, phải đến việc nó mở khóa, lên và xuống trong cùng module. Enter mở bản ghi. Escape bỏ chọn. Dạng văn bản ở khung dưới liệt kê cùng nội dung.',
+    'Arrow keys move the selection: left to a dependency, right to what it unblocks, up and down within its module. Enter opens the record. Escape clears it. The text view in Audit, under Records, lists the same content.':
+        'Phím mũi tên di chuyển lựa chọn: trái đến một phụ thuộc, phải đến việc nó mở khóa, lên và xuống trong cùng module. Enter mở bản ghi. Escape bỏ chọn. Dạng văn bản trong Kiểm tra, mục Bản ghi, liệt kê cùng nội dung.',
     'Done: filled circle': 'Xong: hình tròn đặc', 'To do: ring': 'Cần làm: vòng tròn',
     'In progress: ring with a dot': 'Đang làm: vòng tròn có chấm', 'Ready: thick ring': 'Sẵn sàng: vòng tròn dày',
     'Blocked: cross': 'Bị chặn: dấu chéo', 'Withdrawn by a decision: faint dashed ring': 'Đã rút lại theo một quyết định: vòng nét đứt mờ',
@@ -522,16 +523,16 @@ _VI.update({
     'H or D beside a task: HUMAN_VERIFIED or DELEGATE_VERIFIED':
         'H hoặc D cạnh công việc: HUMAN_VERIFIED hoặc DELEGATE_VERIFIED',
     'Keys': 'Phím tắt', 'Focus': 'Tập trung', 'Show panels': 'Hiện các khung', 'Search': 'Tìm kiếm',
-    'Hide every panel so the graph fills the screen, or bring them back (f)':
-        'Ẩn mọi khung để đồ thị chiếm màn hình, hoặc hiện lại (f)',
+    'Hide the right panel so the page fills the screen, or bring it back (f)':
+        'Ẩn khung bên phải để trang chiếm màn hình, hoặc hiện lại (f)',
     'Work: the lanes view': 'Công việc: dạng làn',
     'To a dependency, or to what the task unblocks': 'Đến một phụ thuộc, hoặc đến việc nó mở khóa',
     'Previous or next in the same module': 'Mục trước hoặc sau trong cùng module',
-    'Open the record in the side panel': 'Mở bản ghi trong khung bên', 'Clear the selection': 'Bỏ chọn',
-    'Hide or show the side panel': 'Ẩn hoặc hiện khung bên', 'Hide or show the bottom panel': 'Ẩn hoặc hiện khung dưới',
-    'Hide or show the waiting strip; its count stays on the handle':
-        'Ẩn hoặc hiện dải đang chờ; số mục vẫn hiện trên tay nắm',
-    'Focus: hide every panel; press again to bring them back': 'Tập trung: ẩn mọi khung; nhấn lần nữa để hiện lại',
+    'Open the record in the Details tab': 'Mở bản ghi trong thẻ Chi tiết', 'Clear the selection': 'Bỏ chọn',
+    'Hide or show the right panel; its waiting count stays on the handle':
+        'Ẩn hoặc hiện khung bên phải; số mục đang chờ vẫn hiện trên tay nắm',
+    'Open the Waiting for you tab of the right panel': 'Mở thẻ Đang chờ bạn của khung bên phải',
+    'Focus: hide the right panel; press again to bring it back': 'Tập trung: ẩn khung bên phải; nhấn lần nữa để hiện lại',
     'Next item waiting for you': 'Mục kế tiếp đang chờ bạn', 'Zoom in, out, fit': 'Phóng to, thu nhỏ, vừa khung',
     'This list': 'Danh sách này',
     'Keys work outside text fields. Panel visibility, sizes, the workspace and the view are remembered in this browser; without storage the page starts with its defaults.':
@@ -573,14 +574,12 @@ _VI.update({
     # Written by the page's script.
     'Show in the graph': 'Hiện trên đồ thị', 'Open the full record': 'Mở toàn bộ bản ghi', 'Selected': 'Đã chọn',
     'Selection cleared.': 'Đã bỏ chọn.', 'Panels back.': 'Các khung đã hiện lại.',
-    'Waiting strip shown.': 'Đã hiện dải đang chờ.', 'Side panel shown.': 'Đã hiện khung bên.',
-    'Bottom panel shown.': 'Đã hiện khung dưới.', 'Side panel hidden.': 'Đã ẩn khung bên.',
-    'Bottom panel hidden.': 'Đã ẩn khung dưới.',
-    'Waiting strip hidden. Its count stays on the handle.': 'Đã ẩn dải đang chờ. Số mục vẫn hiện trên tay nắm.',
-    'Focus: every panel is hidden. The waiting count stays on its handle. Press f to bring the panels back.':
-        'Tập trung: mọi khung đã ẩn. Số mục đang chờ vẫn hiện trên tay nắm. Nhấn f để hiện lại các khung.',
-    'The side panel stays hidden when you select.': 'Khung bên vẫn ẩn khi bạn chọn.',
-    'Selecting shows the side panel.': 'Khi chọn, khung bên sẽ hiện.',
+    'Right panel shown.': 'Đã hiện khung bên phải.',
+    'Right panel hidden. Its waiting count stays on the handle.': 'Đã ẩn khung bên phải. Số mục đang chờ vẫn hiện trên tay nắm.',
+    'Focus: the right panel is hidden. The waiting count stays on its handle. Press f to bring it back.':
+        'Tập trung: khung bên phải đã ẩn. Số mục đang chờ vẫn hiện trên tay nắm. Nhấn f để hiện lại.',
+    'The right panel stays hidden when you select.': 'Khung bên phải vẫn ẩn khi bạn chọn.',
+    'Selecting shows the right panel.': 'Khi chọn, khung bên phải sẽ hiện.',
     'Waits on:': 'Chờ:', 'Waits on nothing: it can be answered now.': 'Không chờ gì: có thể trả lời ngay.',
     'Lineage': 'Dòng dõi', 'Governs': 'Chi phối', 'Relied on by': 'Được dựa vào bởi', 'Basis': 'Cơ sở',
     'Decision': 'Quyết định', 'No delegated response names a grant.': 'Không phản hồi ủy quyền nào nêu tên một quyền.',

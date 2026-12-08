@@ -1912,31 +1912,49 @@ most of a write's time. Run `praukron dashboard` when you want the static
 page, or `praukron dashboard --serve`, which renders a current page on every
 load. `praukron dashboard --open` opens it in a browser.
 
-The page is one shell: a header with search, a **Waiting for you** strip, a side
-panel and a bottom panel around four workspaces. The strip lists what needs you,
-split into what you can answer now and what is upcoming, with what each item
-blocks; kinds a project does not record (pending decisions, requests for
-delegation, escalations) are named as not recorded, never counted as zero, and
-a task a `verify` grant lets a delegate settle is left out; the side panel shows
-whatever you select; `s`, `b`, `Shift+W` and `f` hide and show the panels. The
-page is a derived view and never authority. **Home** opens with the phase, root
-blocker and next human action. The page opens on Work unless the address or your
-last visit names another workspace. **Work** opens on the lanes, phases as
-columns and modules as bands; `2` switches to the force view, which clusters
-tasks by module to analyse relations, and `1` back. `3` opens the 3D view, an
-immersive view to explore the project in space, turning slowly on two axes by
-default (`p` pauses, `m` turns on one axis, `[` and `]` change the speed; drawn
-still with reduced motion). The three views draw the dependency graph; below
-them Work keeps the state board, the full task registry, phases, the critical
-path, the Views tab (critical path, phases, gates and calendar Gantt, each with
-its Mermaid source) and filters. A view of the code or of architecture layers
-is not built; `praukron engine map` and `engine impact` answer as text.
+The page is one shell: a header with search, four tabs (Home, Work, Review
+and Audit), and one right panel with two tabs. **Waiting for you** lists what
+needs you, split into what you can answer now and what is upcoming, with what
+each item blocks and a filter to show only these and what they block; kinds a
+project does not record (pending decisions, requests for delegation,
+escalations) are named as not recorded, never counted as zero, and a task a
+`verify` grant lets a delegate settle is left out. **Details** shows whatever
+you select. The panel opens on Waiting for you when something waits and
+nothing is selected; selecting an item switches it to Details, and you can
+switch back at any time. `s` hides and shows the panel (its handle keeps the
+waiting count), `Shift+W` opens its Waiting tab, and `f` hides it to give the
+page the whole window. The page is a derived view and never authority.
+
+Navigation has two levels: the four tabs, and one row of subtabs under each
+tab that holds more than one view. Home has one view and no subtabs. Work has
+**Map**, **List** and **Breakdown**; Review has **Now**, **Upcoming**,
+**Assumptions** and **Agent permissions**; Audit has **Evidence**,
+**Decisions**, **Records**, **Operations** and **Journal**. Every section is in
+exactly one tab and subtab, and a link into the page from before this layout
+(a tab, a view or a record) still lands on the same content. Nothing scrolls
+sideways at common window widths, in English or in Vietnamese.
+
+**Home** opens with the next human action, then the current phase with its
+gate, root blocker and work in progress, then the project figures, in one
+column. The page opens on Work unless the address or your last visit names
+another tab. **Work › Map** opens on the lanes, phases as columns and modules
+as bands, at a scale where node labels are readable; Fit all shows the whole
+graph. `2` switches to the force view, which clusters tasks by module to
+analyse relations, and `1` back. `3` opens the 3D view, an immersive view to
+explore the project in space, turning slowly on two axes by default (`p`
+pauses, `m` turns on one axis, `[` and `]` change the speed; drawn still with
+reduced motion). Below the graph a switch picks a diagram: critical path,
+phases, gates or calendar Gantt, each with its Mermaid source. **Work › List**
+holds the state board, root blockers, the next gate, the critical path and the
+full task registry; **Work › Breakdown** holds the phases, the product
+hierarchy and the execution breakdown. A view of the code or of architecture
+layers is not built; `praukron engine map` and `engine impact` answer as text.
 **Review** separates current owner decisions from
 future obligations, assumptions and answered items. **Audit** preserves acceptance
 evidence, governance, operations, ADRs and history. Search everything (Ctrl/Cmd+K
 or `/`) finds records across all four. See [Dashboard Mission Control](dashboard-ux.md)
 for classification rules and the reproducible usability evaluation.
-The URL hash names the workspace (`#work`), so a shared link opens the same view. The
+The URL hash names the tab or subtab (`#work`, `#v-audit-records`), so a shared link opens the same view. The
 Light / Dark control remembers your choice in the browser; until you choose,
 the page follows your system setting. None of this is project state: the page
 still writes nothing.

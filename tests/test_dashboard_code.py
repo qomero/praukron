@@ -287,7 +287,7 @@ class TestArtifactView(CodeDashboardCase):
     def test_every_reference_links_to_its_artifact_inside_audit(self) -> None:
         page = self.page()
         audit = page[page.index('id="panel-audit"'):]
-        self.assertIn('<details class="group" id="code-artifacts">', audit)
+        self.assertIn('<section id="code-artifacts"><h2>Code artifacts</h2>', audit)
         anchors = set(re.findall(r'<article class="artifact" id="(artifact-\d+)">', page))
         links = set(re.findall(r'href="#(artifact-\d+)" data-artifact>', page))
         self.assertTrue(links)

@@ -82,7 +82,10 @@ a { color: var(--accent); text-underline-offset: 3px; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0);
       white-space: nowrap; }
-main { max-width: 1600px; margin: 0 auto; padding: 20px 20px 96px; }
+/* A long word or path with no break point (a file path in a heading) breaks
+   at the edge instead of widening the main area; a table's own wrapper
+   scrolls it, so no table widens the page either. */
+main { max-width: 1600px; margin: 0 auto; padding: 20px 20px 96px; overflow-wrap: break-word; }
 .layout { display: block; }
 .content { min-width: 0; }
 header.top { display: flex; gap: 12px 16px; align-items: center; justify-content: space-between;
@@ -258,6 +261,7 @@ details.more-rows > summary::-webkit-details-marker { display: none; }
 .tablewrap { overflow: auto; border: 1px solid var(--line); border-radius: var(--radius);
              background: var(--panel); box-shadow: var(--shadow); }
 .tablewrap.tall { max-height: 70vh; }
+.table-scroll { overflow-x: auto; max-width: 100%; }
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
 th { text-align: left; color: var(--muted); font-weight: 600; font-size: 12px;
      padding: 8px 10px; border-bottom: 1px solid var(--line); background: var(--panel-raised);
@@ -653,27 +657,16 @@ document.addEventListener('click', event => {
 });
 
 // Native drawings and their sources are already in the document.
+// The kind of map is a switch inside the Map subtab, not a row of tabs.
 const diagramTabs = [...document.querySelectorAll('[data-diagram]')];
 function selectDiagram(button) {
   diagramTabs.forEach(tab => {
     const selected = tab === button;
-    tab.setAttribute('aria-selected', String(selected));
-    tab.tabIndex = selected ? 0 : -1;
+    tab.setAttribute('aria-pressed', String(selected));
     document.getElementById(tab.getAttribute('aria-controls')).classList.toggle('is-selected', selected);
   });
 }
-diagramTabs.forEach((button, index) => {
-  button.addEventListener('click', () => selectDiagram(button));
-  button.addEventListener('keydown', event => {
-    const next = event.key === 'ArrowRight' ? (index + 1) % diagramTabs.length :
-      event.key === 'ArrowLeft' ? (index + diagramTabs.length - 1) % diagramTabs.length :
-      event.key === 'Home' ? 0 : event.key === 'End' ? diagramTabs.length - 1 : null;
-    if (next === null) return;
-    event.preventDefault();
-    selectDiagram(diagramTabs[next]);
-    diagramTabs[next].focus();
-  });
-});
+diagramTabs.forEach(button => button.addEventListener('click', () => selectDiagram(button)));
 
 // --- Cross-filtering ---------------------------------------------------
 // Selecting a chart segment narrows every chart, table, figure and the Needs
@@ -880,10 +873,14 @@ function clearFilters() {
   keepFocus();
 }
 
+// The place a reader is at: the open tab, or its open subtab.
+function currentPlace() {
+  const name = document.documentElement.dataset.tab || 'home';
+  const view = document.querySelector('#panel-' + name + ' .subview.is-selected');
+  return view ? view.id : name;
+}
 function writeHash() {
-  let name = document.documentElement.dataset.tab || 'home';
-  const inspection = document.querySelector('.work-view.is-selected');
-  if (name === 'work' && inspection) name = inspection.id;
+  const name = currentPlace();
   if (location.hash !== '#' + hashFor(name)) history.replaceState(null, '', '#' + hashFor(name));
 }
 
@@ -927,14 +924,42 @@ readFilters(location.hash.slice(1).split('?')[1]);
 // touches authority.
 
 const TOP = ['home', 'work', 'review', 'audit'];
-const LEGACY = { overview: 'home', assumptions: 'review', execution: 'work', graph: 'work',
-                 operations: 'audit', governance: 'audit', decisions: 'audit', tasks: 'work' };
+// Names a link used before the tabs had subtabs, and where each lands now.
+// The anchors of moved sections (panel-tasks, panel-graph, p-text, ...) are
+// kept on the sections themselves, so they need no entry here.
+const LEGACY = { overview: 'home', assumptions: 'v-review-assumptions', execution: 'work', graph: 'panel-graph',
+                 operations: 'panel-operations', governance: 'panel-governance', decisions: 'panel-decisions',
+                 tasks: 'panel-tasks' };
+const MOVED = { 'work-view-critical': 'work-critical', 'work-view-phases': 'work-phases',
+                'work-view-registry': 'panel-tasks', 'work-view-graph': 'panel-graph',
+                'work-view-breakdown': 'work-breakdown', waiting: 'side-waiting' };
 const topTabs = [...document.querySelectorAll('.toptabs [role="tab"]')];
 
+// A place is a tab, a subtab, or a name the redirect tables know: opening it
+// keeps the filters. Anything else is a record, revealed on its own.
+function placeName(name) {
+  const bare = name.replace(/^panel-/, '');
+  return TOP.includes(bare) || bare in LEGACY ? bare : name;
+}
+function placeTarget(name) {
+  name = placeName(name);
+  const goal = MOVED[name] || LEGACY[name] || name;
+  return TOP.includes(goal) ? null : document.getElementById(goal);
+}
+function isPlace(name) {
+  name = placeName(name);
+  if (TOP.includes(name) || name in LEGACY || name in MOVED) return true;
+  const target = document.getElementById(name);
+  return Boolean(target && target.classList.contains('subview'));
+}
+
 function selectTab(name, { focus = false, record = true } = {}) {
-  name = name.replace(/^panel-/, '');
-  const old = name;
-  name = LEGACY[name] || name;
+  name = placeName(name);
+  const goal = MOVED[name] || LEGACY[name] || name;
+  const target = placeTarget(name);
+  const panel = target && target.closest('.panel');
+  if (panel) name = panel.id.replace('panel-', '');
+  else name = goal;
   if (!TOP.includes(name)) name = 'home';
   document.documentElement.dataset.tab = name;
   topTabs.forEach(tab => {
@@ -943,13 +968,15 @@ function selectTab(name, { focus = false, record = true } = {}) {
     tab.tabIndex = on ? 0 : -1;
     if (on && focus) tab.focus();
   });
-  if (record && location.hash !== '#' + hashFor(name)) history.replaceState(null, '', '#' + hashFor(name));
+  const view = target && target.closest('.subview');
+  if (view) selectSubview(view.id);
+  if (record && location.hash !== '#' + hashFor(currentPlace())) history.replaceState(null, '', '#' + hashFor(currentPlace()));
   if (record) { window.scrollTo(0, 0); document.getElementById('main').scrollTop = 0; }
   if (record && window.shReady) shRemember('tab', name);
-  const legacy = document.getElementById('panel-' + old);
-  if (legacy && legacy.tagName === 'DETAILS') legacy.open = true;
-  if (old === 'tasks' || old === 'graph') selectWorkView('work-view-' + (old === 'tasks' ? 'registry' : 'graph'));
+  if (target && target.tagName === 'DETAILS') target.open = true;
   if (name === 'home') positionHomeTimeline();
+  if (window.shReady) shRenderLists();
+  return target;
 }
 
 topTabs.forEach(tab => tab.addEventListener('click', () => selectTab(tab.dataset.tab)));
@@ -965,21 +992,22 @@ document.querySelector('.toptabs').addEventListener('keydown', event => {
   event.preventDefault();
   selectTab(ordered[next].dataset.tab, { focus: true });
 });
+// Opening a place: its tab and subtab, the filters it carries, and, for a
+// section that moved into a subtab, the section itself.
+function goPlace(name, query) {
+  readFilters(query);
+  applyFilters({ record: false });
+  const target = selectTab(name, { record: false });
+  if (target && target.closest('.side-pane')) return reveal(target);
+  if (target && !target.classList.contains('subview') && !target.classList.contains('panel')) target.scrollIntoView({ block: 'start' });
+}
 addEventListener('hashchange', () => {
-  // A link to a card (#assumption-A-1, #needs-you) moves to it without
-  // switching tabs; only a tab name selects a tab.
-  const [name, query] = location.hash.slice(1).replace(/^panel-/, '').split('?');
-  if (TOP.includes(name) || LEGACY[name]) {
-    readFilters(query);
-    applyFilters({ record: false });
-    return selectTab(name, { record: false });
-  }
+  // A link to a card (#assumption-A-1, #needs-you) moves to it; a place
+  // (a tab, a subtab, or an old name of one) selects it with its filters.
+  const [name, query] = location.hash.slice(1).split('?');
+  if (isPlace(name)) return goPlace(name, query);
   const target = document.getElementById(decodeURIComponent(name));
   if (!target) return;
-  if (target.classList.contains('work-view')) {
-    readFilters(query);
-    applyFilters({ record: false });
-  }
   reveal(target);
   // The anchor has done its work; the address goes back to tab and filters,
   // so a reload or a shared link keeps what the reader is looking at.
@@ -987,15 +1015,15 @@ addEventListener('hashchange', () => {
 });
 selectTab(location.hash.slice(1).split('?')[0] || document.documentElement.dataset.tab || 'home', { record: false });
 
-// A link to a tab switches to it and keeps the active filters; following the
-// bare href would replace the hash and drop them.
+// A link to a tab or a subtab switches to it and keeps the active filters;
+// following the bare href would replace the hash and drop them.
 document.addEventListener('click', event => {
-  const link = event.target.closest('a[href^="#"]:not([data-focus])');
-  const name = link && link.getAttribute('href').slice(1).replace(/^panel-/, '');
-  if (!name || !(TOP.includes(name) || LEGACY[name])) return;
+  const link = event.target.closest('a[href^="#"]:not([data-focus]):not([data-subview])');
+  const name = link && link.getAttribute('href').slice(1);
+  if (!name || !isPlace(name)) return;
   event.preventDefault();
-  selectTab(name);
-  document.getElementById('panel-' + (LEGACY[name] || name)).focus();
+  const target = selectTab(name);
+  (target && !target.closest('.side-pane') ? target : document.getElementById('panel-' + document.documentElement.dataset.tab)).focus();
 });
 
 // --- Theme -------------------------------------------------------------
@@ -1289,6 +1317,31 @@ def _domain_pill(domain: str) -> str:
 TOP_TABS = (
     ("home", "Home"), ("work", "Work"), ("review", "Review"), ("audit", "Audit"),
 )
+# The second level: one row of subtabs under each top tab that holds more than
+# one view. Home holds one view and has none.
+SUBTABS = {
+    "work": (("map", "Map"), ("list", "List"), ("breakdown", "Breakdown")),
+    "review": (("now", "Now"), ("upcoming", "Upcoming"), ("assumptions", "Assumptions"),
+               ("permissions", "Agent permissions")),
+    "audit": (("evidence", "Evidence"), ("decisions", "Decisions"), ("records", "Records"),
+              ("operations", "Operations"), ("journal", "Journal")),
+}
+SUBTAB_LABELS = {"work": "Work views", "review": "Review views", "audit": "Audit views"}
+
+
+def subviews(tab: str, bodies: dict[str, str]) -> str:
+    """One row of subtabs and the views they open. Without script the subtabs
+    are links and every view shows, one after another."""
+    names = SUBTABS[tab]
+    links = "".join(
+        f'<a id="tab-{tab}-{name}" href="#v-{tab}-{name}" data-subview="v-{tab}-{name}"'
+        f' aria-controls="v-{tab}-{name}">{label}</a>' for name, label in names)
+    views = "".join(
+        f'<section class="subview{" is-selected" if i == 0 else ""}" id="v-{tab}-{name}" tabindex="0"'
+        f' aria-labelledby="tab-{tab}-{name}">{bodies.get(name, "")}</section>'
+        for i, (name, _) in enumerate(names))
+    return f'<nav class="subtabs" aria-label="{SUBTAB_LABELS[tab]}">{links}</nav>' + views
+
 
 def _progress_chart(title: str, rows: list[tuple[str, int, int]]) -> str:
     """Labelled bars and their exact counts share one readable table."""
@@ -1456,7 +1509,7 @@ _MISSION_STYLE = """
 .timeline-step.current a { border-color: var(--accent); background: var(--panel); color: var(--accent); }
 .timeline-step.current strong { color: var(--accent); }
 .phase { scroll-margin-top: 80px; }
-.home-layout { display: grid; grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); grid-template-areas: "phase action" "phase figures"; grid-template-rows: auto 1fr; gap: 20px 24px; align-items: start; }
+.home-layout { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "action" "phase" "figures"; gap: 20px; align-items: start; }
 .home-layout > * { min-width: 0; overflow-wrap: anywhere; }
 .phase-overview { grid-area: phase; padding: 28px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
 .phase-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 24px; }
@@ -1475,7 +1528,7 @@ _MISSION_STYLE = """
 .phase-context .work-list { margin: 0; }
 .phase-context .work-list > li { border: 0; padding: 4px 0; }
 .home-figures { grid-area: figures; padding: 4px 4px 0; }
-.home-figures dl { display: grid; grid-template-columns: 1fr auto; gap: 12px 16px; margin: 0; }
+.home-figures dl { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px 16px; margin: 0; max-width: 640px; }
 .home-figures dt { color: var(--muted); }
 .home-figures dd { margin: 0; text-align: right; }
 .home-figures dd span { display: block; font-size: 12px; color: var(--muted); }
@@ -1561,20 +1614,21 @@ html.js .work-scope { display: flex; }
 .work-context > section { min-width: 0; overflow-wrap: anywhere; }
 .work-context h2 { margin: 0 0 12px; font-size: 18px; }
 .work-context .root-list, .work-context .work-list { margin: 12px 0; }
-.work-views { min-width: 0; }
-.work-tabs { display: flex; overflow-x: auto; gap: 8px; border-bottom: 1px solid var(--line-strong); padding: 4px 4px 0; scrollbar-color: var(--line-strong) var(--bg); }
-.work-tabs a { flex: none; display: inline-flex; align-items: center; min-height: 44px; padding: 8px 12px; border-bottom: 3px solid transparent; color: var(--muted); text-decoration: none; font-weight: 600; }
-.work-tabs a:hover { color: var(--ink); background: var(--panel-raised); }
-.work-tabs [aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); }
-.work-view { min-width: 0; padding: 20px 4px; }
-.work-view > h2:first-child { margin-top: 0; }
-html.js .work-view:not(.is-selected) { display: none; }
+/* Subtabs: one row under a top tab. The row wraps rather than scrolls, so
+   no label is cut off when the labels are long (Vietnamese). */
+.subtabs { display: flex; flex-wrap: wrap; gap: 0 8px; border-bottom: 1px solid var(--line-strong); padding: 4px 0 0; margin-top: 8px; }
+.subtabs a { flex: none; display: inline-flex; align-items: center; min-height: 40px; padding: 6px 12px; border-bottom: 3px solid transparent; color: var(--muted); text-decoration: none; font-weight: 600; white-space: nowrap; }
+.subtabs a:hover { color: var(--ink); background: var(--panel-raised); }
+.subtabs [aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); }
+.subview { min-width: 0; padding: 16px 0; }
+.subview > h2:first-child, .subview > section:first-child > h2:first-child { margin-top: 0; }
+html.js .subview:not(.is-selected) { display: none; }
 .work-scope button, #search-open, #search-close { min-height: 44px; padding: 8px 14px; border: 1px solid var(--line-strong); border-radius: var(--radius-s); background: var(--panel); cursor: pointer; }
 .work-scope button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 .scope-hidden { display: none; }
-.diagram-tabs { display: none; }
-html.js .diagram-tabs { display: flex; }
-.diagram-tabs button { min-height: 44px; }
+.diagram-switch { display: none; flex-wrap: wrap; }
+html.js .diagram-switch { display: inline-flex; }
+.diagram-switch .edge-btn { min-height: 36px; }
 html.js .native-view:not(.is-selected) { display: none; }
 .native-view { min-width: 0; max-width: 100%; }
 .native-drawing, .diagram-source pre { overflow: auto; max-width: 100%; max-height: 560px; }
@@ -1674,15 +1728,17 @@ function positionHomeTimeline() {
   strip.scrollLeft += step.left - bounds.left - (strip.clientWidth - step.width) / 2;
 }
 function reveal(target) {
-  const inspection = target.classList.contains('work-view') || ['panel-tasks', 'panel-graph'].includes(target.id);
+  // A subtab or a section that holds a view keeps the filters; a record clears them.
+  const inspection = target.classList.contains('subview') || ['panel-tasks', 'panel-graph'].includes(target.id);
   if (!inspection) clearFilters();
   if (target.closest('[data-work-task]')) workScope(true);
   target.hidden = false;
   target.classList.remove('scope-hidden');
   for (let node = target; node; node = node.parentElement) {
     if (node.tagName === 'DETAILS') node.open = true;
-    if (node.classList.contains('work-view')) selectWorkView(node.id);
+    if (node.classList.contains('subview')) selectSubview(node.id);
     if (node.classList.contains('native-view')) document.querySelector('[aria-controls="' + node.id + '"]').click();
+    if (node.classList.contains('side-pane') && window.shReady) { shSet('side', true, true); shSideTab(node.dataset.pane); }
     if (node.classList.contains('panel')) selectTab(node.id.replace('panel-', ''), {record: false});
   }
   target.setAttribute('tabindex', '-1');
@@ -1793,42 +1849,55 @@ function workScope(all) {
     + ' · ' + (counts['Waiting for human'] || 0) + ' waiting for you';
   scopeButtons.forEach(button => button.setAttribute('aria-pressed', String((button.dataset.workScope === 'all') === all)));
 }
-function selectWorkView(id, focus = false) {
-  document.querySelectorAll('[data-work-view]').forEach(tab => {
-    const on = tab.dataset.workView === id;
+// Subtabs: one row under each top tab that holds more than one view. A
+// subtab selects one view of its own tab; the others keep theirs.
+function selectSubview(id, focus = false) {
+  const view = document.getElementById(id);
+  const panel = view && view.closest('.panel');
+  if (!panel) return;
+  panel.querySelectorAll('[data-subview]').forEach(tab => {
+    const on = tab.dataset.subview === id;
     tab.setAttribute('aria-selected', String(on));
     tab.tabIndex = on ? 0 : -1;
     if (on && focus) tab.focus();
   });
-  document.querySelectorAll('.work-view').forEach(view => view.classList.toggle('is-selected', view.id === id));
+  panel.querySelectorAll('.subview').forEach(other => other.classList.toggle('is-selected', other.id === id));
+  if (window.shReady) { shRenderLists(); shLayout(); lEnsure(); }
 }
-const workTabs = [...document.querySelectorAll('[data-work-view]')];
-document.querySelector('.work-tabs').setAttribute('role', 'tablist');
-workTabs.forEach(tab => {
-  tab.setAttribute('role', 'tab');
-  const view = document.getElementById(tab.dataset.workView);
-  view.setAttribute('role', 'tabpanel');
-  tab.addEventListener('click', event => {
-    event.preventDefault();
-    selectWorkView(tab.dataset.workView);
-    history.replaceState(null, '', '#' + hashFor(tab.dataset.workView));
+document.querySelectorAll('.subtabs').forEach(row => {
+  row.setAttribute('role', 'tablist');
+  const tabs = [...row.querySelectorAll('[data-subview]')];
+  tabs.forEach(tab => {
+    tab.setAttribute('role', 'tab');
+    const view = document.getElementById(tab.dataset.subview);
+    view.setAttribute('role', 'tabpanel');
+    tab.addEventListener('click', event => {
+      event.preventDefault();
+      selectSubview(tab.dataset.subview);
+      history.replaceState(null, '', '#' + hashFor(tab.dataset.subview));
+    });
+    tab.addEventListener('keydown', event => {
+      const at = tabs.indexOf(tab);
+      const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1
+        : event.key === 'ArrowRight' ? (at + 1) % tabs.length
+        : event.key === 'ArrowLeft' ? (at + tabs.length - 1) % tabs.length : null;
+      if (next === null) return;
+      event.preventDefault();
+      selectSubview(tabs[next].dataset.subview, true);
+      history.replaceState(null, '', '#' + hashFor(tabs[next].dataset.subview));
+    });
   });
-  tab.addEventListener('keydown', event => {
-    const at = workTabs.indexOf(tab);
-    const next = event.key === 'Home' ? 0 : event.key === 'End' ? workTabs.length - 1
-      : event.key === 'ArrowRight' ? (at + 1) % workTabs.length
-      : event.key === 'ArrowLeft' ? (at + workTabs.length - 1) % workTabs.length : null;
-    if (next === null) return;
-    event.preventDefault();
-    selectWorkView(workTabs[next].dataset.workView, true);
-    history.replaceState(null, '', '#' + hashFor(workTabs[next].dataset.workView));
-  });
+  const open = row.parentElement.querySelector('.subview.is-selected');
+  if (open) selectSubview(open.id);
 });
-selectWorkView(document.querySelector('.work-view.is-selected').id);
 scopeButtons.forEach(button => button.addEventListener('click', () => workScope(button.dataset.workScope === 'all')));
 workScope(false);
-const initialTarget = document.getElementById(decodeURIComponent(location.hash.slice(1).split('?')[0]));
-if (initialTarget && !initialTarget.classList.contains('panel')) reveal(initialTarget);
+const [startName, startQuery] = location.hash.slice(1).split('?');
+if (startName && isPlace(startName)) goPlace(startName, startQuery);
+else {
+  const initialTarget = document.getElementById(decodeURIComponent(startName || ''));
+  if (initialTarget && !initialTarget.classList.contains('panel')) reveal(initialTarget);
+}
 """
 
 
@@ -2066,11 +2135,12 @@ _BOOT = """(function () {
   var panels = null;
   try { panels = JSON.parse(localStorage.getItem('praukron-panels') || 'null'); } catch (error) {}
   panels = panels && typeof panels === 'object' ? panels : {};
-  if (panels.waiting === false) root.className += ' hide-waiting';
   if (panels.side === false) root.className += ' hide-side';
-  if (panels.bottom !== true) root.className += ' hide-bottom';
   // A fragment wins, then the stored workspace; a first visit opens on Work.
   var tab = location.hash.slice(1).replace(/^panel-/, '').split('?')[0] || panels.tab || 'work';
+  var sub = /^v-(home|work|review|audit)-/.exec(tab);
+  if (sub) tab = sub[1];
+  if (/^work-(view-|critical$|phases$|breakdown$)/.test(tab)) tab = 'work';
   tab = ({overview:'home', execution:'work', graph:'work', tasks:'work', assumptions:'review',
           operations:'audit', governance:'audit', decisions:'audit'})[tab] || tab;
   var known = ['home', 'work', 'review', 'audit'];
@@ -2089,10 +2159,10 @@ def code_sources(view: dict | None) -> str:
         + (f' · {esc(r["version"])}' if r.get("version") else '')
         + (f' · {esc(r["reason"])}' if r.get("reason") else '') + '</li>' for r in view["sources"])
     index = view["index"]
-    return ('<details class="group" id="code-sources"><summary>Code sources</summary><ol>' + rows + '</ol>'
+    return ('<section id="code-sources"><h2>Code sources</h2><ol>' + rows + '</ol>'
             f'<p>Index <b>{esc(index["freshness"])}</b>: {esc(index["reason"])} · revision '
             f'{esc(index["revision"] or "unknown")} · created {esc(index["createdAt"] or "unknown")} · '
-            f'refreshed {esc(index["refreshedAt"] or "unknown")}</p></details>')
+            f'refreshed {esc(index["refreshedAt"] or "unknown")}</p></section>')
 
 
 def render(project: Project, report: Report, compiled: dict, interactive: bool = False,
@@ -2450,12 +2520,12 @@ def render(project: Project, report: Report, compiled: dict, interactive: bool =
     labels = [("critical-path.mmd", "Critical path"), ("phases.mmd", "Phases"),
               ("gates.mmd", "Gates"), ("gantt.mmd", "Calendar Gantt")]
     diagram_tabs = "".join(
-        f'<button id="view-tab-{i}" role="tab" aria-controls="view-{i}" tabindex="{0 if i == 0 else -1}" '
-        f'data-diagram="{name}" aria-selected="{str(i == 0).lower()}">{label}</button>'
+        f'<button type="button" id="view-tab-{i}" class="edge-btn" aria-controls="view-{i}" '
+        f'data-diagram="{name}" aria-pressed="{str(i == 0).lower()}">{label}</button>'
         for i, (name, label) in enumerate(labels))
     native_views = "".join(
         f'<section id="view-{i}" class="native-view{" is-selected" if i == 0 else ""}" '
-        f'role="tabpanel" aria-labelledby="view-tab-{i}"><h3>{label}</h3>{native[name]}'
+        f'aria-labelledby="view-tab-{i}"><h3>{label}</h3>{native[name]}'
         f'<details class="diagram-source"><summary>Mermaid source · {label}</summary>'
         f'<pre><code>{esc(diagrams[name])}</code></pre></details></section>'
         for i, (name, label) in enumerate(labels))
@@ -2660,11 +2730,7 @@ def render(project: Project, report: Report, compiled: dict, interactive: bool =
         if name in {"tasks", "graph"}:
             return f'<div id="panel-{name}">{body}</div>'
         if name not in {key for key, _ in TOP_TABS}:
-            labels = {"graph": "Dependency graph and diagram sources", "tasks": "Full task registry",
-                      "operations": "Operational trace", "governance": "Evidence and governance",
-                      "decisions": "Architecture decisions", "execution": "Execution diagnostics"}
-            return (f'<details class="group secondary" id="panel-{name}">'
-                    f'<summary>{labels.get(name, name.title())}</summary>{body}</details>')
+            return f'<section class="secondary" id="panel-{name}">{body}</section>'
         return (
             f'<section class="panel" id="panel-{name}" role="tabpanel"'
             f' aria-labelledby="tab-{name}" tabindex="0">{body}</section>'
@@ -2683,7 +2749,7 @@ def render(project: Project, report: Report, compiled: dict, interactive: bool =
     )
     graph = panel("graph", f"""
   <h2>Views</h2>
-  <div class="tabs diagram-tabs" role="tablist" aria-label="Diagram views">{diagram_tabs}</div>
+  <div class="viewswitch diagram-switch" role="group" aria-label="Kind of map">{diagram_tabs}</div>
   {native_views}
   <h2>Schedule</h2>
   <p class="note">
@@ -2867,45 +2933,42 @@ def render(project: Project, report: Report, compiled: dict, interactive: bool =
     work_states = ''.join(work_state(state, ids, i) for i, (state, ids) in enumerate(mission["states"].items())
                           if state != "Completed")
     completed_work = work_state("Completed", mission["states"]["Completed"], 6)
-    inspection_views = [
-        ("critical", "Critical path", critical),
-        ("phases", "Phases", '<h2>Phases</h2><div class="phases">'
-         + phase_cards + '</div><h2>Product hierarchy</h2>' + hierarchy),
-        ("registry", "Task registry", '<h2>Full task registry</h2>' + registry),
-        ("graph", "Views", graph),
-        ("breakdown", "Breakdown", '<h2>Execution breakdown and progress</h2>' + progress_charts
-         + _breakdown(compiled) + f'<h2>Execution progress</h2><div class="grid">{cards}</div>' + work_ahead),
-    ]
-    inspection_tabs = '<nav class="work-tabs" aria-label="Work inspection">' + ''.join(
-        f'<a id="work-tab-{name}" href="#work-view-{name}" data-work-view="work-view-{name}"'
-        f' aria-controls="work-view-{name}">{label}</a>' for name, label, _ in inspection_views) + '</nav>'
-    inspections = ''.join(f'<section class="work-view{" is-selected" if i == 0 else ""}"'
-                         f' id="work-view-{name}" tabindex="0" aria-labelledby="work-tab-{name}">{body}</section>'
-                         for i, (name, label, body) in enumerate(inspection_views))
-    work = panel("work", shell.lanes_section(original_compiled) + '<h2>Execution</h2><p class="note">Current phase, work in progress and their prerequisites. '
-                 'The full registry below always includes every task.</p>'
-                 '<div class="work-toolbar"><div class="work-scope" role="group" aria-label="Work scope"><button data-work-scope="current" aria-pressed="true">Current work</button>'
-                 '<button data-work-scope="all" aria-pressed="false">All work</button></div>'
-                 + '<p class="note" id="work-status" aria-live="polite">'
-                 + (f'{len(mission["states"]["Ready"])} ready' if mission["states"]["Ready"] else 'Nothing ready')
-                 + f' · {len(mission["states"]["Waiting for human"])} waiting for you</p></div>'
-                 + '<div class="work-board" role="region" aria-label="Execution states, scroll horizontally for more" tabindex="0">'
-                 + work_states + '</div>' + completed_work
-                 + '<div class="work-context"><section aria-labelledby="work-blockers-title"><h2 id="work-blockers-title">Root blockers</h2>'
-                 + f'<p class="note">{len(active_roots)} active root blockers · '
-                 f'{len(mission["affected"])} distinct downstream tasks · '
-                 f'{len(mission["future"])} future owner obligations.</p>' + roots_body + '</section>'
-                 + '<section aria-labelledby="work-gate-title"><h2 id="work-gate-title">Next gate &amp; milestones</h2>'
-                 + gate_card + '<h3>Next milestones</h3>'
-                 + (f'<ul class="work-list">{milestone_body}</ul>' if milestone_body else '<p>No upcoming milestone recorded.</p>')
-                 + '</section></div><div class="work-views">' + inspection_tabs + inspections + '</div>')
-    review_body, _, review_count, _ = review.panel_body(compiled, ref, interactive, mission=True)
+    # Work: the map, the list and the breakdown (one row of subtabs). Each
+    # section keeps an anchor, so a link to its old place still lands on it.
+    board = ('<h2>Execution</h2><p class="note">Current phase, work in progress and their prerequisites. '
+             'The full registry below always includes every task.</p>'
+             '<div class="work-toolbar"><div class="work-scope" role="group" aria-label="Work scope"><button data-work-scope="current" aria-pressed="true">Current work</button>'
+             '<button data-work-scope="all" aria-pressed="false">All work</button></div>'
+             + '<p class="note" id="work-status" aria-live="polite">'
+             + (f'{len(mission["states"]["Ready"])} ready' if mission["states"]["Ready"] else 'Nothing ready')
+             + f' · {len(mission["states"]["Waiting for human"])} waiting for you</p></div>'
+             + '<div class="work-board" role="region" aria-label="Execution states, scroll horizontally for more" tabindex="0">'
+             + work_states + '</div>' + completed_work
+             + '<div class="work-context"><section aria-labelledby="work-blockers-title"><h2 id="work-blockers-title">Root blockers</h2>'
+             + f'<p class="note">{len(active_roots)} active root blockers · '
+             f'{len(mission["affected"])} distinct downstream tasks · '
+             f'{len(mission["future"])} future owner obligations.</p>' + roots_body + '</section>'
+             + '<section aria-labelledby="work-gate-title"><h2 id="work-gate-title">Next gate &amp; milestones</h2>'
+             + gate_card + '<h3>Next milestones</h3>'
+             + (f'<ul class="work-list">{milestone_body}</ul>' if milestone_body else '<p>No upcoming milestone recorded.</p>')
+             + '</section></div>')
+    work = panel("work", subviews("work", {
+        "map": shell.lanes_section(original_compiled) + graph,
+        "list": board + '<section id="work-critical"><h2>Critical path</h2>' + critical + '</section>'
+                + '<h2>Full task registry</h2>' + registry,
+        "breakdown": '<section id="work-phases"><h2>Phases</h2><div class="phases">' + phase_cards
+                     + '</div><h2>Product hierarchy</h2>' + hierarchy + '</section>'
+                     + '<section id="work-breakdown"><h2>Execution breakdown and progress</h2>' + progress_charts
+                     + _breakdown(compiled) + f'<h2>Execution progress</h2><div class="grid">{cards}</div>'
+                     + work_ahead + '</section>',
+    }))
+    review_parts, _, review_count, _ = review.panel_body(compiled, ref, interactive, mission=True, split=True)
     # Grilling tickets of a map wait for the owner's typed answer (compiled
     # per map as `awaitingOwner`); the section exists only when one waits.
     grilling = [(m["id"], t) for m in compiled["modules"] for t in m.get("view", {}).get("awaitingOwner", [])]
     if grilling:
         review_count += len(grilling)
-        review_body += (
+        review_parts["now"] += (
             '<section class="review-group" aria-label="Grilling tickets waiting for your answer">'
             f'<h2>Grilling tickets waiting for your answer <span class="count">{len(grilling)}</span></h2>'
             + "".join(
@@ -2918,6 +2981,16 @@ def render(project: Project, report: Report, compiled: dict, interactive: bool =
                 f'<p>{ref(t)}</p></div></details>'
                 for module_id, t in grilling)
             + '</section>')
+    # Review: what can be decided now, what is upcoming, the assumptions, and
+    # what agents may do on the owner's authority. The cards stay inside the
+    # one inbox (#needs-you) that counts and submits them; the grants page
+    # keeps its own place after it.
+    review_views = subviews("review", {
+        "now": review_parts["now"], "upcoming": review_parts["upcoming"],
+        "assumptions": review_parts["assumptions"],
+        # Its own place: what agents may do on the owner's authority (AUTHORITY.md).
+        "permissions": authority.section(project, interactive)})
+    split_at = review_views.index('<section class="subview" id="v-review-permissions"')
     review_workspace = panel("review", f'<div id="needs-you" data-waiting="{review_count}">'
         f'<div class="needs-head"><h2>Human decision inbox</h2><span class="needcount{"" if review_count else " zero"}">{review_count}</span>'
         '<span class="live">Answering live</span></div>'
@@ -2926,9 +2999,7 @@ def render(project: Project, report: Report, compiled: dict, interactive: bool =
            '<p class="respond-hint">This page is read-only. To answer, run <code>praukron dashboard --serve</code>.</p>')
         + '<p id="needs-filtered" hidden><span></span><button data-xf-clear>Show all</button></p>'
         + ('<p class="note">Nothing waits for you.</p>' if not review_count else '')
-        + review_body + '</div>'
-        # Its own place: what agents may do on the owner's authority (AUTHORITY.md).
-        + authority.section(project, interactive))
+        + review_parts["head"] + review_views[:split_at] + '</div>' + review_views[split_at:])
     records = ''
     for tid, task in tasks.items():
         contract = compiled["acceptance"].get(task["ac"], {})
@@ -2960,35 +3031,45 @@ def render(project: Project, report: Report, compiled: dict, interactive: bool =
                                + source_link(r["source"]) + '</article>' for r in compiled["responses"])
     history = ''.join(f'<details class="group" id="journal-{esc(j["id"])}"><summary>{esc(j["title"])}</summary>'
                      f'<p class="record-body">{esc(j["text"])}</p>{source_link(j["source"])}</details>' for j in compiled["journal"])
-    audit = panel("audit", '<h2>Evidence and governance</h2><p class="note">Recorded evidence, decisions and history. No events are inferred.</p>'
-                  + governance + decisions
-                  + '<details class="group"><summary>Acceptance criteria and evidence</summary>'
-                  + (acceptance_records or '<p>No acceptance criteria recorded.</p>') + '</details>'
-                  + '<details class="group"><summary>Task records and implementation evidence</summary>' + records + '</details>'
-                  + '<details class="group" id="code-artifacts"><summary>Code artifacts</summary>'
-                  + '<p class="note">Each file and symbol a task references, with its earlier paths, the tasks that reference it and their decisions.</p>'
-                  + (artifact_records or '<p>No file or symbol is referenced.</p>') + '</details>'
-                  + code_sources(sources)
-                  + operations_panel
-                  + '<details class="group" id="panel-execution"><summary>Execution diagnostics</summary>'
-                  + failures_section + '<h2>Obstacles</h2><ul class="plain xf-list">'
-                  + ''.join(obstacle_item(o) for o in compiled["obstacles"]) + '</ul>'
-                  + '<h2>Owner guidance</h2>' + review.guidance(compiled, ref) + external_overview + '</details>'
-                  + '<details class="group"><summary>Responses and reconciliation history</summary>'
-                  + (response_records or '<p>No responses recorded.</p>') + '</details>'
-                  + '<details class="group"><summary>Journal history</summary>' + (history or '<p>No journal entries recorded.</p>') + '</details>')
-
     # The shell (T-DASH-SHELL-01): the waiting model, the lanes and the shared
     # panels, derived in `shell` from the same compiled project.
     shell_model = shell.model(original_compiled, project)
-    bottom_panes = {
-        "queue": shell.queue_pane(shell_model["waiting"], original_compiled),
-        "journal": shell.journal_pane(original_compiled),
-        "findings": shell.validation_pane(original_compiled),
-        "grants": shell.grants_pane(shell.grants(project)),
-        "text": shell.text_pane(),
-        "rel": shell.relations_pane(),
-    }
+
+    def listed(name: str, label: str, body: str) -> str:
+        # A list that once sat in the bottom strip, under its old anchor.
+        return f'<section id="p-{name}" class="shell-pane" tabindex="-1"><h2>{label}</h2>{body}</section>'
+
+    def section(label: str, body: str, anchor: str = "") -> str:
+        return f'<section{f" id={chr(34)}{anchor}{chr(34)}" if anchor else ""}><h2>{label}</h2>{body}</section>'
+
+    # Audit: recorded evidence, decisions, records, operations and the
+    # journal. Its former accordions and the bottom strip's lists are sections
+    # of these subtabs, each reachable in exactly one place.
+    audit = panel("audit", '<h2>Evidence and governance</h2><p class="note">Recorded evidence, decisions and history. No events are inferred.</p>'
+                  + subviews("audit", {
+                      "evidence": governance
+                      + section("Acceptance criteria and evidence", acceptance_records or '<p>No acceptance criteria recorded.</p>')
+                      + listed("findings", "Validation", shell.validation_pane(original_compiled)),
+                      "decisions": decisions
+                      + section("Responses and reconciliation history", response_records or '<p>No responses recorded.</p>')
+                      + listed("grants", "Agent grants", shell.grants_pane(shell.grants(project))),
+                      "records": section("Task records and implementation evidence", records)
+                      + section("Code artifacts", '<p class="note">Each file and symbol a task references, with its earlier paths, '
+                                'the tasks that reference it and their decisions.</p>'
+                                + (artifact_records or '<p>No file or symbol is referenced.</p>'), "code-artifacts")
+                      + code_sources(sources)
+                      + listed("queue", "Review queue", shell.queue_pane(shell_model["waiting"], original_compiled))
+                      + listed("text", "Text view", shell.text_pane())
+                      + listed("rel", "Relations", shell.relations_pane()),
+                      "operations": operations_panel
+                      + '<section id="panel-execution"><h2>Execution diagnostics</h2>'
+                      + failures_section + '<h2>Obstacles</h2><ul class="plain xf-list">'
+                      + ''.join(obstacle_item(o) for o in compiled["obstacles"]) + '</ul>'
+                      + '<h2>Owner guidance</h2>' + review.guidance(compiled, ref) + external_overview + '</section>',
+                      "journal": listed("journal", "Journal", shell.journal_pane(original_compiled))
+                      + section("Journal history", history or '<p>No journal entries recorded.</p>'),
+                  }))
+
     page = f"""<!doctype html>
 <html lang="{selected_language}">
 <head>
@@ -3021,7 +3102,6 @@ def render(project: Project, report: Report, compiled: dict, interactive: bool =
     </div>
     {shell.header_controls()}
   </header>
-  {shell.waiting_strip(shell_model["waiting"], original_compiled)}
   <div class="shell-middle">
   <main id="main">
 {STALE_MARKER}
@@ -3049,9 +3129,8 @@ def render(project: Project, report: Report, compiled: dict, interactive: bool =
     <code>{esc(compiled["project"]["authority"])}/</code> and compile again.
   </footer>
   </main>
-  {shell.side_panel()}
+  {shell.side_panel(shell.waiting_pane(shell_model["waiting"], original_compiled), shell_model["waiting"]["count"])}
   </div>
-  {shell.bottom_panel(bottom_panes)}
 </div>
 <p class="sr" id="shell-live" aria-live="polite"></p>
 {shell.help_dialog()}

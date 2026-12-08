@@ -5,11 +5,11 @@ support a short path from project state to a decision and its evidence.
 
 ## The shell
 
-The page is one shell. A header with search, a waiting strip, a side panel and
-a bottom panel are shared by the four workspaces, Home, Work, Review and Audit,
-which read one embedded project and keep one selection and one set of filters.
-Selecting a task, decision or assumption anywhere shows its record in the side
-panel and highlights its chain on the lanes. The page is a derived view and
+The page is one shell. A header with search and one right panel are shared by
+the four workspaces, Home, Work, Review and Audit, which read one embedded
+project and keep one selection and one set of filters. Selecting a task,
+decision or assumption anywhere shows its record in the right panel's Details
+tab and highlights its chain on the lanes. The page is a derived view and
 never authority: it writes nothing, and the served page keeps only the write
 paths it already had (owner responses, and grants and revocations by the owner
 in person).
@@ -28,7 +28,7 @@ assumptions are shared across modules. Tasks are clustered by module, each
 cluster a named circle; a decision or an assumption has no module and settles
 among the tasks it bears on, so one shared by several modules sits between
 them. It draws the same nodes and lines as the lanes, on the same surface: the
-same selection, filters, search, side panel and fading of what lies outside
+same selection, filters, search, right panel and fading of what lies outside
 the selected chain, the same shapes and words for status, waiting and kind,
 the same direction marks and line styles. Lanes stay the default; the Lanes
 and Force buttons above the graph, or `1` and `2`, switch between them, and
@@ -46,7 +46,7 @@ their floor; decisions and assumptions float near the tasks they bear on.
 Nodes sit far apart and are drawn small; nearer nodes are drawn over farther
 ones, and farther ones are smaller and fainter. It draws the same nodes and
 lines as the other views, on the same surface, with the same selection,
-filters, search, side panel, fading of what lies outside the selected chain,
+filters, search, right panel, fading of what lies outside the selected chain,
 and the same shapes and words for status, waiting and kind. A module far away
 folds into one bubble with its count and unfolds as you come closer; waiting
 items, the selection and its chain never fold. Labels are placed by priority
@@ -97,33 +97,50 @@ A phase exit and the critical path are marked where the analysis has them. The
 date beside an item comes from a record: an assumption's `Recorded:` date, or
 the first dated journal entry naming the task, labelled "first journal mention".
 Pending decisions, requests for delegation and escalations are not recorded by
-a project today; the strip says so instead of counting them as zero.
+a project today; the Waiting tab says so instead of counting them as zero.
 
-**Panels.** The waiting strip, the side panel and the bottom panel each hide
-and show from a button on their edge; a hidden panel leaves a handle, and the
-strip's handle keeps its count. Focus hides all three at once and brings back
-what was shown. The side panel's left edge and the bottom panel's top edge
-resize by drag or by arrow keys. A first visit shows the strip and the side
-panel, with the bottom panel collapsed, in the system theme. Visibility, sizes,
-the last workspace and the view are kept in this browser (`praukron-panels`); with
-storage blocked the page starts from those defaults and still works.
+**Panels.** There is one right panel, with two tabs: **Waiting for you** (the
+items above, their counts, and the filter that shows only them and what they
+block) and **Details** (the selected item). It opens on Waiting for you when
+something waits and nothing is selected; selecting an item switches it to
+Details, and the reader can switch tabs at any time. Its Hide button leaves a
+handle that keeps the waiting count; Keep hidden on select stops a selection
+from opening it; Focus hides it and brings it back. Its left edge resizes by
+drag or by arrow keys. A first visit shows the panel in the system theme.
+Visibility, width, the last workspace and the view are kept in this browser
+(`praukron-panels`); with storage blocked the page starts from those defaults
+and still works. There is no second right-hand column and no strip of links
+outside the tabs.
 
-The bottom panel holds the Review queue, the Journal, Validation, Agent grants
-(only what `AUTHORITY.md` records, read through `authority`, and every
-`DELEGATE_VERIFIED` shown apart from `HUMAN_VERIFIED` with its grant and
-delegate), a Text view that lists every node under the same filters, and
-Relations, which states every line as a sentence. A skip link at the top of the
-page reaches the text view.
+**Subtabs.** Each workspace with more than one view has one row of subtabs:
+Work has Map (the lanes, force and 3D views, and a switch for the critical
+path, phases, gates and Gantt diagrams), List (the state board, root blockers,
+next gate, critical path and task registry) and Breakdown (phases, product
+hierarchy, execution breakdown); Review has Now, Upcoming, Assumptions and
+Agent permissions; Audit has Evidence, Decisions, Records, Operations and
+Journal. Home has one view. Each section sits in exactly one subtab. Old links
+keep working: `#work-view-critical`, `#work-view-phases`,
+`#work-view-registry`, `#work-view-graph` and `#work-view-breakdown` land on the
+section that view held, `#tasks`, `#graph`, `#operations`, `#governance` and
+`#decisions` on their sections, `#assumptions` on Review › Assumptions, and
+`#waiting` on the Waiting tab.
+
+Audit › Records holds the Review queue, a Text view that lists every node under
+the same filters, and Relations, which states every line as a sentence; Audit ›
+Decisions holds Agent grants (only what `AUTHORITY.md` records, read through
+`authority`, and every `DELEGATE_VERIFIED` shown apart from `HUMAN_VERIFIED`
+with its grant and delegate); Audit › Evidence holds Validation; Audit ›
+Journal holds the Journal. A skip link at the top of the page reaches the text
+view.
 
 **Keys**, outside text fields: `/` search, `1` the lanes, `2` the force view,
 `3` the 3D view (`c` is reserved for a later code view and does nothing yet); in 3D,
 `p` pause, `m` two axes or one, `[` `]` speed, Shift with an arrow to pan;
 arrows move the
 selection on the graph (left to a dependency, right to what it unblocks, up and
-down in its module), `Enter` opens the record in the side panel, `Escape`
-clears the selection, `s` the side panel, `b` the bottom panel, `Shift+W` the
-waiting strip, `f` focus, `w` the next waiting item, `+ − 0` zoom, `?` the list
-of keys.
+down in its module), `Enter` opens the record in the Details tab, `Escape`
+clears the selection, `s` the right panel, `Shift+W` its Waiting tab, `f`
+focus, `w` the next waiting item, `+ − 0` zoom, `?` the list of keys.
 
 ## Language
 
@@ -191,7 +208,7 @@ The task registry adds Files and Symbols columns: counts of each task's current
 task–code references (SPEC §2.9), anchors included, zero when there are none.
 Its search box also matches an exact or partial path or a symbol name; without
 JavaScript every task stays listed. A task record in Audit has a Code References
-section, which the side panel shows as well, and each referenced file or symbol
+section, which the right panel shows as well, and each referenced file or symbol
 has a record in Audit's Code artifacts group (current path, earlier paths,
 tasks, decisions) that a reference opens in a dialog. Relation, authorization,
 verification and provenance values stay as recorded, in code type.
