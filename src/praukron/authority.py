@@ -336,9 +336,9 @@ def section(project: Project, interactive: bool = False, day: str | None = None)
             '<p class="note">What agents may do on your authority, each capability with its state, who set it '
             'and when. Only an owner switches one on or off, in person. A verification under a grant is '
             'DELEGATE_VERIFIED, never HUMAN_VERIFIED.</p>'
-            '<table class="authority"><thead><tr><th>Capability</th><th>State</th><th>Details</th>'
+            '<div class="table-scroll"><table class="authority"><thead><tr><th>Capability</th><th>State</th><th>Details</th>'
             '<th>Set by</th><th>When</th><th></th></tr></thead><tbody>'
-            + "".join(rows) + '</tbody></table>' + form + '</section>')
+            + "".join(rows) + '</tbody></table></div>' + form + '</section>')
 
 
 # Only the served page carries this: the static file never contains a write.

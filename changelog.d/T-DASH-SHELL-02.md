@@ -12,6 +12,8 @@
   `#work-view-…`, `#tasks`, `#graph`, `#waiting` and record anchors) still
   land on the same content. The main area no longer scrolls 20 px sideways:
   the sticky tab bar reached into the scroll container's padding, so the gutters
-  now belong to the content. The Work map opens at a scale where node labels
+  now belong to the content. Wide tables (the code tables of Audit › Records,
+  the agent permissions) scroll inside their own box, and a long path in a
+  heading breaks at the edge, so no section widens the page. The Work map opens at a scale where node labels
   read at 11 px or more, with Fit all kept as a control. `Shift+W` now opens
   the Waiting tab, and `b` is gone with the bottom panel.

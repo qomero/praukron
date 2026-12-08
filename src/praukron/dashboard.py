@@ -82,7 +82,10 @@ a { color: var(--accent); text-underline-offset: 3px; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0);
       white-space: nowrap; }
-main { max-width: 1600px; margin: 0 auto; padding: 20px 20px 96px; }
+/* A long word or path with no break point (a file path in a heading) breaks
+   at the edge instead of widening the main area; a table's own wrapper
+   scrolls it, so no table widens the page either. */
+main { max-width: 1600px; margin: 0 auto; padding: 20px 20px 96px; overflow-wrap: break-word; }
 .layout { display: block; }
 .content { min-width: 0; }
 header.top { display: flex; gap: 12px 16px; align-items: center; justify-content: space-between;
@@ -258,6 +261,7 @@ details.more-rows > summary::-webkit-details-marker { display: none; }
 .tablewrap { overflow: auto; border: 1px solid var(--line); border-radius: var(--radius);
              background: var(--panel); box-shadow: var(--shadow); }
 .tablewrap.tall { max-height: 70vh; }
+.table-scroll { overflow-x: auto; max-width: 100%; }
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
 th { text-align: left; color: var(--muted); font-weight: 600; font-size: 12px;
      padding: 8px 10px; border-bottom: 1px solid var(--line); background: var(--panel-raised);

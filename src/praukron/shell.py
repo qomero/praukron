@@ -731,6 +731,8 @@ html.js .side-pane:not(.is-selected) { display: none; }
 .delegatebox { border: 1px dashed var(--decision); border-radius: 8px; padding: 6px 10px; margin: 8px 0; font-size: 13px; }
 html.hide-side .shell-side > :not(#side-handle) { display: none; }
 html.hide-side #side-handle { display: block; }
+/* A list section of Audit scrolls a wide table inside itself, never the page. */
+.shell-pane { overflow-x: auto; max-width: 100%; }
 .shell-table { border-collapse: collapse; width: 100%; font-size: 13px; }
 .shell-table th, .shell-table td { text-align: left; padding: 3px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
 .shell-table th { position: sticky; top: -6px; background: var(--panel); }

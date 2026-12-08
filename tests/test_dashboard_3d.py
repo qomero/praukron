@@ -357,6 +357,43 @@ advance(4000); R.label = I().stats.labels.some(l => l.node === 'T-OWN');
         self.assertEqual(r["framed"], ["T-OWN", [True, True, True]])
         self.assertTrue(r["label"])
 
+    def test_a_node_picked_in_3d_opens_in_the_details_tab_and_the_controls_work_with_the_panel_hidden(self) -> None:
+        # T-DASH-SHELL-02: the right panel opens on Waiting for you; a node
+        # picked on the canvas switches it to Details, as in Lanes and Force.
+        # (The panes' classes are checked in test_dashboard_panel_tabs.)
+        r = self.run_page("""
+const tab = () => shState.sideTab;
+R.start = tab();
+press('3'); advance(3000); press('p'); advance(500);
+R.map = [openTab, shState.view];
+let [x, y] = at('T-B2'); pointer('pointerdown', x, y); pointer('pointerup', x, y); advance(500);
+R.picked = [shState.sel, tab(), shPanels.side];
+// Hidden, and kept hidden on select: the 3D view's own controls still act.
+pointer('pointerleave', 0, 0);
+press('s'); document.getElementById('side-pin').fire('click', {}); shSelect(null); advance(500);
+R.hidden = [shPanels.side, shPanels.pin, shRoot.classList.contains('hide-side')];
+// The turn eases back after the last interaction, as on any other visit.
+press('p'); advance(10000); const a = I().cam.yaw; advance(2000); R.turning = [I().play, I().cam.yaw !== a];
+R.m = [press('m'), I().S.mode];
+document.getElementById('v3-fit').fire('click', {}); advance(1500); R.fit = [shState.sel, I().cam.v >= 0];
+press('p'); advance(8000);
+[x, y] = at('T-C1'); pointer('pointermove', x, y); advance(900);
+R.toward = [I().hover === I().idx.get('T-C1'), I().cam.dolly === I().idx.get('T-C1')];
+pointer('pointerdown', x, y); pointer('pointerup', x, y); advance(300);
+R.pinned = [shState.sel, shPanels.side, tab()];
+""")
+        self.assertEqual(r["start"], "waiting")
+        self.assertEqual(r["map"][1], "3d")
+        self.assertIn(r["map"][0], ("v-work-map", "work"))
+        self.assertEqual(r["picked"], ["T-B2", "details", True])
+        self.assertEqual(r["hidden"], [False, True, True])
+        self.assertEqual(r["turning"], [True, True])
+        self.assertTrue(r["m"][0])
+        self.assertEqual(r["fit"][0], None)
+        self.assertEqual(r["toward"], [True, True])
+        # Kept hidden on select: the panel stays hidden; its Details tab still holds the pick.
+        self.assertEqual(r["pinned"], ["T-C1", False, "details"])
+
     def test_search_reaches_the_same_selection(self) -> None:
         # A search result opens the record through showTask, which selects through the shell.
         self.assertIn("function showTask(id) {\n  if (!byId[id]) return;\n  shSelect(id);", self.page())

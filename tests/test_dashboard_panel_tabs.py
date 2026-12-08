@@ -46,6 +46,52 @@ def rule(css: str, selector: str) -> str:
     return found[0]
 
 
+# Tables laid out to fit their box (the progress and status charts of Home and
+# Work › Breakdown) need no wrapper; every other table in the main area does.
+FITTING_TABLES = {"progress-chart", "status-table"}
+
+
+def scrolling_classes(css: str) -> set[str]:
+    css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    return {sel.strip()[1:] for sel, body in re.findall(r"([^{}]+)\{([^}]*)\}", css)
+            if re.search(r"overflow(?:-x)?:\s*auto", body) and re.fullmatch(r"\s*\.[\w-]+\s*", sel)}
+
+
+def loose_tables(page: str) -> list[str]:
+    """Tables in the main area with no ancestor that scrolls sideways itself.
+
+    A wide table (the code tables of Audit › Records, whose path cells do not
+    wrap) must scroll inside such a wrapper, so it never widens the main area."""
+    from html.parser import HTMLParser
+    scrolling = scrolling_classes("\n".join(re.findall(r"<style>(.*?)</style>", page, re.S)))
+    assert {"code-table", "tablewrap", "shell-pane", "table-scroll"} <= scrolling, scrolling
+
+    class Tables(HTMLParser):
+        def __init__(self) -> None:
+            super().__init__()
+            self.stack, self.loose = [], []
+
+        def handle_starttag(self, tag, attrs):
+            if tag in ("br", "img", "input", "meta", "link", "hr", "col", "source", "wbr"):
+                return
+            attrs = dict(attrs)
+            classes = set((attrs.get("class") or "").split())
+            if tag == "table" and any(t == "main" for t, _ in self.stack) \
+                    and not any(c & scrolling for _, c in self.stack) and not classes & FITTING_TABLES:
+                self.loose.append(attrs.get("class") or attrs.get("id") or "table")
+            self.stack.append((tag, classes))
+
+        def handle_endtag(self, tag):
+            for i in range(len(self.stack) - 1, -1, -1):
+                if self.stack[i][0] == tag:
+                    del self.stack[i:]
+                    break
+
+    parser = Tables()
+    parser.feed(page)
+    return parser.loose
+
+
 # Where each section reachable before this layout lives now: its anchor, then
 # the tab and subtab ("" for a tab without subtabs).
 PLACES = (
@@ -318,6 +364,10 @@ class TestLayout(PanelCase):
         self.assertIn(f"padding-inline: {gutter}px", rule(css, "html.js .shell-middle > main > .layout, "
                                                                 "html.js .shell-middle > main > footer"))
 
+    def test_every_table_in_the_main_area_scrolls_inside_its_own_wrapper(self) -> None:
+        for interactive in (False, True):
+            self.assertEqual(loose_tables(self.page(interactive)), [], interactive)
+
     def test_rows_wrap_instead_of_scrolling_sideways(self) -> None:
         css = self.css()
         self.assertIn("flex-wrap: wrap", rule(css, ".subtabs"))
@@ -364,6 +414,37 @@ class TestLayout(PanelCase):
         self.assertIn("document.getElementById('lanes-fit').addEventListener('click', lFit);", script)
         # On the lanes a label shows from the opening scale on.
         self.assertIn("lSvg.classList.toggle('near', k > 0.8);", script)
+
+
+class TestRecordsTables(unittest.TestCase):
+    """AC-T-DASH-SHELL-02-03: Audit › Records, with code references and scope
+    deviations (paths in cells that do not wrap), never widens the main area."""
+
+    def test_the_code_tables_of_records_scroll_inside_their_own_box(self) -> None:
+        from test_scope_compare import ScopeCase
+
+        class Case(ScopeCase):
+            def runTest(self) -> None:
+                pass
+
+        case = Case()
+        case.setUp()
+        self.addCleanup(case.doCleanups)
+        css_rules = None
+        for lang in ("en", "vi"):
+            page = case.page(lang)
+            records = page.split('id="v-audit-records"', 1)[1].split('<section class="subview', 1)[0]
+            # The fixture puts both kinds of code table and an artifact heading in Records.
+            self.assertIn('<div class="code-table scope-deviations">', records)
+            self.assertIn('<div class="code-refs">', records)
+            self.assertIn('<article class="artifact"', records)
+            self.assertEqual(loose_tables(page), [], lang)
+            css_rules = "\n".join(re.findall(r"<style>(.*?)</style>", page, re.S))
+        # The cells keep their paths on one line; the wrapper scrolls instead.
+        self.assertIn("white-space: nowrap", rule(css_rules, ".code-table td:not(:first-child)"))
+        self.assertIn("overflow-x: auto", rule(css_rules, ".code-table"))
+        # A path in a heading has no break point: it breaks at the edge of the main area.
+        self.assertIn("overflow-wrap: break-word", rule(css_rules, "main"))
 
 
 if __name__ == "__main__":
