@@ -651,7 +651,9 @@ class TestDocumentation(unittest.TestCase):
         for words in ("one right panel with two tabs", "**Details**", "one row of subtabs", "**Map**",
                       "**Breakdown**", "**Evidence**", "Nothing scrolls\nsideways"):
             self.assertIn(words, guide)
-        fragment = (ROOT / "changelog.d" / "T-DASH-SHELL-02.md").read_text(encoding="utf-8")
+        # The fragment is assembled into CHANGELOG.md, and deleted, at release.
+        path = ROOT / "changelog.d" / "T-DASH-SHELL-02.md"
+        fragment = (path if path.exists() else ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
         for words in ("one right panel", "Waiting for you", "Details", "subtabs", "20 px", "Fit all"):
             self.assertIn(words, fragment)
         fragment = released("T-DASH-SHELL-01.md")
