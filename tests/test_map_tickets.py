@@ -69,12 +69,13 @@ def contracts(*ids: str, state: str = "NOT_RUN") -> str:
 
 def add_map(root: Path, tickets: str = TICKETS, criteria: str = "NOT_RUN") -> None:
     authority = root / layout.AUTHORITY_DIR
-    with open(authority / "MODULES.md", "a", encoding="utf-8") as out:
+    # newline="\n": the fixture is LF, and text mode on Windows would add CRs.
+    with open(authority / "MODULES.md", "a", encoding="utf-8", newline="\n") as out:
         out.write(MAP)
-    with open(authority / "TASKS.md", "a", encoding="utf-8") as out:
+    with open(authority / "TASKS.md", "a", encoding="utf-8", newline="\n") as out:
         out.write(tickets)
     ids = [line.split(":")[0][3:] for line in tickets.splitlines() if line.startswith("## T-")]
-    with open(authority / "ACCEPTANCE.md", "a", encoding="utf-8") as out:
+    with open(authority / "ACCEPTANCE.md", "a", encoding="utf-8", newline="\n") as out:
         out.write(contracts(*ids, state=criteria))
 
 

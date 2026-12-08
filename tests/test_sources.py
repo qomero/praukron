@@ -239,6 +239,16 @@ class TestLiveness(SourceCase):
             child.wait()
             self.assertFalse(sources._windows_process_lives(child.pid))
 
+    @unittest.skipUnless(os.name == "nt", "needs Windows")
+    def test_windows_marker_of_an_ended_process_is_not_indexing(self) -> None:
+        # AC-T-WINDOWS-01-01: end to end, with a process that really ended.
+        child = subprocess.Popen([sys.executable, "-c", "pass"])
+        child.wait()
+        self.marker(child.pid)
+        with mock.patch.object(sources.os, "kill", side_effect=_no_kill):
+            self.assertIsNone(sources.indexing_now(self.root))
+            self.assertNotEqual(sources.index_state(self.root, self.db)["freshness"], sources.INDEXING)
+
     @unittest.skipIf(os.name == "nt", "POSIX only")
     def test_posix_keeps_signal_zero(self) -> None:
         self.marker(4242)

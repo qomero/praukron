@@ -224,12 +224,12 @@ class TestCoordinatorCommand(unittest.TestCase):
                                 "`respond <task> GUIDE --confirm`.", "")
         # The workflows were named praukron-<name> then (T-PKR-RENAME-01 renamed them).
         agents = agents.replace("pkr-", "praukron-")
-        (old / "AGENTS.md").write_text(agents, encoding="utf-8")
+        (old / "AGENTS.md").write_bytes(agents.encode("utf-8"))
         self.assertEqual(len(_block(agents).encode()), OLD_BLOCK_BYTES)
         for path in (COMMAND, ".claude/commands/pkr-coordinate.md", ".opencode/commands/pkr-coordinate.md"):
             (old / path).unlink()
         installer = (old / "install.sh").read_text(encoding="utf-8").replace(" coordinate baseline;", " baseline;")
-        (old / "install.sh").write_text(installer, encoding="utf-8")
+        (old / "install.sh").write_bytes(installer.encode("utf-8"))  # no CR on Windows
         upgraded = temp / "upgraded"
         upgraded.mkdir()
         self.install(old, upgraded)

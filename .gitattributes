@@ -1,3 +1,6 @@
+# Text is checked out with LF on every system, so a Windows checkout holds the
+# same bytes the tests and the installer compare against. The lines below win.
+* text=auto eol=lf
 # praukron:start — maintained by the Praukron installer (ADR-041)
 .praukron/chronicle/JOURNAL.md merge=union
 .praukron/chronicle/ADR/README.md merge=union

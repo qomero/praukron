@@ -133,7 +133,7 @@ class ForceCase(ShellCase):
                    + "\nconst snap = () => [...L.nodes.values()].map(n => n.id + ':' + n.el.getAttribute('class')).join('|');"
                    + "\nconst ids = () => shListed().map(n => n.id);\n"
                    + "const R = {};\n" + body + "\nconsole.log(JSON.stringify(R));\n")
-        out = subprocess.run([NODE, "-"], input=program, capture_output=True, text=True, timeout=120)
+        out = subprocess.run([NODE, "-"], input=program, capture_output=True, text=True, encoding="utf-8", timeout=120)
         self.assertEqual(out.returncode, 0, out.stderr[-3000:])
         return json.loads(out.stdout.strip().splitlines()[-1])
 
@@ -161,7 +161,7 @@ class TestOpensOnWork(ShellCase):
             "const localStorage = { getItem: k => (k === 'praukron-panels' ? saved : null) };"
             "const window = { matchMedia: () => ({ matches: false }) }; const matchMedia = window.matchMedia;"
             + dashboard._BOOT + "\nconsole.log(attrs['data-tab']);")
-        out = subprocess.run([NODE, "-e", script], capture_output=True, text=True, timeout=30)
+        out = subprocess.run([NODE, "-e", script], capture_output=True, text=True, encoding="utf-8", timeout=30)
         self.assertEqual(out.returncode, 0, out.stderr)
         return out.stdout.strip()
 
