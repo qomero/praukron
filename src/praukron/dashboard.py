@@ -3088,6 +3088,16 @@ _STALE_TEXT = {
 }
 
 
+# The notice's own box: in the flow, never positioned over other content.
+STALE_STYLE = ("order:-1;flex:none;box-sizing:border-box;margin:0;padding:8px 20px;background:var(--panel);"
+               "border-bottom:2px solid var(--warn);color:var(--ink)")
+# Shown first, at the top of the window, by moving it ahead of the shell in a
+# column body; the one-screen shell (wide windows with script) shrinks by its
+# height. Style text is skipped by the page script of every release.
+STALE_CSS = ("<style>body{display:flex;flex-direction:column}"
+             "@media (min-width:900px){html.js body>.shell{height:auto;flex:1 1 auto;min-height:0}}</style>")
+
+
 def mark_stale(path, date: str) -> bool:
     """Flag a rendered page after a write it does not show (ADR-086).
 
@@ -3100,8 +3110,17 @@ def mark_stale(path, date: str) -> bool:
     if STALE_MARKER not in page:
         return False  # already flagged, or written by an older release
     lang = "vi" if '<html lang="vi"' in page[:400] else "en"
-    banner = ('<p class="stale-notice" role="status" style="margin:0 0 16px;padding:10px 14px;'
-              'border:1px solid var(--warn);border-radius:8px;color:var(--ink)">'
-              + _STALE_TEXT[lang].format(date=date) + "</p>")
-    path.write_text(page.replace(STALE_MARKER, banner, 1), encoding="utf-8")
+    # The notice goes after every text node the page recorded for its
+    # translations, at the end of <body>: a page script of any release pairs
+    # its text nodes with recorded sources by position, so text inserted
+    # earlier would shift every label after it; data-i18n-skip also keeps the
+    # current script off it. It stays in the flow rather than floating over
+    # the header: the body becomes a column, the notice is ordered first, and
+    # the one-screen shell gives up the notice's height instead of covering it.
+    banner = ('<p class="stale-notice" role="status" data-i18n-skip style="' + STALE_STYLE + '">'
+              + STALE_CSS + _STALE_TEXT[lang].format(date=date) + "</p>")
+    page = page.replace(STALE_MARKER, "", 1)
+    end = page.rfind("</body>")
+    page = page[:end] + banner + "\n" + page[end:] if end >= 0 else page + banner
+    path.write_text(page, encoding="utf-8")
     return True
