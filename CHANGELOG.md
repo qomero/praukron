@@ -10,6 +10,36 @@ something people depend on. Earlier numbers were not always chosen that way;
 4.4.0, for one, removed the old workflow names. The rule is in
 [`CONTRIBUTING.md`](CONTRIBUTING.md#choosing-the-version-number).
 
+## 4.6.0 — 2026-12-09
+
+- The dashboard has one right panel with two tabs, **Waiting for you** and
+  **Details**, and two levels of navigation: the four tabs Home, Work, Review
+  and Audit, and one row of subtabs under each tab that holds more than one
+  view. The panel opens on Waiting for you when something waits and nothing is
+  selected, and a selection switches it to Details; the waiting strip above the
+  tabs, Home's right-hand column and the strip of lists at the bottom are gone.
+  Work has Map, List and Breakdown, and the critical path, phases, gates and
+  Gantt diagrams are a switch inside the map; Review has Now, Upcoming,
+  Assumptions and Agent permissions; Audit has Evidence, Decisions, Records,
+  Operations and Journal, which take the former lists and accordions. Every
+  section is in exactly one subtab, and links from before the change (tabs,
+  `#work-view-…`, `#tasks`, `#graph`, `#waiting` and record anchors) still
+  land on the same content. The main area no longer scrolls 20 px sideways:
+  the sticky tab bar reached into the scroll container's padding, so the gutters
+  now belong to the content. Wide tables (the code tables of Audit › Records,
+  the agent permissions) scroll inside their own box, and a long path in a
+  heading breaks at the edge, so no section widens the page. The Work map opens at a scale where node labels
+  read at 11 px or more, with Fit all kept as a control. `Shift+W` now opens
+  the Waiting tab, and `b` is gone with the bottom panel.
+- Windows is tested on every change: CI runs the unit suite and the installer
+  suite on Windows with Python 3.13, with Git for Windows' default
+  configuration. `.gitattributes` checks text out with LF on every system, so a
+  Windows checkout holds the bytes the installer and the tests compare against;
+  the tests that wrote fixtures in text mode, decoded `node` output with the
+  locale's encoding, or looked for an extensionless command on `PATH` now do
+  what they meant on Windows too. The README says which platforms and Python
+  versions CI covers.
+
 ## 4.5.1 — 2026-12-08
 
 - Marking a dashboard out of date after a write no longer shifts its
