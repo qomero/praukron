@@ -186,9 +186,12 @@ class FixtureCase(unittest.TestCase):
 
     def rewrite(self, name: str, old: str, new: str) -> None:
         path = self.root / layout.AUTHORITY_DIR / name
-        text = path.read_text(encoding="utf-8")
+        data = path.read_bytes()
+        text = data.decode("utf-8").replace("\r\n", "\n")
         self.assertIn(old, text)
-        write_lf(path, text.replace(old, new, 1))
+        # The file keeps its line endings, whatever the platform's text mode.
+        newline = "\r\n" if b"\r\n" in data else "\n"
+        path.write_bytes(text.replace(old, new, 1).replace("\n", newline).encode("utf-8"))
         self.project = compiler.load(self.root)
 
     def codes(self) -> set[str]:
