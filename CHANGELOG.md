@@ -10,6 +10,19 @@ something people depend on. Earlier numbers were not always chosen that way;
 4.4.0, for one, removed the old workflow names. The rule is in
 [`CONTRIBUTING.md`](CONTRIBUTING.md#choosing-the-version-number).
 
+## 4.5.1 — 2026-12-08
+
+- Marking a dashboard out of date after a write no longer shifts its
+  translations. The notice used to be inserted near the top of the page, so the
+  page script paired every later text node with the source text of a node three
+  places earlier and wrote the wrong label everywhere (tabs, headings, the side
+  panel). The notice now goes at the end of `<body>`, after every recorded text
+  node, so pages rendered by 4.4.0 and 4.5.0 stay aligned too. CSS still shows
+  it at the top of the window, in the page flow: the header moves down below it
+  instead of being covered. Pages rendered from now on also skip it by
+  its `data-i18n-skip` attribute. The notice's text and when it appears are
+  unchanged.
+
 ## 4.5.0 — 2026-12-07
 
 - `docs/code-graph.md` lists every `engine` subcommand the parser defines (`search`, `query` and `overlap` were missing) and no longer states a count; a test ties the list to the parser and to the README's command table.
