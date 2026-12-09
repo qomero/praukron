@@ -321,6 +321,38 @@ class PathAliasTest(unittest.TestCase):
         again = graph.result({"op": "refresh", "root": graph.root, "name": name})
         self.assertEqual(again["path_alias_imports"], 0)
 
+    def test_index_and_refresh_count_after_the_alias_step(self):
+        # The counts an index or refresh reports are those of the store after
+        # the alias step: the ones status and the whole graph report.
+        graph = AliasGraph(self.graph.lib)
+        self.addCleanup(graph.close)
+
+        def stored():
+            status = graph.result({"op": "status"})
+            counts = graph.result({"op": "graph"})["counts"]
+            self.assertEqual((counts["symbols"], counts["non_import_edges"], counts["resolved_non_import_edges"]),
+                             (status["symbols"], status["edges"], status["resolved"]))
+            return status
+
+        def check(result, step):
+            status = stored()
+            reported = (result["symbols"], result["edges"], result["resolved_edges"])
+            self.assertEqual(reported, (status["symbols"], status["edges"], status["resolved"]), step)
+            for repo in result["changed_repos"]:
+                self.assertEqual(repo["resolve"]["resolved"], status["resolved"], step)
+            return reported
+
+        indexed = check(graph.indexed, "index")
+        panel = os.path.join(graph.root, "web", "admin", "panel.ts")
+        with open(panel, "a") as f:
+            f.write('\nexport function openAgain(): boolean {\n  return checkUser("again");\n}\n')
+        repo = graph.result({"op": "repos"})[0]
+        refreshed = graph.result({"op": "refresh", "root": repo["root"], "name": repo["name"]})
+        self.assertGreater(refreshed["path_alias_imports"], 0)
+        after = check(refreshed, "refresh")
+        self.assertEqual(after[2], indexed[2] + 1)
+        REPORT["alias_counts"] = {"index": indexed, "refresh": after}
+
 
 class NoAliasConfigurationTest(unittest.TestCase):
     """Without a usable tsconfig.json or jsconfig.json nothing is rewritten."""

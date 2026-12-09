@@ -24,6 +24,7 @@
 //! parsed. An `extends` that names a package (not a relative path) is not
 //! followed.
 
+use codegraph::resolve::ResolveStats;
 use codegraph::store::Store;
 use serde_json::Value;
 use std::collections::HashMap;
@@ -46,8 +47,9 @@ struct Options {
 
 /// Rewrites, in every repository of `store`, the JavaScript and TypeScript
 /// imports that a path alias resolves to an indexed file, then lets the engine
-/// resolve each such repository again. Returns how many imports were rewritten.
-pub fn apply(store: &mut Store) -> Result<usize, String> {
+/// resolve each such repository again. Returns how many imports were rewritten,
+/// and the root and new resolve statistics of each repository resolved again.
+pub fn apply(store: &mut Store) -> Result<(usize, Vec<(PathBuf, ResolveStats)>), String> {
     let repos: Vec<(i64, PathBuf)> = store
         .repos()
         .map_err(|e| e.to_string())?
@@ -55,14 +57,16 @@ pub fn apply(store: &mut Store) -> Result<usize, String> {
         .map(|r| (r.id, r.root))
         .collect();
     let mut total = 0;
+    let mut resolved = Vec::new();
     for (repo_id, root) in repos {
         let n = apply_repo(store, repo_id, &root)?;
         if n > 0 {
-            codegraph::resolve::resolve_repo(store, repo_id, &root).map_err(|e| e.to_string())?;
+            let stats = codegraph::resolve::resolve_repo(store, repo_id, &root).map_err(|e| e.to_string())?;
+            resolved.push((root, stats));
             total += n;
         }
     }
-    Ok(total)
+    Ok((total, resolved))
 }
 
 fn apply_repo(store: &mut Store, repo_id: i64, root: &Path) -> Result<usize, String> {
