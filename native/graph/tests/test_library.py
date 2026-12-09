@@ -186,6 +186,195 @@ class GraphLibraryTest(unittest.TestCase):
         self.assertTrue(self.lib.praukron_graph_last_error())
 
 
+
+TSALIAS = os.path.join(HERE, "fixture", "tsalias")
+
+# Callers in the tsalias fixture, as (caller name, path). Every one but
+# checkRelative imports the function through a path alias.
+ALIAS_CALLERS = {
+    "checkUser": {("renderPage", "web/src/app/page.ts"), ("openPanel", "web/admin/panel.ts"),
+                  ("checkRelative", "web/src/app/relative.ts")},
+    "libVersion": {("renderPage", "web/src/app/page.ts")},
+    "buildToc": {("Home", "docs/pages/home.tsx")},
+    "formatMoney": {("cartTotal", "legacy/src/views/cart.js")},
+}
+
+CONFIG_FILES = ("web/tsconfig.json", "web/admin/tsconfig.json", "docs/tsconfig.json", "legacy/jsconfig.json")
+
+
+class AliasGraph:
+    """One copy of the tsalias fixture, indexed into its own store."""
+
+    def __init__(self, lib, prepare=None):
+        self.lib = lib
+        self.tmp = tempfile.mkdtemp(prefix="praukron-graph-alias-")
+        self.root = os.path.join(self.tmp, "tsalias")
+        shutil.copytree(TSALIAS, self.root)
+        if prepare:
+            prepare(self.root)
+        self.db = os.path.join(self.tmp, "store", "graph.db")
+        self.handle = lib.praukron_graph_open(json.dumps({"db": self.db}).encode())
+        if not self.handle:
+            raise AssertionError("open failed: %r" % lib.praukron_graph_last_error())
+        self.indexed = self.result({"op": "index", "roots": [self.root], "full": True})
+
+    def close(self):
+        self.lib.praukron_graph_close(self.handle)
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def result(self, request):
+        response = take(self.lib, self.lib.praukron_graph_call(self.handle, json.dumps(request).encode()))
+        if not response.get("ok"):
+            raise AssertionError(response)
+        return response["result"]
+
+    def callers(self, symbol):
+        tree = self.result({"op": "callers", "symbol": symbol, "depth": 1})
+        prefix = os.path.realpath(self.root) + os.sep
+        found = set()
+        for root in tree["roots"]:
+            for child in root.get("children", []):
+                path = os.path.realpath(child["file"]) if os.path.isabs(child["file"]) else child["file"]
+                found.add((child["name"], path[len(prefix):] if path.startswith(prefix) else path))
+        return found
+
+    def imports(self):
+        graph = self.result({"op": "graph"})
+        return graph, [e for e in graph["edges"] if e["kind"] == "import"]
+
+
+class PathAliasTest(unittest.TestCase):
+    """Imports through tsconfig.json and jsconfig.json path aliases resolve."""
+
+    @classmethod
+    def setUpClass(cls):
+        path = os.environ.get("PRAUKRON_GRAPH_LIB")
+        if not path:
+            raise unittest.SkipTest("PRAUKRON_GRAPH_LIB is not set")
+        cls.graph = AliasGraph(load(path))
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.graph.close()
+
+    def test_a_call_through_an_alias_finds_its_caller(self):
+        found = {}
+        for symbol, expected in sorted(ALIAS_CALLERS.items()):
+            callers = self.graph.callers(symbol)
+            found[symbol] = sorted("%s %s" % c for c in callers)
+            self.assertEqual(callers, expected, symbol)
+        REPORT["alias_callers"] = found
+
+    def test_each_configuration_applies_under_its_own_directory(self):
+        # web/tsconfig.json (baseUrl and paths), web/admin/tsconfig.json (extends
+        # it), docs/tsconfig.json (comments and trailing commas, paths without
+        # baseUrl) and legacy/jsconfig.json each resolve their own imports.
+        _, imports = self.graph.imports()
+        files = {n["id"]: n["path"] for n in self.graph.result({"op": "graph"})["nodes"] if n["kind"] == "file"}
+        got = {(e["path"], e["name"]): files.get(e["target"]) for e in imports}
+        self.assertEqual(got, {
+            ("web/src/app/page.ts", "@/lib/auth"): "web/src/lib/auth.ts",
+            ("web/src/app/page.ts", "@/lib"): "web/src/lib/index.ts",
+            ("web/src/app/relative.ts", "../lib/auth"): "web/src/lib/auth.ts",
+            ("web/admin/panel.ts", "@/lib/auth"): "web/src/lib/auth.ts",
+            ("docs/pages/home.tsx", "~/toc"): "docs/lib/toc.ts",
+            ("legacy/src/views/cart.js", "#/money"): "legacy/src/util/money.js",
+        })
+        self.assertEqual(self.graph.indexed["path_alias_imports"], 5)
+
+    def test_an_alias_call_gets_the_edge_of_a_relative_call(self):
+        graph = self.graph.result({"op": "graph"})
+        by_name = {(n.get("name"), n["path"]): n["id"] for n in graph["nodes"] if n["kind"] != "file"}
+        target = by_name[("checkUser", "web/src/lib/auth.ts")]
+
+        def call_from(name, path):
+            source = by_name[(name, path)]
+            edges = [e for e in graph["edges"] if e["kind"] == "call" and e["source"] == source
+                     and e["name"] == "checkUser"]
+            self.assertEqual(len(edges), 1, edges)
+            return edges[0]
+
+        relative = call_from("checkRelative", "web/src/app/relative.ts")
+        for name, path in (("renderPage", "web/src/app/page.ts"), ("openPanel", "web/admin/panel.ts")):
+            edge = call_from(name, path)
+            self.assertEqual(edge["target"], target, edge)
+            self.assertEqual(edge["confidence"], relative["confidence"], edge)
+        REPORT["alias_call_confidence"] = relative["confidence"]
+
+    def test_a_refresh_keeps_and_extends_the_resolution(self):
+        page = os.path.join(self.graph.root, "web", "src", "app", "page.ts")
+        with open(page, "a") as f:
+            f.write('\nimport { buildMenu } from "@/lib/menu";\n'
+                    'export function renderMenu(): string {\n  return buildMenu();\n}\n')
+        with open(os.path.join(self.graph.root, "web", "src", "lib", "menu.ts"), "w") as f:
+            f.write('export function buildMenu(): string {\n  return "menu";\n}\n')
+        name = self.graph.result({"op": "repos"})[0]["name"]
+        refreshed = self.graph.result({"op": "refresh", "root": self.graph.root, "name": name})
+        self.assertIn("path_alias_imports", refreshed)
+        self.assertEqual(self.graph.callers("buildMenu"), {("renderMenu", "web/src/app/page.ts")})
+        for symbol, expected in sorted(ALIAS_CALLERS.items()):
+            self.assertEqual(self.graph.callers(symbol), expected, symbol)
+        # Nothing changed: a second refresh rewrites nothing.
+        again = self.graph.result({"op": "refresh", "root": self.graph.root, "name": name})
+        self.assertEqual(again["path_alias_imports"], 0)
+
+
+class NoAliasConfigurationTest(unittest.TestCase):
+    """Without a usable tsconfig.json or jsconfig.json nothing is rewritten."""
+
+    @classmethod
+    def setUpClass(cls):
+        path = os.environ.get("PRAUKRON_GRAPH_LIB")
+        if not path:
+            raise unittest.SkipTest("PRAUKRON_GRAPH_LIB is not set")
+        cls.lib = load(path)
+
+    def check_unchanged(self, prepare):
+        graph = AliasGraph(self.lib, prepare)
+        try:
+            self.assertEqual(graph.indexed["path_alias_imports"], 0)
+            self.assertEqual(graph.callers("checkUser"), {("checkRelative", "web/src/app/relative.ts")})
+            for symbol in ("libVersion", "buildToc", "formatMoney"):
+                self.assertEqual(graph.callers(symbol), set(), symbol)
+            whole, imports = graph.imports()
+            # Every import keeps the specifier it was written with, and only the
+            # relative one is resolved, as the engine alone resolves them.
+            self.assertEqual(sorted((e["path"], e["name"], e["target"] is not None) for e in imports), [
+                ("docs/pages/home.tsx", "~/toc", False),
+                ("legacy/src/views/cart.js", "#/money", False),
+                ("web/admin/panel.ts", "@/lib/auth", False),
+                ("web/src/app/page.ts", "@/lib", False),
+                ("web/src/app/page.ts", "@/lib/auth", False),
+                ("web/src/app/relative.ts", "../lib/auth", True),
+            ])
+            con = sqlite3.connect(graph.db)
+            try:
+                extras = [x for (x,) in con.execute("SELECT extra FROM edges WHERE kind = 'import'")]
+            finally:
+                con.close()
+            self.assertFalse(any(x and "specifier" in x for x in extras), extras)
+            return whole["counts"]
+        finally:
+            graph.close()
+
+    def test_a_project_without_configuration_is_indexed_as_before(self):
+        def remove(root):
+            for name in CONFIG_FILES:
+                os.remove(os.path.join(root, name))
+        REPORT["no_alias_counts"] = self.check_unchanged(remove)
+
+    def test_an_unreadable_configuration_is_indexed_as_before(self):
+        def spoil(root):
+            # Not JSON at all, a directory where a file belongs, and an array.
+            with open(os.path.join(root, "web", "tsconfig.json"), "w") as f:
+                f.write("{ this is not json")
+            os.remove(os.path.join(root, "web", "admin", "tsconfig.json"))
+            os.remove(os.path.join(root, "docs", "tsconfig.json"))
+            os.mkdir(os.path.join(root, "docs", "tsconfig.json"))
+            with open(os.path.join(root, "legacy", "jsconfig.json"), "w") as f:
+                f.write("[1, 2]")
+        self.check_unchanged(spoil)
+
 def main():
     program = unittest.main(exit=False, verbosity=2)
     out = os.environ.get("PRAUKRON_GRAPH_REPORT")

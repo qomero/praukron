@@ -1,0 +1,9 @@
+// Comments and trailing commas, as tsc accepts them.
+{
+  /* The alias of this directory. */
+  "compilerOptions": {
+    "paths": {
+      "~/*": ["./lib/*",], // the "lib" folder
+    },
+  },
+}

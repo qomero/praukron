@@ -14,7 +14,13 @@
 //! `resolve`, `def`, `refs`, `callers`, `callees`, `path`, `impact` (the engine's
 //! own queries) and `graph`, which returns every node and edge the engine holds.
 //!
+//! After `index` and `refresh`, imports written through a path alias of a
+//! `tsconfig.json` or `jsconfig.json` are resolved too (module `tsalias`), and
+//! their count is added to the result as `path_alias_imports`.
+//!
 //! A panic inside the engine is caught at this boundary and returned as an error.
+
+mod tsalias;
 
 use codegraph::{config::Config, index, query, store::Store};
 use serde_json::{json, Value};
@@ -129,7 +135,7 @@ fn dispatch(engine: &mut Engine, v: &Value) -> Result<Value, String> {
                 .collect();
             let opts = index::IndexOptions { full: v["full"].as_bool().unwrap_or(false), budget: None };
             let st = index::index_roots(&mut engine.store, &engine.cfg, &roots, &opts).map_err(err)?;
-            to_json(serde_json::to_value(st))
+            with_aliases(engine, to_json(serde_json::to_value(st))?)
         }
         "refresh" => {
             let opts = index::IndexOptions::default();
@@ -141,7 +147,7 @@ fn dispatch(engine: &mut Engine, v: &Value) -> Result<Value, String> {
                 &opts,
             )
             .map_err(err)?;
-            to_json(serde_json::to_value(st))
+            with_aliases(engine, to_json(serde_json::to_value(st))?)
         }
         "repos" => Ok(Value::Array(
             engine
@@ -215,6 +221,26 @@ fn dispatch(engine: &mut Engine, v: &Value) -> Result<Value, String> {
         "graph" => whole_graph(engine, v),
         _ => Err(format!("unknown op `{op}`")),
     }
+}
+
+/// Resolves imports through `tsconfig.json` and `jsconfig.json` path aliases
+/// after an index or refresh (see `tsalias`), and adds to the engine's own
+/// statistics how many imports that rewrote, as `path_alias_imports`.
+fn with_aliases(engine: &mut Engine, mut stats: Value) -> Result<Value, String> {
+    let rewritten = tsalias::apply(&mut engine.store)?;
+    if let Some(object) = stats.as_object_mut() {
+        object.insert("path_alias_imports".into(), json!(rewritten));
+    }
+    Ok(stats)
+}
+
+/// The specifier an import was written with: the engine's own, or the one a
+/// path alias rewrite kept in the edge's `extra`.
+fn written_specifier(name: String, extra: Option<&str>) -> String {
+    extra
+        .and_then(|x| serde_json::from_str::<Value>(x).ok())
+        .and_then(|v| v["specifier"].as_str().map(str::to_string))
+        .unwrap_or(name)
 }
 
 /// Every node and edge the engine holds, read from its own store.
@@ -309,7 +335,7 @@ fn whole_graph(engine: &Engine, v: &Value) -> Result<Value, String> {
         let mut st = conn
             .prepare(
                 "SELECT e.id, e.repo_id, e.file_id, f.path, e.from_symbol, e.name, e.qualifier, e.kind, \
-                 e.line, e.col, e.to_symbol, e.to_file, e.confidence \
+                 e.line, e.col, e.to_symbol, e.to_file, e.confidence, e.extra \
                  FROM edges e JOIN files f ON f.id = e.file_id ORDER BY e.id",
             )
             .map_err(err)?;
@@ -320,15 +346,17 @@ fn whole_graph(engine: &Engine, v: &Value) -> Result<Value, String> {
                     (r.get::<_, Option<i64>>(4)?, r.get::<_, String>(5)?, r.get::<_, Option<String>>(6)?),
                     (r.get::<_, String>(7)?, r.get::<_, i64>(8)?, r.get::<_, i64>(9)?),
                     (r.get::<_, Option<i64>>(10)?, r.get::<_, Option<i64>>(11)?, r.get::<_, Option<String>>(12)?),
+                    r.get::<_, Option<String>>(13)?,
                 ))
             })
             .map_err(err)?;
         for row in rows {
-            let ((id, repo, file, path), (from, name, qualifier), (kind, line, col), (to_sym, to_file, confidence)) =
+            let ((id, repo, file, path), (from, name, qualifier), (kind, line, col), (to_sym, to_file, confidence), extra) =
                 row.map_err(err)?;
             if !keep(repo) {
                 continue;
             }
+            let name = if kind == "import" { written_specifier(name, extra.as_deref()) } else { name };
             if kind == "import" {
                 imports += 1;
             } else {
