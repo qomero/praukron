@@ -302,20 +302,23 @@ class PathAliasTest(unittest.TestCase):
         REPORT["alias_call_confidence"] = relative["confidence"]
 
     def test_a_refresh_keeps_and_extends_the_resolution(self):
-        page = os.path.join(self.graph.root, "web", "src", "app", "page.ts")
+        # A copy of its own: the edit below would change what the other tests see.
+        graph = AliasGraph(self.graph.lib)
+        self.addCleanup(graph.close)
+        page = os.path.join(graph.root, "web", "src", "app", "page.ts")
         with open(page, "a") as f:
             f.write('\nimport { buildMenu } from "@/lib/menu";\n'
                     'export function renderMenu(): string {\n  return buildMenu();\n}\n')
-        with open(os.path.join(self.graph.root, "web", "src", "lib", "menu.ts"), "w") as f:
+        with open(os.path.join(graph.root, "web", "src", "lib", "menu.ts"), "w") as f:
             f.write('export function buildMenu(): string {\n  return "menu";\n}\n')
-        name = self.graph.result({"op": "repos"})[0]["name"]
-        refreshed = self.graph.result({"op": "refresh", "root": self.graph.root, "name": name})
+        name = graph.result({"op": "repos"})[0]["name"]
+        refreshed = graph.result({"op": "refresh", "root": graph.root, "name": name})
         self.assertIn("path_alias_imports", refreshed)
-        self.assertEqual(self.graph.callers("buildMenu"), {("renderMenu", "web/src/app/page.ts")})
+        self.assertEqual(graph.callers("buildMenu"), {("renderMenu", "web/src/app/page.ts")})
         for symbol, expected in sorted(ALIAS_CALLERS.items()):
-            self.assertEqual(self.graph.callers(symbol), expected, symbol)
+            self.assertEqual(graph.callers(symbol), expected, symbol)
         # Nothing changed: a second refresh rewrites nothing.
-        again = self.graph.result({"op": "refresh", "root": self.graph.root, "name": name})
+        again = graph.result({"op": "refresh", "root": graph.root, "name": name})
         self.assertEqual(again["path_alias_imports"], 0)
 
 
