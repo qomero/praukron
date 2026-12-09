@@ -47,8 +47,13 @@ A request is `{"op": "<operation>", ...}`:
 | `impact` | `target`, `depth`, `limit` |
 | `graph` | optional `repo` |
 
-All but `graph` are the engine's own queries. `graph` returns everything the
-engine holds:
+All but `graph` are the engine's own queries. After `index` and `refresh`
+the library also resolves TypeScript and JavaScript imports written through a
+path alias of the nearest `tsconfig.json` or `jsconfig.json` (`src/tsalias.rs`):
+it rewrites such an import's specifier in the store to the relative path of the
+file the alias names, keeps the original in the edge's `extra` as `specifier`,
+and runs the engine's resolver again. Their result adds `path_alias_imports`,
+the number of imports rewritten. `graph` returns everything the engine holds:
 
 - `repos`: `{id, name, root}`.
 - `nodes`: files `{id: "f:<n>", kind: "file", repo, path, lang, start_line, end_line}`
@@ -56,7 +61,8 @@ engine holds:
   start_line, end_line, exported}`. Paths are relative to the repository root.
 - `edges`: `{id, kind, source, target, name, qualifier, path, line, col,
   confidence}`. `kind` is the engine's (`call`, `ref`, `impl`, `inherit`,
-  `import`, `value`). `source` is the enclosing symbol, or the file for a
+  `import`, `value`); an import's `name` is the specifier as written.
+  `source` is the enclosing symbol, or the file for a
   file-level reference; `target` is the resolved symbol, else the resolved file
   for an import, else null.
 - `counts`: files, symbols, nodes, edges, and import, non-import and resolved
@@ -69,9 +75,11 @@ PRAUKRON_GRAPH_LIB=native/graph/target/release/libpraukron_graph.dylib \
     python3 -I native/graph/tests/test_library.py
 ```
 
-The test uses the standard library only. It indexes `tests/fixture/`, checks
-the callers of known functions, and compares the whole-graph export with the
-engine's statistics and with the rows of its SQLite store.
+The test uses the standard library only. It indexes `tests/fixture/shop`,
+checks the callers of known functions, and compares the whole-graph export with
+the engine's statistics and with the rows of its SQLite store. It indexes
+`tests/fixture/tsalias` to check imports through path aliases, and copies of it
+without a usable configuration file to check that nothing changes then.
 
 ## Third-party code
 

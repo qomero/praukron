@@ -126,6 +126,17 @@ What is not there yet, and the limits of what is:
   engine resolved about 30 % of the edges that are not imports; most of the
   rest are method calls on a value whose type it does not know. A relative
   `from . import x` is attributed to the package file. SQL is not indexed.
+- **TypeScript and JavaScript path aliases are read from tsconfig.json and
+  jsconfig.json.** An import such as `from "@/lib/auth"` resolves through the
+  `compilerOptions.paths` and `baseUrl` of the nearest `tsconfig.json` (or
+  `jsconfig.json`) above the importing file, following `extends` by relative
+  path and allowing comments and trailing commas; its calls then get the edge
+  a relative import would give them. Left unresolved: an `extends` that names
+  a package, a pattern with more than one `*`, an alias whose target is not an
+  indexed file, and `package.json` `imports` and `exports`. A change to a
+  `jsconfig.json` or to a configuration that is only extended (such as
+  `tsconfig.base.json`) is seen when the importing file changes or on a full
+  `engine index`; a change to any `tsconfig.json` re-reads the repository.
 - **A resolved edge can be wrong.** On Rust (ripgrep 16.0.0, 105 files) the
   engine resolved 51 % of the non-import edges. An independent audit of a
   sample found 28 of 30 resolved call edges right and 2 wrong, 14 of 30
