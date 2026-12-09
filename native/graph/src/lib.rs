@@ -16,7 +16,8 @@
 //!
 //! After `index` and `refresh`, imports written through a path alias of a
 //! `tsconfig.json` or `jsconfig.json` are resolved too (module `tsalias`), and
-//! their count is added to the result as `path_alias_imports`.
+//! their count is added to the result as `path_alias_imports`. The result's
+//! resolve counts are those of the store after that step, as `status` reports.
 //!
 //! A panic inside the engine is caught at this boundary and returned as an error.
 
@@ -135,7 +136,7 @@ fn dispatch(engine: &mut Engine, v: &Value) -> Result<Value, String> {
                 .collect();
             let opts = index::IndexOptions { full: v["full"].as_bool().unwrap_or(false), budget: None };
             let st = index::index_roots(&mut engine.store, &engine.cfg, &roots, &opts).map_err(err)?;
-            with_aliases(engine, to_json(serde_json::to_value(st))?)
+            with_aliases(engine, to_json(serde_json::to_value(st))?, None)
         }
         "refresh" => {
             let opts = index::IndexOptions::default();
@@ -147,7 +148,7 @@ fn dispatch(engine: &mut Engine, v: &Value) -> Result<Value, String> {
                 &opts,
             )
             .map_err(err)?;
-            with_aliases(engine, to_json(serde_json::to_value(st))?)
+            with_aliases(engine, to_json(serde_json::to_value(st))?, Some(Path::new(req_str(v, "root")?)))
         }
         "repos" => Ok(Value::Array(
             engine
@@ -226,11 +227,40 @@ fn dispatch(engine: &mut Engine, v: &Value) -> Result<Value, String> {
 /// Resolves imports through `tsconfig.json` and `jsconfig.json` path aliases
 /// after an index or refresh (see `tsalias`), and adds to the engine's own
 /// statistics how many imports that rewrote, as `path_alias_imports`.
-fn with_aliases(engine: &mut Engine, mut stats: Value) -> Result<Value, String> {
-    let rewritten = tsalias::apply(&mut engine.store)?;
-    if let Some(object) = stats.as_object_mut() {
-        object.insert("path_alias_imports".into(), json!(rewritten));
+///
+/// The engine took its resolve counts before this step, so they are taken
+/// again from the store afterwards, as `status` reads them: `symbols`, `edges`
+/// and `resolved_edges` from the counts each resolve stores per repository
+/// (every repository for an index, the refreshed one, `refreshed`, for a
+/// refresh), and the `resolve` of each changed repository resolved again.
+fn with_aliases(engine: &mut Engine, mut stats: Value, refreshed: Option<&Path>) -> Result<Value, String> {
+    let (rewritten, resolved) = tsalias::apply(&mut engine.store)?;
+    let Some(object) = stats.as_object_mut() else { return Ok(stats) };
+    object.insert("path_alias_imports".into(), json!(rewritten));
+    if resolved.is_empty() {
+        return Ok(stats);
     }
+    if let Some(Value::Array(changed)) = object.get_mut("changed_repos") {
+        for repo in changed.iter_mut() {
+            let root = repo["root"].as_str().unwrap_or_default().to_string();
+            if let Some((_, rs)) = resolved.iter().find(|(r, _)| codegraph::util::slash(r) == root) {
+                repo["resolve"] = serde_json::to_value(rs).map_err(err)?;
+            }
+        }
+    }
+    let repos = engine.store.repos().map_err(err)?;
+    let counted: Vec<_> = match refreshed {
+        // The engine counts a refresh from the repository whose root is the one given.
+        Some(root) => repos.iter().filter(|r| r.root == root).collect(),
+        None => repos.iter().collect(),
+    };
+    if counted.is_empty() {
+        return Ok(stats);
+    }
+    let sum = |i: usize| counted.iter().map(|r| r.counts[i]).sum::<i64>();
+    object.insert("symbols".into(), json!(sum(0)));
+    object.insert("edges".into(), json!(sum(1)));
+    object.insert("resolved_edges".into(), json!(sum(2)));
     Ok(stats)
 }
 
