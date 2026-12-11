@@ -229,9 +229,9 @@ The goal is not agreement but a decidable disagreement.
 
 ## Checkpoint
 
-Checkpoint in time to finish writing before any context, token, time, session,
-rate, or quota limit, compaction, or handoff. Without a meter, checkpoint after
-each milestone, before a long step, and before ending. Preserve the active
+Checkpoint in time to finish writing before any
+context, token, time, session, rate, or quota limit, compaction, or handoff.
+Without a meter, checkpoint after each milestone, before a long step, and before ending. Preserve the active
 task, exact stopping point, unfinished work, and next action.
 
 <!-- project-praukron:end -->

@@ -222,7 +222,7 @@ class TestCoordinatorCommand(unittest.TestCase):
              "governing ADRs, current handoff, and, when a coordinator runs the work, the\ntask's `brief` and the `conventions` it rests on. You may implement, test,\nproduce evidence, raise an Acceptance Change Request, and update the handoff."),
             ('You receive the same contract, the implementation and its evidence. Classify',
              'You receive the same contract plus the implementation and its evidence. Classify'),
-            ('Checkpoint in time to finish writing before any context, token, time, session,\nrate, or quota limit, compaction, or handoff. Without a meter, checkpoint after\neach milestone, before a long step, and before ending. Preserve the active\ntask, exact stopping point, unfinished work, and next action.',
+            ('Checkpoint in time to finish writing before any\ncontext, token, time, session, rate, or quota limit, compaction, or handoff.\nWithout a meter, checkpoint after each milestone, before a long step, and before ending. Preserve the active\ntask, exact stopping point, unfinished work, and next action.',
              'Checkpoint early enough to finish writing when the agent or host approaches\nany context, token, time, session, rate, or quota limit, or before compaction\nor handoff. Without a meter, checkpoint after each milestone, before a long\nstep, and before ending. Preserve the active task, exact stopping point,\nunfinished work, and next action.'),
         ):
             agents = agents.replace(new, before, 1)
