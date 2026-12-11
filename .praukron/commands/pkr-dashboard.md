@@ -19,8 +19,9 @@ echo $! > .praukron/runtime/serve/dashboard.pid
 
 `praukron dashboard --serve` renders the page, serves it on 127.0.0.1 at a
 free port and opens it in the browser. Wait until the log holds the line
-`Serving the dashboard at http://127.0.0.1:<port>/?token=<token>`, then tell
-the owner:
+`Serving the dashboard at http://127.0.0.1:<port>/?token=<token>`, which can
+take some seconds on a slow machine; check the log again rather than starting
+another server. Then tell the owner:
 
 - the address with its token, exactly as printed;
 - that the server listens on 127.0.0.1 only, so the page is reachable only

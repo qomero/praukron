@@ -88,8 +88,23 @@ class WorkflowCase(unittest.TestCase):
             match = SERVE.search(log.read_text(encoding="utf-8")) if log.exists() else None
             if match:
                 return match.group(1)
+            if not alive(self.pid()):
+                break
             time.sleep(0.1)
-        self.fail(f"the server printed no address: {log.read_text(encoding='utf-8') if log.exists() else ''}")
+        self.fail(f"the server printed no address: {log.read_text(encoding='utf-8') if log.exists() else ''}"
+                  f"{self.where()}")
+
+    def where(self) -> str:
+        """Where a server that printed nothing is: its state and, on macOS, its stack."""
+        pid = str(self.pid())
+        seen = subprocess.run(["ps", "-p", pid, "-o", "stat=,etime=,command="],
+                              capture_output=True, text=True).stdout.strip()
+        stack = ""
+        if sys.platform == "darwin" and seen:
+            sampled = subprocess.run(["sample", pid, "1"], capture_output=True, text=True, timeout=60).stdout
+            stack = "\n".join(line for line in sampled.splitlines() if "Python" in line or "socket" in line
+                              or "getaddrinfo" in line or "getnameinfo" in line or "dns" in line.lower())[-4000:]
+        return f"\nprocess: {seen or 'exited'}\n{stack}"
 
     def pid(self) -> int:
         return int((self.dir / STATE / "dashboard.pid").read_text(encoding="utf-8").strip())
@@ -125,6 +140,26 @@ class TestServeByDefault(WorkflowCase):
         ):
             with self.subTest(point=point):
                 self.assertIn(point, text)
+
+
+class TestStartsWithoutAddressLookup(unittest.TestCase):
+    """AC-T-CMD-DASHBOARD-01-01: the address is printed without a reverse DNS lookup of 127.0.0.1,
+    which stalled the server for longer than 30 s on macOS CI runners."""
+
+    def test_binding_the_server_never_looks_up_its_own_name(self) -> None:
+        from unittest import mock
+
+        from praukron import serve
+
+        root = Path(tempfile.mkdtemp(prefix="praukron-cmd-bind-"))
+        self.addCleanup(shutil.rmtree, root, True)
+        build_fixture(root)
+        with mock.patch("socket.getfqdn", side_effect=AssertionError("reverse lookup")), \
+                mock.patch("socket.gethostbyaddr", side_effect=AssertionError("reverse lookup")):
+            server, _, url = serve.make_server(root)
+        self.addCleanup(server.server_close)
+        self.assertEqual(server.server_name, "127.0.0.1")
+        self.assertTrue(url.startswith(f"http://127.0.0.1:{server.server_address[1]}/?token="))
 
 
 class TestArguments(WorkflowCase):
