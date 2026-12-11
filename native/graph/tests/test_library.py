@@ -21,6 +21,7 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 FIXTURE = os.path.join(HERE, "fixture", "shop")
 OUTLINE_FIXTURE = os.path.join(HERE, "fixture", "outline")
+RUST_WORKSPACE = os.path.join(HERE, "fixture", "rustws")
 ENGINE_COMMIT = "0dbef57e463cd7511376487146b875fb91b4050d"
 
 # Callers the fixture defines, as (caller name, file path suffix).
@@ -444,6 +445,39 @@ EXPECTED_OUTLINES = {
         ("function", "ids", 13, 15),
         ("function", "render", 17, 19),
     ]),
+    "ledger.rs": ("rust", [
+        ("struct", "Ledger", 3, 5),
+        ("enum", "Entry", 7, 10),
+        ("trait", "Account", 12, 20),
+        ("method", "Account.balance", 15, 15),
+        ("method", "Account.describe", 17, 19),
+        ("method", "Ledger.new", 23, 25),
+        ("method", "Ledger.post", 27, 32),
+        ("type", "Ledger.Unit", 36, 36),
+        ("method", "Ledger.balance", 38, 40),
+        ("method", "Ledger.fmt", 44, 46),
+        ("type", "Amount", 49, 49),
+        ("module", "audit", 51, 68),
+        ("struct", "audit::Check", 52, 54),
+        ("method", "audit::Check.pass", 57, 59),
+        ("function", "audit::run", 62, 67),
+        ("function", "audit::run::inner", 63, 65),
+        ("macro", "twice", 70, 74),
+        ("const", "LIMIT", 76, 76),
+    ]),
+    "store.go": ("go", [
+        ("interface", "Reader", 5, 7),
+        ("method", "Reader.Read", 6, 6),
+        ("struct", "Store", 9, 11),
+        ("struct", "Set", 13, 15),
+        ("type", "Key", 17, 17),
+        ("function", "New", 19, 21),
+        ("method", "Store.Read", 23, 29),
+        ("method", "Store.Len", 31, 33),
+        ("method", "Set.Add", 35, 37),
+        ("const", "Limit", 39, 39),
+        ("var", "Default", 41, 41),
+    ]),
 }
 
 
@@ -478,7 +512,7 @@ class OutlineTest(unittest.TestCase):
                 got = [(s["kind"], s["qname"], s["start_line"], s["end_line"]) for s in result["symbols"]]
                 self.assertEqual(got, expected)
                 for symbol in result["symbols"]:
-                    self.assertEqual(symbol["qname"].rsplit(".", 1)[-1], symbol["name"])
+                    self.assertEqual(symbol["qname"].rsplit(".", 1)[-1].rsplit("::", 1)[-1], symbol["name"])
 
     def test_the_parent_is_the_enclosing_definition(self):
         result = outline(self.lib, "billing.ts", self.read("billing.ts"))["result"]
@@ -487,6 +521,20 @@ class OutlineTest(unittest.TestCase):
         self.assertEqual(symbols[by_name["Ledger.post"]["parent"]]["qname"], "Ledger")
         self.assertEqual(symbols[by_name["fetchAll.inner"]["parent"]]["qname"], "fetchAll")
         self.assertIsNone(by_name["helper"]["parent"])
+
+    def test_the_parent_of_a_rust_or_go_definition(self):
+        symbols = outline(self.lib, "ledger.rs", self.read("ledger.rs"))["result"]["symbols"]
+        by_name = {s["qname"]: s for s in symbols}
+        self.assertEqual(symbols[by_name["Account.balance"]["parent"]]["qname"], "Account")
+        self.assertEqual(symbols[by_name["audit::Check.pass"]["parent"]]["qname"], "audit")
+        self.assertEqual(symbols[by_name["audit::run::inner"]["parent"]]["qname"], "audit::run")
+        # An `impl` block is no definition: its methods sit at the top.
+        self.assertIsNone(by_name["Ledger.post"]["parent"])
+        self.assertIsNone(by_name["Ledger.fmt"]["parent"])
+        symbols = outline(self.lib, "store.go", self.read("store.go"))["result"]["symbols"]
+        by_name = {s["qname"]: s for s in symbols}
+        self.assertEqual(symbols[by_name["Reader.Read"]["parent"]]["qname"], "Reader")
+        self.assertIsNone(by_name["Store.Read"]["parent"])
 
     def test_the_extension_names_the_language(self):
         source = b"export function f() {\n  return 1;\n}\n"
@@ -499,16 +547,21 @@ class OutlineTest(unittest.TestCase):
                                   for s in result["symbols"]], [("function", "f", 1, 3)])
 
     def test_a_syntax_error_is_reported(self):
-        result = outline(self.lib, "broken.ts", self.read("broken.ts"))
+        for name in ("broken.ts", "broken.rs"):
+            with self.subTest(file=name):
+                result = outline(self.lib, name, self.read(name))
+                self.assertTrue(result["ok"], result)
+                self.assertTrue(result["result"]["has_errors"])
+        result = outline(self.lib, "broken.go", b"package x\n\nfunc (s *S) {\n")
         self.assertTrue(result["ok"], result)
         self.assertTrue(result["result"]["has_errors"])
 
     def test_another_language_is_refused(self):
-        for path in ("lib.rs", "main.go", "app.py", "README"):
+        for path in ("lib.c", "lib.h", "app.cpp", "app.py", "README"):
             with self.subTest(path=path):
-                response = outline(self.lib, path, b"fn main() {}\n")
+                response = outline(self.lib, path, b"int main(void) { return 0; }\n")
                 self.assertFalse(response["ok"])
-                self.assertIn("only TypeScript, TSX and JavaScript", response["error"])
+                self.assertIn("only TypeScript, TSX, JavaScript, Rust and Go", response["error"])
 
     def test_empty_text_and_a_malformed_request(self):
         empty = outline(self.lib, "a.ts", b"")
@@ -518,6 +571,74 @@ class OutlineTest(unittest.TestCase):
         self.assertFalse(bad["ok"])
         missing = take(self.lib, self.lib.praukron_graph_outline(b"{}", b"", 0))
         self.assertEqual(missing, {"ok": False, "error": "missing `path`"})
+
+
+def call_edge_report(graph):
+    """The share of call edges the engine resolved to a symbol, and every one it did not."""
+    nodes = {n["id"]: n for n in graph["nodes"]}
+    calls = [e for e in graph["edges"] if e["kind"] == "call"]
+    resolved = [e for e in calls if e["target"] and e["target"].startswith("s:")]
+
+    def caller(edge):
+        node = nodes.get(edge["source"], {})
+        return node.get("qname") or node.get("path")
+
+    unresolved = sorted(
+        ("%s:%d" % (e["path"], e["line"]), caller(e),
+         (e["qualifier"] + "." if e["qualifier"] else "") + e["name"])
+        for e in calls if e not in resolved)
+    return {
+        "call_edges": len(calls),
+        "resolved": len(resolved),
+        "share_resolved": round(len(resolved) / len(calls), 4) if calls else None,
+        "unresolved": [{"at": at, "caller": who, "call": what} for at, who, what in unresolved],
+        "resolved_edges": sorted("%s:%d %s -> %s" % (e["path"], e["line"], caller(e),
+                                                    nodes[e["target"]]["path"] + "#" + nodes[e["target"]]["qname"])
+                                 for e in resolved),
+        "by_confidence": dict(sorted(collections.Counter(e["confidence"] for e in resolved).items())),
+    }
+
+
+class RustWorkspaceTest(unittest.TestCase):
+    """A synthetic Rust workspace of three crates, with modules, traits, impl
+    blocks and generics, indexed and exported; the share of its call edges the
+    engine resolved is measured and reported, never asserted."""
+
+    @classmethod
+    def setUpClass(cls):
+        path = os.environ.get("PRAUKRON_GRAPH_LIB")
+        if not path:
+            raise unittest.SkipTest("PRAUKRON_GRAPH_LIB is not set")
+        cls.lib = load(path)
+        cls.tmp = tempfile.mkdtemp(prefix="praukron-graph-rust-")
+        cls.root = os.path.join(cls.tmp, "rustws")
+        shutil.copytree(RUST_WORKSPACE, cls.root)
+        cls.handle = cls.lib.praukron_graph_open(
+            json.dumps({"db": os.path.join(cls.tmp, "store", "graph.db")}).encode())
+        if not cls.handle:
+            raise AssertionError("open failed: %r" % cls.lib.praukron_graph_last_error())
+        cls.indexed = take(cls.lib, cls.lib.praukron_graph_call(
+            cls.handle, json.dumps({"op": "index", "roots": [cls.root], "full": True}).encode()))
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.lib.praukron_graph_close(cls.handle)
+        shutil.rmtree(cls.tmp, ignore_errors=True)
+
+    def test_the_share_of_resolved_call_edges_is_reported(self):
+        self.assertTrue(self.indexed.get("ok"), self.indexed)
+        self.assertEqual(self.indexed["result"]["files"], 7)
+        self.assertEqual(self.indexed["result"]["parse_errors"], 0)
+        response = take(self.lib, self.lib.praukron_graph_call(self.handle, json.dumps({"op": "graph"}).encode()))
+        self.assertTrue(response.get("ok"), response)
+        report = call_edge_report(response["result"])
+        REPORT["rust_workspace"] = report
+        sys.stdout.write("\nRust workspace: %d of %d call edges resolved (%s)\n" % (
+            report["resolved"], report["call_edges"], report["share_resolved"]))
+        for edge in report["unresolved"]:
+            sys.stdout.write("  unresolved %(at)s in %(caller)s: %(call)s\n" % edge)
+        self.assertGreater(report["call_edges"], 0)
+        self.assertEqual(report["resolved"] + len(report["unresolved"]), report["call_edges"])
 
 
 def main():

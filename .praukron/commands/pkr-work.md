@@ -39,14 +39,14 @@ an execution failure, a blocked gate, or a regression, naming the task it came
 from and what it affects. Summarize; never record secrets, credentials, or
 private reasoning.
 
-The files and Python symbols a task changes need nothing from you (TypeScript, TSX
-and JavaScript symbols too when the graph library is present): in a Git
+The files and Python symbols a task changes need nothing from you (TypeScript, TSX,
+JavaScript, Rust and Go symbols too when the graph library is present): in a Git
 repository, the claim notes the commit and the write that sets the task `DONE`
 records them as observed references. Read that reply's `capture` and say in
 your report when it was skipped, and why. Then `ref add` what it cannot know,
 as observed references: the symbols you changed in each file it lists in
 `symbolsUnresolved` (files that are not Python, or, with the graph library
-present, not Python, TypeScript, TSX or JavaScript), and any file the task reads,
+present, not Python, TypeScript, TSX, JavaScript, Rust or Go), and any file the task reads,
 verifies or documents without changing it. To find a task's code, or the tasks
 of a file or symbol, run `.praukron/praukron refs <task|path|path#symbol>` or
 read `references` in `context <task>` and `retrieve <task>`;

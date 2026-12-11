@@ -23,7 +23,7 @@ takes its phase from its module), a `Domain:`
 decision is made or acted on. Keep the single intent at the exact execution point. A task is
 done only when its frozen contract in `ACCEPTANCE.md` has sufficient evidence.
 Claim a task before changing code: in Git, setting it `DONE` then records its
-changed files and Python symbols, and with the graph library TypeScript, TSX and JavaScript symbols; report a skipped `capture`. Record the rest
+changed files and Python symbols, and with the graph library TypeScript, TSX, JavaScript, Rust and Go symbols; report a skipped `capture`. Record the rest
 with `praukron ref add`: planned scope when you know it at the start, symbols
 in the reply's `symbolsUnresolved` files, and files only read, verified or
 documented. `praukron refs` finds a task's code or a file's tasks, and

@@ -34,13 +34,23 @@ Every call takes and returns UTF-8 JSON text.
 
 `praukron_graph_outline` needs no handle and no index. Its request is
 `{"path": "<path>"}`: the extension names the language, and only TypeScript
-(`.ts`, `.mts`, `.cts`), TSX (`.tsx`) and JavaScript (`.js`, `.jsx`, `.mjs`,
-`.cjs`) are outlined; any other path is an error. `text` is the file's bytes,
+(`.ts`, `.mts`, `.cts`), TSX (`.tsx`), JavaScript (`.js`, `.jsx`, `.mjs`,
+`.cjs`), Rust (`.rs`) and Go (`.go`) are outlined; any other path is an
+error. `text` is the file's bytes,
 read with the engine's own grammars and tag queries (`src/outline.rs`). The
 result is `{path, lang, lines, has_errors, limited, symbols}`, each symbol
 `{kind, name, qname, start_line, end_line, parent}`: `qname` is qualified
 inside the file (`Class.method`), lines are 1-based, and `parent` is the index
-of the enclosing symbol or null. `has_errors` says the grammar met a syntax
+of the enclosing symbol or null. Kinds are the engine's (`function`, `method`,
+`class`, `struct`, `interface`, `trait`, `type`, `enum`, `module`, `macro`,
+`const`, `var`). A Go method's `qname` is `Receiver.method` (`Set.Add` for
+`func (s *Set[T]) Add`), an interface method's `Interface.method`. Rust keeps
+the engine's `::` between modules and nested items (`audit::run::inner`) but
+joins a method to its type with `.`: `Ledger.post` in `impl Ledger`,
+`Ledger.fmt` in `impl Display for Ledger` (a trait `impl`'s method is named
+after the implementing type, not the trait), `Account.balance` for a method
+`trait Account` declares, `audit::Check.pass` inside `mod audit`; an `impl`'s
+associated type is `Ledger.Unit`. `has_errors` says the grammar met a syntax
 error, `limited` that the engine bounded its reading.
 
 A request is `{"op": "<operation>", ...}`:
