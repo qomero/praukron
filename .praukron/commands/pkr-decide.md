@@ -1,3 +1,8 @@
+---
+description: Record or supersede a Praukron decision
+usage: /pkr-decide [decision]
+---
+
 # /pkr-decide
 
 Use this workflow as soon as a material project choice is made, accepted, or

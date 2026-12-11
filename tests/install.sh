@@ -88,7 +88,7 @@ for file in project.json README.md STATE.md TASK_GRAPH.md; do
 done
 rm -rf "$fixture/first-compile"
 
-for command in init work decide checkpoint resume coordinate baseline dashboard; do
+for command in init work decide checkpoint resume coordinate baseline dashboard help; do
   test -f "$fixture/.praukron/commands/pkr-$command.md"
   test -f "$fixture/.claude/commands/pkr-$command.md"
   test -f "$fixture/.opencode/commands/pkr-$command.md"
@@ -108,7 +108,7 @@ if grep -rn "$old_names" "$fixture/AGENTS.md" "$fixture/CLAUDE.md" "$fixture/.pr
   echo "installed guidance still names a workflow by its old name" >&2
   exit 1
 fi
-for command in init work decide checkpoint resume coordinate baseline dashboard; do
+for command in init work decide checkpoint resume coordinate baseline dashboard help; do
   grep -Fq "\`/pkr-$command" "$fixture/AGENTS.md"
 done
 grep -Fq '`/pkr-resume`' "$fixture/CLAUDE.md"
@@ -220,10 +220,10 @@ records_of "$guide" > "$fixture/records-before"
 make_source "$fixture/source-two" two
 "$fixture/source-two/install.sh" "$guide" --no-link > "$guide/output"
 # Unedited guidance is replaced, and named.
-for command in init decide checkpoint resume coordinate baseline dashboard; do
+for command in init decide checkpoint resume coordinate baseline dashboard help; do
   cmp "$fixture/source-two/.praukron/commands/pkr-$command.md" "$guide/.praukron/commands/pkr-$command.md"
 done
-for command in init work decide checkpoint resume coordinate baseline dashboard; do
+for command in init work decide checkpoint resume coordinate baseline dashboard help; do
   cmp "$fixture/source-two/.claude/commands/pkr-$command.md" "$guide/.claude/commands/pkr-$command.md"
   cmp "$fixture/source-two/.opencode/commands/pkr-$command.md" "$guide/.opencode/commands/pkr-$command.md"
 done
@@ -752,7 +752,7 @@ if [ -e "$root/.git" ]; then
   chronicle_of "$upgrade" > "$fixture/upgrade-chronicle"
   validation_of "$upgrade" > "$fixture/upgrade-errors-before"
   "$root/install.sh" existing "$upgrade" --no-link > "$upgrade/output"
-  for command in init work decide checkpoint resume coordinate baseline dashboard; do
+  for command in init work decide checkpoint resume coordinate baseline dashboard help; do
     cmp "$root/.praukron/commands/pkr-$command.md" "$upgrade/.praukron/commands/pkr-$command.md"
     cmp "$root/.claude/commands/pkr-$command.md" "$upgrade/.claude/commands/pkr-$command.md"
     cmp "$root/.opencode/commands/pkr-$command.md" "$upgrade/.opencode/commands/pkr-$command.md"

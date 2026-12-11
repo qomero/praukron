@@ -1,3 +1,8 @@
+---
+description: Open the Praukron dashboard; serve it on this machine by default
+usage: /pkr-dashboard [static|stop] [--lang <code>]
+---
+
 # /pkr-dashboard
 
 Open the project dashboard for the owner. The argument is empty, `static` or

@@ -1,3 +1,8 @@
+---
+description: Prepare a Praukron handoff
+usage: /pkr-checkpoint
+---
+
 # /pkr-checkpoint
 
 Prepare the chronicle for another person or agent:

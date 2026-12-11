@@ -41,15 +41,15 @@ report the inconsistency rather than reconciling it silently. A packet's
 `problems` lists references that do not resolve.
 `.praukron/chronicle/README.md` explains how the records work.
 
-Use the deterministic tool rather than re-deriving state from files:
+Use the tool rather than re-deriving state from files:
 
 ```sh
 .praukron/praukron status          # phase, progress, ready, blocked, gates, next
 .praukron/praukron explain T-123   # one task: deps, criteria, blockers, evidence
 .praukron/praukron context         # orientation: phase, in flight, ready, blocked, path
-.praukron/praukron context T-123   # the packet needed to start that task
+.praukron/praukron context T-123   # the packet to start that task
 .praukron/praukron retrieve "why is P1 blocked?"   # only the records a question needs
-.praukron/praukron validate        # check authority before and after editing it
+.praukron/praukron validate        # check authority around an edit
 .praukron/praukron compile         # refresh compiled/ after changing chronicle/
 .praukron/praukron dashboard       # a browsable page of the same state
 ```
@@ -121,9 +121,10 @@ Recognize these workflows:
 - `/pkr-decide` → `.praukron/commands/pkr-decide.md`
 - `/pkr-checkpoint` → `.praukron/commands/pkr-checkpoint.md`
 - `/pkr-resume` → `.praukron/commands/pkr-resume.md`
-- `/pkr-coordinate` → `.praukron/commands/pkr-coordinate.md` (when you run other agents)
+- `/pkr-coordinate` → `.praukron/commands/pkr-coordinate.md`
 - `/pkr-baseline` → `.praukron/commands/pkr-baseline.md` (only when the owner asks)
 - `/pkr-dashboard [static|stop]` → `.praukron/commands/pkr-dashboard.md` (this machine only)
+- `/pkr-help [name]` → `.praukron/commands/pkr-help.md`
 
 Maintain the chronicle automatically; do not wait for a Praukron command. Before
 starting newly requested work, create or claim its task, give it one `Module:`
