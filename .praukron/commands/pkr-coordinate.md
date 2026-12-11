@@ -1,3 +1,8 @@
+---
+description: Coordinate other Praukron agents
+usage: /pkr-coordinate [task]
+---
+
 # /pkr-coordinate
 
 When one agent or person runs others, keep how work is run in

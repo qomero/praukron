@@ -1,3 +1,8 @@
+---
+description: Propose ADRs for decisions an existing codebase already depends on
+usage: /pkr-baseline [focus]
+---
+
 # /pkr-baseline
 
 Run this workflow only when the project owner explicitly asks for it. It is

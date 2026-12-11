@@ -1,3 +1,8 @@
+---
+description: Start or continue one Praukron task
+usage: /pkr-work [task]
+---
+
 # /pkr-work
 
 Run `.praukron/praukron status` for the current position, or read

@@ -222,6 +222,14 @@ class TestCoordinatorCommand(unittest.TestCase):
         agents = agents.replace(" A map's research or grilling ticket does not\nclose over a change outside "
                                 "`.praukron/`; a grilling ticket closes only on the\nowner's "
                                 "`respond <task> GUIDE --confirm`.", "")
+        # The help workflow (T-CMD-HELP-01) added one line and tightened wording since.
+        agents = re.sub(r"(?m)^- `/pkr-help .*\n", "", agents)
+        for new, before in (
+            ("# check authority around an edit", "# check authority before and after editing it"),
+            ("Use the tool rather than re-deriving", "Use the deterministic tool rather than re-deriving"),
+            ("# the packet to start that task", "# the packet needed to start that task"),
+        ):
+            agents = agents.replace(new, before, 1)
         # The dashboard workflow (T-CMD-DASHBOARD-01) added one line and tightened wording since.
         agents = re.sub(r"(?m)^- `/pkr-dashboard`.*\n|^- `/pkr-dashboard .*\n", "", agents)
         for new, before in (
@@ -243,7 +251,7 @@ class TestCoordinatorCommand(unittest.TestCase):
         self.assertEqual(len(_block(agents).encode()), OLD_BLOCK_BYTES)
         for path in (COMMAND, ".claude/commands/pkr-coordinate.md", ".opencode/commands/pkr-coordinate.md"):
             (old / path).unlink()
-        installer = (old / "install.sh").read_text(encoding="utf-8").replace(" coordinate baseline dashboard;", " baseline;")
+        installer = (old / "install.sh").read_text(encoding="utf-8").replace(" coordinate baseline dashboard help;", " baseline;")
         (old / "install.sh").write_bytes(installer.encode("utf-8"))  # no CR on Windows
         upgraded = temp / "upgraded"
         upgraded.mkdir()

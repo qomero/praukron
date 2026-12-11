@@ -2138,6 +2138,13 @@ These are prompts, not code. Each one is a Markdown file in
 | Run other agents on the work | `/pkr-coordinate [task]` | `$praukron coordinate [task]` | `pkr-coordinate.md` |
 | Record decisions an existing codebase already depends on | `/pkr-baseline` | `$praukron baseline` | `pkr-baseline.md` |
 | Open the dashboard, served on this machine only | `/pkr-dashboard [static\|stop]` | `$praukron dashboard [static\|stop]` | `pkr-dashboard.md` |
+| List every workflow and command, or describe one | `/pkr-help [name]` | `$praukron help [name]` | `pkr-help.md` |
+
+`/pkr-help` lists every installed workflow and every `praukron` command with a
+one-line description, grouped as workflows, reading, writing and maintenance;
+`/pkr-help <name>` shows one workflow's or command's description and usage. It
+runs `praukron help`, which reads the list from the installed workflow files
+and the command-line parser, so it always matches the installation.
 
 `/pkr-dashboard` serves the dashboard on 127.0.0.1, so the page is reachable
 only from this machine, opens it, and reports its address with a token: do not

@@ -1,3 +1,8 @@
+---
+description: Initialize Praukron in a new or existing repository
+usage: /pkr-init [new|existing]
+---
+
 # /pkr-init
 
 Create `.praukron/chronicle/` with `README.md`, `THESIS.md`, `PHASES.md`, `MODULES.md`,

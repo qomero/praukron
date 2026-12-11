@@ -430,7 +430,7 @@ retire_guidance() {
 
 # The workflows are named pkr-<name>; releases up to 4.3.0 installed them as
 # praukron-<name>.
-for command in init work decide checkpoint resume coordinate baseline dashboard; do
+for command in init work decide checkpoint resume coordinate baseline dashboard help; do
   install_guidance "$source_dir/.praukron/commands/pkr-$command.md" \
     "$commands/pkr-$command.md"
   install_guidance "$source_dir/.claude/commands/pkr-$command.md" \
