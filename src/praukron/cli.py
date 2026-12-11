@@ -281,7 +281,7 @@ def cmd_explain(root: Path, args: argparse.Namespace) -> int:
     except KeyError:
         return _fail(f"No such task: {args.task}")
     if args.json:
-        print(json.dumps(detail, indent=2))
+        print(json.dumps(detail, indent=2, ensure_ascii=False))
         return 0
     print(f"{detail['id']} — {detail['title']} [revision {detail['revision'] or 'unavailable'}]")
     print(f"  thesis {detail['lineage']['thesis'] or 'not authored'}")
@@ -327,7 +327,7 @@ def cmd_context(root: Path, args: argparse.Namespace) -> int:
         if args.text:
             print(analytics.module_view_text(view), end="")
         else:
-            print(json.dumps(view, indent=2) if args.pretty else json.dumps(view, separators=(",", ":")))
+            print(json.dumps(view, indent=2, ensure_ascii=False) if args.pretty else json.dumps(view, separators=(",", ":"), ensure_ascii=False))
         return 0
     if args.text:
         return _fail("--text goes with --module")
@@ -337,7 +337,7 @@ def cmd_context(root: Path, args: argparse.Namespace) -> int:
         return _fail(f"No such task: {args.task}")
     # Compact by default: indentation is for people, and cost an agent about
     # a fifth of every packet (ADR-059).
-    print(json.dumps(packet, indent=2) if args.pretty else json.dumps(packet, separators=(",", ":")))
+    print(json.dumps(packet, indent=2, ensure_ascii=False) if args.pretty else json.dumps(packet, separators=(",", ":"), ensure_ascii=False))
     return 0
 
 
@@ -351,7 +351,7 @@ def cmd_archive(root: Path, args: argparse.Namespace) -> int:
         if args.json:
             detail = {**plan.as_json(), "applied": True} if written else {}
             print(json.dumps({**detail, "ok": False, "error": {"code": code, "message": message},
-                              "written": written, "refreshed": False}, separators=(",", ":")))
+                              "written": written, "refreshed": False}, separators=(",", ":"), ensure_ascii=False))
             return 1
         if written:
             print(plan.render(True), end="")
@@ -380,7 +380,7 @@ def cmd_archive(root: Path, args: argparse.Namespace) -> int:
                            written=True)
     if args.json:
         print(json.dumps({**plan.as_json(), "ok": True, "applied": applied,
-                          "written": applied, "refreshed": applied}, separators=(",", ":")))
+                          "written": applied, "refreshed": applied}, separators=(",", ":"), ensure_ascii=False))
     else:
         print(plan.render(applied), end="")
         if applied:
@@ -413,7 +413,7 @@ def cmd_journal_append(root: Path, args: argparse.Namespace) -> int:
             result = journal.append(root, payload, dry_run=args.dry_run)
         except mutate.WriteError as error:
             result = mutate.refusal("journal.append", error)
-    print(json.dumps(result, separators=(",", ":")))
+    print(json.dumps(result, separators=(",", ":"), ensure_ascii=False))
     return 0 if result.get("ok", args.schema) else 1
 
 
@@ -428,7 +428,7 @@ def cmd_task_update(root: Path, args: argparse.Namespace) -> int:
             result = task_update.update(root, payload, dry_run=args.dry_run)
         except mutate.WriteError as error:
             result = mutate.refusal("task.update", error)
-    print(json.dumps(result, separators=(",", ":")))
+    print(json.dumps(result, separators=(",", ":"), ensure_ascii=False))
     return 0 if result.get("ok", args.schema) else 1
 
 
@@ -443,7 +443,7 @@ def cmd_criterion_set(root: Path, args: argparse.Namespace) -> int:
             result = criterion.set_result(root, payload, dry_run=args.dry_run)
         except mutate.WriteError as error:
             result = criterion.refuse(root, error)
-    print(json.dumps(result, separators=(",", ":")))
+    print(json.dumps(result, separators=(",", ":"), ensure_ascii=False))
     return 0 if result.get("ok", args.schema) else 1
 
 
@@ -599,7 +599,7 @@ def cmd_retrieve(root: Path, args: argparse.Namespace) -> int:
     if args.code:
         pack.implementation = retrieve.implementation(project, pack, root)
     if args.json:
-        print(json.dumps(pack.as_json(), indent=2))
+        print(json.dumps(pack.as_json(), indent=2, ensure_ascii=False))
     else:
         print(pack.render(), end="")
     return 0
@@ -634,7 +634,7 @@ def cmd_refs(root: Path, args: argparse.Namespace) -> int:
     except refs.TargetError as error:
         return _fail(str(error))
     if args.json:
-        print(json.dumps(result, indent=2))
+        print(json.dumps(result, indent=2, ensure_ascii=False))
     else:
         print(refs.render(result), end="")
     return 0
@@ -802,7 +802,7 @@ def cmd_codegraph(root: Path, args: argparse.Namespace) -> int:
     state = codegraph.status(root)
     if args.action == "status":
         if args.json:
-            print(json.dumps(state, indent=2))
+            print(json.dumps(state, indent=2, ensure_ascii=False))
             return 0
         print("Project operations · implementation intelligence")
         print(f"  CodeGraph      {'AVAILABLE' if state['available'] else 'UNAVAILABLE'}"
@@ -902,7 +902,7 @@ def cmd_domains(root: Path, args: argparse.Namespace) -> int:
     project = _load(root)
     result = domain_report(project)
     if args.json:
-        print(json.dumps(result, indent=2))
+        print(json.dumps(result, indent=2, ensure_ascii=False))
         return 0
     groups = result["domains"]
     labels = (
@@ -1473,14 +1473,14 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "archive":
             if args.json:
                 print(json.dumps({"ok": False, "error": {"code": "invalid-project", "message": str(error)},
-                                  "written": False, "refreshed": False}, separators=(",", ":")))
+                                  "written": False, "refreshed": False}, separators=(",", ":"), ensure_ascii=False))
                 return 1
             return _fail(f"invalid-project: {error}")
         if getattr(args, "write_operation", None):
             from .mutate import WriteError, refusal
 
             print(json.dumps(refusal(args.write_operation, WriteError("invalid-project", str(error))),
-                             separators=(",", ":")))
+                             separators=(",", ":"), ensure_ascii=False))
             return 1
         return _fail(str(error))
     try:

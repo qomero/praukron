@@ -372,13 +372,13 @@ def command(root, args) -> int:
     if project.task(args.task) is None:
         message = f"unknown-task: {args.task}: no such task"
         if args.json:
-            print(json.dumps({"ok": False, "error": {"code": "unknown-task", "message": message}}))
+            print(json.dumps({"ok": False, "error": {"code": "unknown-task", "message": message}}, ensure_ascii=False))
         else:
             print(f"error: {message}", file=sys.stderr)
         return 1
     result = compare(project, args.task, every_artifact=getattr(args, "every_artifact", False))
     if args.json:
-        print(json.dumps(result, indent=2))
+        print(json.dumps(result, indent=2, ensure_ascii=False))
     else:
         sys.stdout.write(render(result))
     return 0
