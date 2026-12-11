@@ -455,6 +455,9 @@ class TestInstallation(ExtensionCase):
         # The chronicle index added one more (T-CHRONICLE-INDEX-01).
         renamed = renamed.replace(b" views index compile ", b" views index chronicle_index compile ")
         self.assertIn(b" views index chronicle_index compile ", renamed)
+        # The dashboard workflow added one more (T-CMD-DASHBOARD-01).
+        renamed = renamed.replace(b" coordinate baseline; do", b" coordinate baseline dashboard; do")
+        self.assertIn(b" coordinate baseline dashboard; do", renamed)
         (previous / "install.sh").write_bytes(renamed)
         tree_current, printed_current = self.outputs(current)
         tree_previous, printed_previous = self.outputs(previous)

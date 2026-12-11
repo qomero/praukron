@@ -222,13 +222,28 @@ class TestCoordinatorCommand(unittest.TestCase):
         agents = agents.replace(" A map's research or grilling ticket does not\nclose over a change outside "
                                 "`.praukron/`; a grilling ticket closes only on the\nowner's "
                                 "`respond <task> GUIDE --confirm`.", "")
+        # The dashboard workflow (T-CMD-DASHBOARD-01) added one line and tightened wording since.
+        agents = re.sub(r"(?m)^- `/pkr-dashboard`.*\n|^- `/pkr-dashboard .*\n", "", agents)
+        for new, before in (
+            ("`.praukron/chronicle/` is the\nproject chronicle", "`.praukron/chronicle/` is this\nrepository's project chronicle"),
+            ("or the rest of the chronicle:", "or the rest of `.praukron/chronicle/`:"),
+            ("# the packet needed", "# the minimal packet needed"),
+            ("Supersede decisions; never overwrite them.", "Supersede decisions instead of overwriting\nthem."),
+            ("Research externally when useful\nand permitted", "Research externally when that is\nuseful and permitted"),
+            ("Resolve a disagreement by project authority, highest first:",
+             "Agents will disagree. Resolve against project authority in this order, highest\nfirst:"),
+            ("The goal is not agreement but a decidable disagreement.",
+             "The goal is not agreement. The goal is that a disagreement is decidable."),
+            ("finish writing when the agent", "finish writing whenever the agent"),
+        ):
+            agents = agents.replace(new, before, 1)
         # The workflows were named praukron-<name> then (T-PKR-RENAME-01 renamed them).
         agents = agents.replace("pkr-", "praukron-")
         (old / "AGENTS.md").write_bytes(agents.encode("utf-8"))
         self.assertEqual(len(_block(agents).encode()), OLD_BLOCK_BYTES)
         for path in (COMMAND, ".claude/commands/pkr-coordinate.md", ".opencode/commands/pkr-coordinate.md"):
             (old / path).unlink()
-        installer = (old / "install.sh").read_text(encoding="utf-8").replace(" coordinate baseline;", " baseline;")
+        installer = (old / "install.sh").read_text(encoding="utf-8").replace(" coordinate baseline dashboard;", " baseline;")
         (old / "install.sh").write_bytes(installer.encode("utf-8"))  # no CR on Windows
         upgraded = temp / "upgraded"
         upgraded.mkdir()
