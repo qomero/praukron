@@ -17,8 +17,8 @@ write in a Git repository, the claim notes the commit that is checked out.
 When the task is closed the same way, the closing write records every file
 changed since that commit, the working tree and untracked files included, and
 for Python files the functions, classes and methods whose lines changed (and,
-when the optional graph library is present, those of TypeScript, TSX and
-JavaScript files, with their interfaces and types). They
+when the optional graph library is present, those of TypeScript, TSX,
+JavaScript, Rust and Go files, with their interfaces, traits and types). They
 are written to `.praukron/chronicle/CODE.md` as *observed* references of that
 task. There is no extra command to run.
 
@@ -118,13 +118,18 @@ Each row says where the reference came from: <code>agent</code> for one written 
 
 What the capture does not do, stated where you will meet it:
 
-- **Symbols are captured for Python, and for TypeScript, TSX and JavaScript
-  only with the graph library.** Without the library, only Python (`.py`,
-  `.pyi`, read with the standard library's parser, never imported or run).
-  With the library present (`praukron engine status` says where it looked),
-  also `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs` and `.cjs`, read
-  by the library's tree-sitter outline: functions, methods, classes,
-  interfaces, type aliases and enums (recorded as `type`). A file in any other
+- **Symbols are captured for Python, and for TypeScript, TSX, JavaScript,
+  Rust and Go only with the graph library.** Without the library, only Python
+  (`.py`, `.pyi`, read with the standard library's parser, never imported or
+  run). With the library present (`praukron engine status` says where it
+  looked), also `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs`, `.cjs`,
+  `.rs` and `.go`, read by the library's tree-sitter outline: functions,
+  methods, classes, structs and enums (recorded as `type`), interfaces and
+  traits (recorded as `interface`), and type aliases. A Go method is named
+  `Receiver.method`; a Rust method `Type.method` after its `impl` block's
+  type, a trait `impl` included (`Ledger.fmt` in `impl Display for Ledger`),
+  or `Trait.method` when the trait declares it; Rust modules keep `::`
+  (`audit::Check.pass`). A file in any other
   language, or one the grammar cannot parse, keeps its file reference, and the
   reply lists it under `symbolsUnresolved` with the reason. Add its symbols
   yourself with `ref add`.

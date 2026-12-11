@@ -1110,8 +1110,8 @@ were. The list holds nothing else (`build`, `dist`, `target` and `vendor` are
 source directories in some projects), and a tracked file is always recorded,
 whatever its path, unless Git's own rules ignore it.
 
-A capture records paths and, for Python files (and TypeScript, TSX and
-JavaScript files when the graph library is present), the names of the
+A capture records paths and, for Python files (and TypeScript, TSX,
+JavaScript, Rust and Go files when the graph library is present), the names of the
 definitions a change touched; a reference write records what its
 payload names. Neither records any part of a file's content, whatever the
 file holds. Praukron keeps no list of secret files: a file that holds a secret
@@ -1284,15 +1284,24 @@ branches that changed it differently), naming that record. A symbol already reco
 the task with the same path, name and relation is counted in
 `alreadyRecorded` and not recorded again.
 
-**Observed symbols of TypeScript, TSX and JavaScript, through the graph
-library.** When the optional graph library (§2.10) is present and offers its
-outline, files ending `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs` or
-`.cjs` are read by the same rules and limits as Python files, both sides
-counted in the same budget: the library outlines each side with its
-tree-sitter grammars, without an index, and its functions, methods, classes,
-interfaces, type aliases and enums (an enum recorded with `Kind: type`) take
-the place of the `ast` definitions, under the qualified name the outline gives
-(`Class.method`). Namespaces, constants and variables are not recorded. The
+**Observed symbols of TypeScript, TSX, JavaScript, Rust and Go, through the
+graph library.** When the optional graph library (§2.10) is present and offers
+its outline, files ending `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`,
+`.mjs`, `.cjs`, `.rs` or `.go` are read by the same rules and limits as Python
+files, both sides counted in the same budget: the library outlines each side
+with its tree-sitter grammars, without an index, and its functions, methods,
+classes, structs, interfaces, traits, type aliases and enums (a struct or an
+enum recorded with `Kind: type`, a trait with `Kind: interface`) take the
+place of the `ast` definitions, under the qualified name the outline gives
+(`Class.method`). A Go method is named after its receiver's type
+(`Store.Read`, `Set.Add` for `func (s *Set[T]) Add`), an interface method
+after its interface. A Rust method is named after the type of its `impl`
+block, joined with `.`, also in a trait `impl` (`Ledger.fmt` for `fmt` in
+`impl Display for Ledger`, so methods of the same name from two trait `impl`s
+of one type are one symbol); a method a trait declares or provides is named
+after the trait (`Account.balance`). Rust modules and items nested in a
+function keep the engine's `::` (`audit::Check.pass`, `audit::run::inner`).
+Namespaces, modules, macros, constants and variables are not recorded. The
 evidence ends `(graph library outline)`. A side on which the grammar meets a
 syntax error is `does not parse: the grammar found a syntax error`, with `at
 the base revision` or `at the head`; a side the library read only in part, or
@@ -1300,8 +1309,8 @@ whose outline it could not give, is unresolved with that reason. A library
 that is present but cannot be used, or that predates the outline, leaves these
 files unresolved with the reason. Without a library these files have no
 extractor, and the capture is the one described above. With the library the
-limits' reasons name `Python, TypeScript and JavaScript` files and source in
-place of `Python`.
+limits' reasons name `Python, TypeScript, JavaScript, Rust and Go` files and
+source in place of `Python`.
 
 A symbol is never recorded without a real name. A changed file whose symbols
 cannot be resolved keeps its file record, whose `Evidence` ends `symbols

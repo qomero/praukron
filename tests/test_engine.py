@@ -540,8 +540,8 @@ class TestStandardLibraryOnlyAndNeverAuthority(unittest.TestCase):
             tree = ast.parse(text)
             hits = [node for node, name in self.imports(tree) if name in (".engine", "praukron.engine")]
             if path.name == "scope.py":
-                # A task's close looks for the library to outline TypeScript, TSX and
-                # JavaScript files (T-GRAPH-SYMBOLS-TS-01), inside `_outliner` only.
+                # A task's close looks for the library to outline TypeScript, TSX,
+                # JavaScript, Rust and Go files, inside `_outliner` only.
                 outliner = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "_outliner")
                 inside = {id(n) for n in ast.walk(outliner)}
                 self.assertTrue(hits)

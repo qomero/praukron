@@ -6,7 +6,7 @@ Prepare the chronicle for another person or agent:
    criterion state and evidence (`criterion set`), validation strength, and
    governing ADRs. Use the commands instead of editing `TASKS.md` or
    `ACCEPTANCE.md`. Setting a claimed task `DONE` records its changed files
-   and Python symbols, and with the graph library TypeScript, TSX and JavaScript symbols; report a skipped `capture`. Record the rest with
+   and Python symbols, and with the graph library TypeScript, TSX, JavaScript, Rust and Go symbols; report a skipped `capture`. Record the rest with
    `ref add`: symbols in the files its `symbolsUnresolved` lists, and files
    the task reads, verifies or documents without changing them.
 2. Reconcile every owner response that `status` or the packet shows as awaiting

@@ -9,11 +9,12 @@ in both it `modifies`. Its name is the qualified name inside the file
 (`Class.method`, nested names joined with `.`), taken from the parsed source,
 so a recorded name always exists at the revision it is recorded against.
 
-TypeScript, TSX and JavaScript files are read the same way when the optional
-graph library is present (`outline_extractor`): the library outlines each
-side with its tree-sitter grammars, and its functions, methods, classes,
-interfaces, type aliases and enums take the place of the `ast` definitions.
-Without the library those files have no extractor, as before.
+TypeScript, TSX, JavaScript, Rust and Go files are read the same way when
+the optional graph library is present (`outline_extractor`): the library
+outlines each side with its tree-sitter grammars, and its functions, methods,
+classes, structs, interfaces, traits, type aliases and enums take the place of
+the `ast` definitions. Without the library those files have no extractor, as
+before.
 
 Source text is untrusted data: it is parsed, never imported, compiled or run.
 Nothing here writes; `scope.plan` turns the result into records. Any failure
@@ -40,13 +41,14 @@ MAX_CAPTURE_BYTES = 4 * 1024 * 1024
 MAX_RECORDS = 200
 SUFFIXES = (".py", ".pyi")
 # Read through the graph library's outline when it is present.
-OUTLINED_SUFFIXES = (".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs")
+OUTLINED_SUFFIXES = (".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs", ".rs", ".go")
 PYTHON_SOURCE = "Python ast"
 OUTLINE_SOURCE = "graph library outline"
 # The outline's kinds that are recorded, as reference kinds; the rest
-# (namespaces, constants, variables) are not.
+# (namespaces and modules, macros, constants, variables) are not. A struct or
+# an enum is recorded as a type, a trait as an interface.
 OUTLINE_KINDS = {"function": "function", "method": "method", "class": "class", "interface": "interface",
-                 "type": "type", "enum": "type"}
+                 "type": "type", "enum": "type", "struct": "type", "trait": "interface"}
 NO_EXTRACTOR = "no deterministic symbol extractor for this file type"
 # The nodes that can hold a statement, and so a definition.
 _BLOCKS = (ast.stmt, ast.excepthandler, *((ast.match_case,) if hasattr(ast, "match_case") else ()))
@@ -86,7 +88,7 @@ def is_python(path: str) -> bool:
 
 
 def is_outlined(path: str) -> bool:
-    """A TypeScript, TSX or JavaScript file, read through the graph library's outline."""
+    """A TypeScript, TSX, JavaScript, Rust or Go file, read through the graph library's outline."""
     return path.endswith(OUTLINED_SUFFIXES)
 
 
@@ -140,13 +142,15 @@ def _merge(found: dict[str, Symbol], name: str, kind: str, start: int, end: int)
 
 
 def outline_extractor(outline: Callable[[str, bytes], dict], path: str) -> Callable[[bytes], dict[str, Symbol]]:
-    """An extractor for one TypeScript, TSX or JavaScript file, over the library's outline.
+    """An extractor for one TypeScript, TSX, JavaScript, Rust or Go file, over the library's outline.
 
     `outline(path, source)` is the library's (`engine.Library.outline`). Its
-    functions, methods, classes, interfaces, type aliases and enums are kept
-    by qualified name; an enum is recorded as a type. A name defined more than
-    once (an overload and its implementation) is one symbol whose range spans
-    every definition, as in Python. Raises Unresolved when the library fails,
+    functions, methods, classes, structs, interfaces, traits, type aliases and
+    enums are kept by qualified name; a struct or an enum is recorded as a
+    type, a trait as an interface. A name defined more than once (an overload
+    and its implementation, or a Rust method of the same name in two `impl`
+    blocks of one type) is one symbol whose range spans every definition, as
+    in Python. Raises Unresolved when the library fails,
     the grammar meets a syntax error, the library bounded its reading, or the
     outline is malformed.
     """
