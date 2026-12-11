@@ -353,9 +353,10 @@ class TestUnresolved(OutlineCase):
     """AC-T-GRAPH-SYMBOLS-TS-01-04, with the outline simulated."""
 
     def test_a_file_the_grammar_cannot_parse_is_unresolved_and_the_close_succeeds(self):
-        broken = "export function broken(: {\n"
-        self.with_library(FakeLibrary({broken: outline_of([("function", "broken", 1, 1)], has_errors=True)}))
-        self.change({"web/broken.ts": (PANEL, broken), "web/cart.js": (CART, CART_AFTER)})
+        ok, broken = "export function ok() {\n  return 1;\n}\n", "export function broken(: {\n"
+        self.with_library(FakeLibrary({ok: outline_of([("function", "ok", 1, 3)]),
+                                       broken: outline_of([("function", "broken", 1, 1)], has_errors=True)}))
+        self.change({"web/broken.ts": (ok, broken), "web/cart.js": (CART, CART_AFTER)})
         result = self.close()
         self.assertEqual(self.task().status, "DONE")
         self.assertEqual(self.unresolved(result), {

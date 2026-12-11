@@ -29,7 +29,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from praukron import cli, engine, layout  # noqa: E402
 from test_praukron import build_fixture  # noqa: E402
-from test_symbols_ts import CHANGE, EXPECTED_WITH_LIBRARY, OUTLINES, PANEL, OutlineCase  # noqa: E402
+from test_symbols_ts import CHANGE, EXPECTED_WITH_LIBRARY, OUTLINES, OutlineCase  # noqa: E402
 
 FIXTURE = ROOT / "native" / "graph" / "tests" / "fixture" / "shop"
 ENGINE_COMMIT = "0dbef57e463cd7511376487146b875fb91b4050d"
@@ -403,7 +403,8 @@ class RealOutlineCaptureTest(OutlineCase):
                 self.assertRegex(text.decode("utf-8"), r"\b" + reference.symbol.rsplit(".", 1)[-1] + r"\b")
 
     def test_a_file_the_grammar_cannot_parse_is_unresolved_and_the_close_succeeds(self) -> None:
-        self.change({"web/broken.ts": (PANEL, "export function broken(: {\n  return 1;\n"),
+        self.change({"web/broken.ts": ("export function ok() {\n  return 1;\n}\n",
+                                       "export function broken(: {\n  return 1;\n"),
                      "src/lib.rs": ("fn a() {}\n", "fn a() { }\n")})
         result = self.close()
         self.assertEqual(self.task().status, "DONE")

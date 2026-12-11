@@ -539,6 +539,15 @@ class TestStandardLibraryOnlyAndNeverAuthority(unittest.TestCase):
             text = path.read_text(encoding="utf-8")
             tree = ast.parse(text)
             hits = [node for node, name in self.imports(tree) if name in (".engine", "praukron.engine")]
+            if path.name == "scope.py":
+                # A task's close looks for the library to outline TypeScript, TSX and
+                # JavaScript files (T-GRAPH-SYMBOLS-TS-01), inside `_outliner` only.
+                outliner = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "_outliner")
+                inside = {id(n) for n in ast.walk(outliner)}
+                self.assertTrue(hits)
+                self.assertTrue(all(id(n) in inside for n in hits), "scope imports engine outside _outliner")
+                self.assertNotIn("engine/graph.db", text, path.name)
+                continue
             if path.name != "cli.py":
                 self.assertEqual(hits, [], path.name)
                 self.assertNotIn("engine/graph.db", text, path.name)
