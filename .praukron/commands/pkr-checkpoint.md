@@ -18,8 +18,11 @@ Prepare the chronicle for another person or agent:
    reconciliation: carry it out in the ADR, contract (through an Acceptance
    Change Request), task, document, or code it concerns, then set the
    assumption's status and `Reconciled by`. Never edit, reorder, or clear an
-   entry in `RESPONSES.md`. Record any feedback the owner gave outside it
-   verbatim first, with `Via: relayed by <agent> from <channel>`.
+   entry in `RESPONSES.md`. Record any decision, approval, refusal,
+   choice, or feedback the owner gave outside it verbatim first, attached to
+   what it concerns, with `Via: relayed by <agent> from <channel>`; note an
+   operational instruction in the journal when it matters instead. When
+   unsure, record it.
 3. Run `.praukron/praukron validate`, fix anything it reports, then
    `.praukron/praukron compile && .praukron/praukron graph && .praukron/praukron dashboard`
    to refresh every view in `.praukron/compiled/`.

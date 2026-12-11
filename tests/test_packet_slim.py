@@ -205,6 +205,27 @@ class TestCoordinatorCommand(unittest.TestCase):
         old = temp / "old-source"
         shutil.copytree(ROOT, old, ignore=shutil.ignore_patterns(".git", "tests", "docs", "__pycache__"))
         agents = (old / "AGENTS.md").read_text(encoding="utf-8")
+        # The response scope (T-RESPONSE-SCOPE-01) reworded the owner-response rule and tightened eight
+        # paragraphs to stay within the byte budget.
+        for new, before in (
+            ('project chronicle, its canonical memory. `.praukron/compiled/` is compiled\noutput: read it; never edit it or treat it as authority.',
+             'project chronicle, its canonical memory. `.praukron/compiled/` is\ncompiled output: read it, never edit it, and never treat it as authority.'),
+            ('4. Do not load the whole chronicle by default. Read more Markdown only when the\n   packet is not enough.',
+             '4. Do not load the whole chronicle by default. Read further Markdown only to\n   resolve an ambiguity or when the packet is not enough.'),
+            ('Use the narrowest projection that answers, and expand progressively: index,\nthen the task packet, then `retrieve`, then the exact record, then the code.\nNever preload the chronicle in full, `TASK_GRAPH.md`, or `project.json`; never\nre-read what the packet holds.',
+             'Use the narrowest projection that answers the question, and expand\nprogressively: index, then the task packet, then `retrieve`, then the exact\nrecord, then the code. Never preload the chronicle in full, `TASK_GRAPH.md`, or\n`project.json`, and never re-read what the packet holds.'),
+            ("never edit or clear one. Record there verbatim, `Via: relayed by <you> from\n<channel>`, before you act, the owner's decisions, approvals, refusals, choices\nand feedback given elsewhere, on what they concern; carry out operational\ninstructions, noting them in the journal when they matter. If unsure, record.",
+             'never edit or clear one. Feedback the owner gives anywhere else goes into\n`RESPONSES.md` verbatim, `Via: relayed by <you> from <channel>`, before you act.'),
+            ('A task is done when every mandatory criterion of its contract in\n`ACCEPTANCE.md` holds and its evidence is recorded, not when you say so.',
+             'A task is not done because you say it is done. It is done when every mandatory\ncriterion of its contract in `ACCEPTANCE.md` holds and its evidence is recorded.'),
+            ("governing ADRs, current handoff, and, under a coordinator, the task's `brief`\nand its `conventions`. You may implement, test, produce evidence, raise an\nAcceptance Change Request, and update the handoff.",
+             "governing ADRs, current handoff, and, when a coordinator runs the work, the\ntask's `brief` and the `conventions` it rests on. You may implement, test,\nproduce evidence, raise an Acceptance Change Request, and update the handoff."),
+            ('You receive the same contract, the implementation and its evidence. Classify',
+             'You receive the same contract plus the implementation and its evidence. Classify'),
+            ('Checkpoint in time to finish writing before any\ncontext, token, time, session, rate, or quota limit, compaction, or handoff.\nWithout a meter, checkpoint after each milestone, before a long step, and before ending. Preserve the active\ntask, exact stopping point, unfinished work, and next action.',
+             'Checkpoint early enough to finish writing when the agent or host approaches\nany context, token, time, session, rate, or quota limit, or before compaction\nor handoff. Without a meter, checkpoint after each milestone, before a long\nstep, and before ending. Preserve the active task, exact stopping point,\nunfinished work, and next action.'),
+        ):
+            agents = agents.replace(new, before, 1)
         agents = agents.replace(_section(agents, "Coordinator"), "\n" + COORDINATOR_RULES + "\n", 1)
         agents = re.sub(r"(?m)^- `/pkr-coordinate`.*\n", "", agents)
         # Archiving responses and briefs (T-ARCH-LARGE-01) changed one phrase since.

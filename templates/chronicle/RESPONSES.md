@@ -1,9 +1,13 @@
 # Owner responses
 
 What the owner said, verbatim. Append-only: an agent never edits, reorders,
-normalizes, or clears an entry. When the owner answers anywhere else, the agent
-records the answer here verbatim, with `Via: relayed by <agent> from
-<channel>`, before acting on it. `praukron dashboard --serve` and
+normalizes, or clears an entry. When the owner gives a decision, approval,
+refusal, choice, or feedback on the product or the work anywhere else, the
+agent records it here verbatim, attached to the task, assumption or decision it
+concerns, with `Via: relayed by <agent> from <channel>`, before acting on it.
+An operational instruction (report progress, checkpoint, stop the machine,
+read CI, clean up) is carried out and noted in `JOURNAL.md` when it matters,
+not recorded here. When unsure, the agent records it. `praukron dashboard --serve` and
 `praukron respond` append here for the owner. `By:` is always the active
 GitHub CLI login; an agent never issues `VERIFY` unless a grant in
 `AUTHORITY.md` names it, and then only as a delegate, for a task it did not

@@ -3,8 +3,8 @@
 # Praukron
 
 Everything Praukron owns is inside `.praukron/`. `.praukron/chronicle/` is the
-project chronicle, its canonical memory. `.praukron/compiled/` is
-compiled output: read it, never edit it, and never treat it as authority.
+project chronicle, its canonical memory. `.praukron/compiled/` is compiled
+output: read it; never edit it or treat it as authority.
 
 ## Project context: read the index first
 
@@ -24,16 +24,16 @@ Before reading broad repository context or the rest of the chronicle:
 3. Read only those records. `.praukron/praukron retrieve "<question or task>"`
    returns exactly them, each labelled with its source. When the packet
    includes the handoff, do not read `HANDOFF.md` again.
-4. Do not load the whole chronicle by default. Read further Markdown only to
-   resolve an ambiguity or when the packet is not enough.
+4. Do not load the whole chronicle by default. Read more Markdown only when the
+   packet is not enough.
 5. Explore the code only after the project context is resolved. Where
    CodeGraph is installed, `.praukron/praukron retrieve <task> --code` adds code
    structure after the records, never before them.
 
-Use the narrowest projection that answers the question, and expand
-progressively: index, then the task packet, then `retrieve`, then the exact
-record, then the code. Never preload the chronicle in full, `TASK_GRAPH.md`, or
-`project.json`, and never re-read what the packet holds.
+Use the narrowest projection that answers, and expand progressively: index,
+then the task packet, then `retrieve`, then the exact record, then the code.
+Never preload the chronicle in full, `TASK_GRAPH.md`, or `project.json`; never
+re-read what the packet holds.
 
 `INDEX.md`, `.praukron/compiled/`, and `context` output are derived maps, not
 authority; never edit them. When one disagrees with a record, the record wins:
@@ -164,8 +164,10 @@ and permitted; researched is not confirmed. Then exactly one of:
 
 Never present an `OPEN` assumption as decided. `RESPONSES.md` is the owner's
 words: act on every response the packet shows as awaiting reconciliation, and
-never edit or clear one. Feedback the owner gives anywhere else goes into
-`RESPONSES.md` verbatim, `Via: relayed by <you> from <channel>`, before you act.
+never edit or clear one. Record there verbatim, `Via: relayed by <you> from
+<channel>`, before you act, the owner's decisions, approvals, refusals, choices
+and feedback given elsewhere, on what they concern; carry out operational
+instructions, noting them in the journal when they matter. If unsure, record.
 `By:` is the active `gh` login, never a typed name. Never issue `VERIFY` unless
 the packet's `capabilities` grant `verify` for a task you did not build:
 `respond <task> VERIFY --delegate <you>`, set `DELEGATE_VERIFIED`.
@@ -173,8 +175,8 @@ the packet's `capabilities` grant `verify` for a task you did not build:
 
 ## Completion
 
-A task is not done because you say it is done. It is done when every mandatory
-criterion of its contract in `ACCEPTANCE.md` holds and its evidence is recorded.
+A task is done when every mandatory criterion of its contract in
+`ACCEPTANCE.md` holds and its evidence is recorded, not when you say so.
 
 A contract freezes when its task becomes `WIP`. If a criterion is wrong, raise
 an Acceptance Change Request; never weaken, reinterpret, or quietly drop one.
@@ -182,13 +184,13 @@ an Acceptance Change Request; never weaken, reinterpret, or quietly drop one.
 ## Builder
 
 You receive intent, phase, task, acceptance contract, inherited invariants,
-governing ADRs, current handoff, and, when a coordinator runs the work, the
-task's `brief` and the `conventions` it rests on. You may implement, test,
-produce evidence, raise an Acceptance Change Request, and update the handoff.
+governing ADRs, current handoff, and, under a coordinator, the task's `brief`
+and its `conventions`. You may implement, test, produce evidence, raise an
+Acceptance Change Request, and update the handoff.
 
 ## Reviewer
 
-You receive the same contract plus the implementation and its evidence. Classify
+You receive the same contract, the implementation and its evidence. Classify
 every finding. These block completion:
 
 ```text
@@ -227,10 +229,9 @@ The goal is not agreement but a decidable disagreement.
 
 ## Checkpoint
 
-Checkpoint early enough to finish writing when the agent or host approaches
-any context, token, time, session, rate, or quota limit, or before compaction
-or handoff. Without a meter, checkpoint after each milestone, before a long
-step, and before ending. Preserve the active task, exact stopping point,
-unfinished work, and next action.
+Checkpoint in time to finish writing before any
+context, token, time, session, rate, or quota limit, compaction, or handoff.
+Without a meter, checkpoint after each milestone, before a long step, and before ending. Preserve the active
+task, exact stopping point, unfinished work, and next action.
 
 <!-- project-praukron:end -->

@@ -236,8 +236,13 @@ the owner's `archive apply` moves an entry, verbatim and with its number, to
 awaits reconciliation (§2.7); there it is still read and still counts
 when the next number is chosen. `CONFIRM`, `REVISE`, and `REJECT` target assumptions; `GUIDE` targets an
 assumption or a task and never changes a status, a criterion, or an ADR.
-Feedback the owner gives elsewhere is recorded here verbatim, `Via: relayed
-by <agent> from <channel>`, before an agent acts on it.
+The owner's decisions, approvals, refusals, choices, and feedback on the
+product or the work, given elsewhere, are recorded here verbatim, attached to
+the task, assumption, or decision they concern, `Via: relayed by <agent> from
+<channel>`, before an agent acts on them. An operational instruction (report
+progress, checkpoint, stop the machine, read CI, clean up) is carried out and
+noted in `JOURNAL.md` when it matters, not recorded as a response. When unsure,
+the agent records it.
 
 A task with `Authority: owner` is work only a named person can finish. It may
 be `DONE` only with `Validation: HUMAN_VERIFIED`.

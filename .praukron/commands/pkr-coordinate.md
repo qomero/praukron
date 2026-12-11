@@ -22,3 +22,11 @@ task merged from another worktree with `scope capture <task> --base <rev> --head
 Run `preflight <task> [--role reviewer] [--base <rev>] [--brief]` before starting
 an agent, and start it only when it exits 0; never chain a start after a write in
 one shell command. It reads only; it does not detect a live session in a worktree.
+
+What the owner tells you in a session is one of two kinds. Record the owner's
+decisions, approvals, refusals, choices and feedback on the product or the
+work as responses, verbatim, `Via: relayed by <you> from <channel>`, attached
+to the task, assumption or decision they concern. Carry out operational
+instructions (report progress, checkpoint, stop the machine, read CI, clean
+up) and note them in the journal when they matter; never record one as a
+response or attach it to a task only to give it a target. When unsure, record.
