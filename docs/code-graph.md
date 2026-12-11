@@ -57,7 +57,9 @@ the answer says which layer it came from:
 3. **Definitions.** What a file defines, as the engine's index holds it, read
    without resolving anything.
 4. **Task–code references.** Which task touched which file and symbol, as
-   described above.
+   described above. With the library present, a task's close records the
+   symbols of TypeScript, TSX, JavaScript, Rust and Go files beside those of
+   Python; C and C++ files keep file references only.
 5. **Text search.** Anything by name: `praukron engine search`, ranked over
    the index, or through ripgrep or a scan of the files where no index answers.
 
@@ -146,8 +148,9 @@ What is not there yet, and the limits of what is:
   with a shortened qualified name. These figures are self-reported: the raw
   output of the measurements and of the audit is not published. The engine marks each edge `exact` or
   `likely`, and `engine map` and `engine impact` show which.
-- **Planned, in this order:** symbols of TypeScript and Rust, then the other bundled languages,
-  recorded at a task's close; a view of the map in the dashboard; the library
+- **Planned, in this order:** symbols of C and C++, the other bundled
+  languages, recorded at a task's close; a view of the task map in the
+  dashboard; the library
   delivered by the installer and the release; a
   container fallback for machines without the native library, and a
   PostgreSQL store for large codebases.

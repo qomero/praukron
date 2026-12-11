@@ -214,11 +214,15 @@ authoritative.
 | `RESPONSES.md` | The owner's words: each response, under the owner's `gh` login, never edited by an agent. |
 | `AUTHORITY.md` | The grants: what the owner lets an agent do on the owner's behalf, such as `verify`. |
 | `COORDINATION.md` | How agents are run on the work: conventions and briefs. |
+| `LAYERS.md` | Optional. The layers of the architecture, each with an order and paths, that the architecture map draws the code by. |
 | `INDEX.md` | Generated, never edited: the map an agent reads first, pointing to the records that matter now. |
 
 `.praukron/compiled/` holds the generated views: a state snapshot, the task
-graph, a `project.json` for other tools, Mermaid diagrams, and the dashboard.
-Delete that directory and `praukron compile` rebuilds it byte for byte. Nothing
+graph, a `project.json` for other tools, `chronicle.db` (a SQLite index of
+the records, their relations, the task-code references and the search index),
+Mermaid diagrams, and the dashboard. Delete that directory and `praukron
+compile` rebuilds it, byte for byte except `chronicle.db`, which it rebuilds
+with the same content. Nothing
 in it is authority, and nothing in it decides a question the authored files
 answer.
 
