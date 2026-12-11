@@ -1134,7 +1134,7 @@ source directories in some projects), and a tracked file is always recorded,
 whatever its path, unless Git's own rules ignore it.
 
 A capture records paths and, for Python files (and TypeScript, TSX,
-JavaScript, Rust and Go files when the graph library is present), the names of the
+JavaScript, Rust, Go, C and C++ files when the graph library is present), the names of the
 definitions a change touched; a reference write records what its
 payload names. Neither records any part of a file's content, whatever the
 file holds. Praukron keeps no list of secret files: a file that holds a secret
@@ -1307,10 +1307,11 @@ branches that changed it differently), naming that record. A symbol already reco
 the task with the same path, name and relation is counted in
 `alreadyRecorded` and not recorded again.
 
-**Observed symbols of TypeScript, TSX, JavaScript, Rust and Go, through the
-graph library.** When the optional graph library (§2.10) is present and offers
-its outline, files ending `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`,
-`.mjs`, `.cjs`, `.rs` or `.go` are read by the same rules and limits as Python
+**Observed symbols of TypeScript, TSX, JavaScript, Rust, Go, C and C++,
+through the graph library.** When the optional graph library (§2.10) is
+present and offers its outline, files ending `.ts`, `.tsx`, `.mts`, `.cts`,
+`.js`, `.jsx`, `.mjs`, `.cjs`, `.rs`, `.go`, `.c`, `.h`, `.cc`, `.cpp`,
+`.cxx`, `.hpp`, `.hh` or `.hxx` are read by the same rules and limits as Python
 files, both sides counted in the same budget: the library outlines each side
 with its tree-sitter grammars, without an index, and its functions, methods,
 classes, structs, interfaces, traits, type aliases and enums (a struct or an
@@ -1324,6 +1325,20 @@ block, joined with `.`, also in a trait `impl` (`Ledger.fmt` for `fmt` in
 of one type are one symbol); a method a trait declares or provides is named
 after the trait (`Account.balance`). Rust modules and items nested in a
 function keep the engine's `::` (`audit::Check.pass`, `audit::run::inner`).
+C and C++ follow Rust: namespaces and nested definitions keep `::`
+(`billing::audit::check`, `ledger_post::row`), and a C++ method is joined to
+its class with `.` (`billing::Ledger.post`), also when it is defined outside
+its class: `void Ledger::post()` inside `namespace billing`, and `void
+billing::Ledger::post()` outside it, are both `billing::Ledger.post`, and
+`void Box<T>::put(T)` is `Box.put`. A definition outside its class is a
+method when the last name of its scope starts with a capital letter or names
+a type of the file, and otherwise a function of its namespace
+(`detail::twice`). Overloads, and a method declared in its class and defined
+outside it, share one name and are one symbol whose range spans every
+definition. A typedef is no scope: in `typedef struct row {...} row_t;` the
+struct is `row` and the type `row_t`; a struct or a union is recorded with
+`Kind: type`. A `.h` file is read as C, as the engine reads it, so a C++ class
+in a `.h` file does not parse.
 Namespaces, modules, macros, constants and variables are not recorded. The
 evidence ends `(graph library outline)`. A side on which the grammar meets a
 syntax error is `does not parse: the grammar found a syntax error`, with `at
@@ -1332,7 +1347,7 @@ whose outline it could not give, is unresolved with that reason. A library
 that is present but cannot be used, or that predates the outline, leaves these
 files unresolved with the reason. Without a library these files have no
 extractor, and the capture is the one described above. With the library the
-limits' reasons name `Python, TypeScript, JavaScript, Rust and Go` files and
+limits' reasons name `Python, TypeScript, JavaScript, Rust, Go, C and C++` files and
 source in place of `Python`.
 
 A symbol is never recorded without a real name. A changed file whose symbols

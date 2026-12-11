@@ -73,7 +73,7 @@ Three parts are optional, and none is installed by default:
 | Part | Turned on by | Adds | Without it |
 |---|---|---|---|
 | CodeGraph | installing the `codegraph` program, then `codegraph setup` | code structure after the project context in `retrieve --code` | `codegraph status` reports `UNAVAILABLE`; `retrieve --code` lists the files and symbols the task records |
-| Embedded graph library | downloading it from the `Graph library` workflow to `.praukron/lib/<platform>/`, or naming it in `PRAUKRON_GRAPH_LIB`; the installer never delivers it | a resolved code graph: `engine index`, and calls and dependencies in `engine map` and `engine impact`; TypeScript, TSX, JavaScript, Rust and Go symbols recorded at a task's close | `engine status` says no library is present; `engine map` and `engine impact` answer from the files and symbols tasks record; a close records Python symbols only |
+| Embedded graph library | downloading it from the `Graph library` workflow to `.praukron/lib/<platform>/`, or naming it in `PRAUKRON_GRAPH_LIB`; the installer never delivers it | a resolved code graph: `engine index`, and calls and dependencies in `engine map` and `engine impact`; TypeScript, TSX, JavaScript, Rust, Go, C and C++ symbols recorded at a task's close | `engine status` says no library is present; `engine map` and `engine impact` answer from the files and symbols tasks record; a close records Python symbols only |
 | Wayfinder extension | `--with-wayfinder` when installing | three agent skills, `wayfinder`, `grilling` and `research`, to plan by questions | map records still work; no agent skill drives them |
 
 More in [the code graph document](docs/code-graph.md) and the guide's

@@ -8,7 +8,7 @@ repository, report status, and export the whole graph as data.
 The library is optional. When it is absent Praukron works exactly as in 4.0.0:
 the `engine` commands say that no library is present and succeed, and the
 capture at a task's close, which looks for it to outline TypeScript, TSX,
-JavaScript, Rust and Go files (`symbols.outline_extractor`), records what it recorded
+JavaScript, Rust, Go, C and C++ files (`symbols.outline_extractor`), records what it recorded
 without it. A library built before the outline was added is used for
 everything else; it outlines nothing. When it is present but cannot be
 used (not a library, another interface version, a missing symbol, an error or

@@ -245,7 +245,7 @@ class TestWithLibrary(OutlineCase):
         with mock.patch.object(symbols, "MAX_FILES", 1):
             result = self.close()
         self.assertEqual(self.recorded(), {})
-        reason = "more than 1 changed Python, TypeScript, JavaScript, Rust and Go files in one capture"
+        reason = "more than 1 changed Python, TypeScript, JavaScript, Rust, Go, C and C++ files in one capture"
         self.assertEqual(self.unresolved(result), {"src/ledger.rs": reason, "store/store.go": reason})
 
     def test_the_byte_budget_counts_rust_and_go_source(self):
@@ -256,7 +256,7 @@ class TestWithLibrary(OutlineCase):
             result = self.close()
         self.assertEqual(sorted(self.recorded()), sorted(k for k in EXPECTED_WITH_LIBRARY if k.startswith("src/ledger.rs")))
         self.assertEqual(self.unresolved(result), {"store/store.go": (
-            f"the capture's symbol budget of {budget} bytes of Python, TypeScript, JavaScript, Rust and Go source "
+            f"the capture's symbol budget of {budget} bytes of Python, TypeScript, JavaScript, Rust, Go, C and C++ source "
             "is spent")})
 
     def test_the_record_cap_applies_to_rust_and_go_symbols(self):
@@ -330,12 +330,12 @@ class TestUnresolved(OutlineCase):
     def test_a_language_the_library_does_not_carry_has_no_extractor(self):
         fake = FakeLibrary(answers())
         self.with_library(fake)
-        self.change({"src/lib.c": ("int a(void) { return 0; }\n", "int a(void) { return 1; }\n"),
+        self.change({"src/Main.java": ("class Main {\n  int a() { return 0; }\n}\n", "class Main {\n  int a() { return 1; }\n}\n"),
                      "web/cart.js": (CART, CART_AFTER)})
         result = self.close()
         self.assertEqual(self.task().status, "DONE")
-        self.assertEqual(self.unresolved(result), {"src/lib.c": symbols.NO_EXTRACTOR})
-        self.assertNotIn("src/lib.c", fake.asked)
+        self.assertEqual(self.unresolved(result), {"src/Main.java": symbols.NO_EXTRACTOR})
+        self.assertNotIn("src/Main.java", fake.asked)
 
     def test_a_library_without_an_outline_leaves_rust_and_go_unresolved(self):
         self.with_library(FakeLibrary(outline=False))
@@ -365,7 +365,7 @@ class TestOutlineExtractor(unittest.TestCase):
     def test_rust_and_go_suffixes_are_outlined(self):
         for path in ("a.rs", "src/lib.rs", "a.go", "cmd/main_test.go"):
             self.assertTrue(symbols.is_outlined(path), path)
-        for path in ("a.c", "a.h", "a.cpp", "a.rs.bak", "a.gox", "go.mod", "Cargo.toml"):
+        for path in ("a.java", "a.rs.bak", "a.gox", "go.mod", "Cargo.toml"):
             self.assertFalse(symbols.is_outlined(path), path)
 
 
