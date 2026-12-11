@@ -16,7 +16,9 @@ Praukron records the link itself. When a task is claimed through a structured
 write in a Git repository, the claim notes the commit that is checked out.
 When the task is closed the same way, the closing write records every file
 changed since that commit, the working tree and untracked files included, and
-for Python files the functions, classes and methods whose lines changed. They
+for Python files the functions, classes and methods whose lines changed (and,
+when the optional graph library is present, those of TypeScript, TSX and
+JavaScript files, with their interfaces and types). They
 are written to `.praukron/chronicle/CODE.md` as *observed* references of that
 task. There is no extra command to run.
 
@@ -116,10 +118,16 @@ Each row says where the reference came from: <code>agent</code> for one written 
 
 What the capture does not do, stated where you will meet it:
 
-- **Symbols are captured for Python only** (`.py`, `.pyi`, read with the
-  standard library's parser, never imported or run). A file in any other
-  language keeps its file reference, and the reply lists it under
-  `symbolsUnresolved`. Add its symbols yourself with `ref add`.
+- **Symbols are captured for Python, and for TypeScript, TSX and JavaScript
+  only with the graph library.** Without the library, only Python (`.py`,
+  `.pyi`, read with the standard library's parser, never imported or run).
+  With the library present (`praukron engine status` says where it looked),
+  also `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs` and `.cjs`, read
+  by the library's tree-sitter outline: functions, methods, classes,
+  interfaces, type aliases and enums (recorded as `type`). A file in any other
+  language, or one the grammar cannot parse, keeps its file reference, and the
+  reply lists it under `symbolsUnresolved` with the reason. Add its symbols
+  yourself with `ref add`.
 - **Two tasks open at once in one working tree cannot be told apart.** Git does
   not record which task made a change. If another task was claimed earlier and
   is still `WIP` or `BLOCKED` when this one closes, every file of the closing

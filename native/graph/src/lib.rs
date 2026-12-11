@@ -9,6 +9,9 @@
 //!   or `{"ok": false, "error": "..."}`; free the result.
 //! - `praukron_graph_free(text)`: frees text this library returned.
 //! - `praukron_graph_close(handle)`: closes the store.
+//! - `praukron_graph_outline({"path": path}, bytes, length)`: the definitions
+//!   of one file, `{"ok": true, "result": ...}` or `{"ok": false, "error": "..."}`,
+//!   with no store and no index (module `outline`); free the result.
 //!
 //! Operations: `index`, `refresh`, `repos`, `status`, `find_files`, `find`,
 //! `resolve`, `def`, `refs`, `callers`, `callees`, `path`, `impact` (the engine's
@@ -21,6 +24,7 @@
 //!
 //! A panic inside the engine is caught at this boundary and returned as an error.
 
+mod outline;
 mod tsalias;
 
 use codegraph::{config::Config, index, query, store::Store};
@@ -440,7 +444,34 @@ pub extern "C" fn praukron_graph_call(handle: *mut Engine, request: *const c_cha
     into_c(&out)
 }
 
-/// Frees text returned by `praukron_graph_info` or `praukron_graph_call`.
+/// The outline of one file: `request` is `{"path": path}`, whose extension
+/// names the language, and `text` points to the file's `length` bytes (it may
+/// be null when `length` is 0). Needs no handle. Free the result with
+/// `praukron_graph_free`.
+#[no_mangle]
+pub extern "C" fn praukron_graph_outline(request: *const c_char, text: *const u8, length: usize) -> *mut c_char {
+    let r = catch_unwind(AssertUnwindSafe(|| -> Result<Value, String> {
+        let v = parse_arg(request)?;
+        let path = req_str(&v, "path")?;
+        let src: &[u8] = if length == 0 {
+            &[]
+        } else if text.is_null() {
+            return Err("null text".into());
+        } else {
+            unsafe { std::slice::from_raw_parts(text, length) }
+        };
+        outline::outline(path, src)
+    }));
+    let out = match r {
+        Ok(Ok(r)) => json!({"ok": true, "result": r}),
+        Ok(Err(m)) => json!({"ok": false, "error": m}),
+        Err(_) => json!({"ok": false, "error": "panic"}),
+    };
+    into_c(&out)
+}
+
+/// Frees text returned by `praukron_graph_info`, `praukron_graph_call` or
+/// `praukron_graph_outline`.
 #[no_mangle]
 pub extern "C" fn praukron_graph_free(text: *mut c_char) {
     if !text.is_null() {

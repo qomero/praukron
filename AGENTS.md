@@ -136,7 +136,8 @@ them.
 
 Files and symbols: on create or claim, `praukron ref add` those a task will
 touch (`Scope: planned`). In Git, setting a claimed task `DONE` records its
-changed files and Python symbols; read the reply's `capture`, report a skip,
+changed files and Python symbols, and with the graph library TypeScript, TSX
+and JavaScript symbols; read the reply's `capture`, report a skip,
 then `ref add` symbols of its `symbolsUnresolved` files, and files read,
 verified or documented unchanged. `praukron refs` and packet `references` map
 tasks to code; `engine map <task>` adds the graph. Before changing existing

@@ -520,21 +520,51 @@ def _hunks(root: Path, compared: list[Change], base: str, until: str | None) -> 
     return symbols.hunks(patch)
 
 
+def _outliner(root: Path) -> tuple[object | None, str | None]:
+    """The graph library's outline, or why a present library cannot outline.
+
+    (None, None) when no library is present, so the capture is what it was
+    without one. Never raises.
+    """
+    try:
+        from . import engine
+        where = engine.locate(root)
+        if where.missing or not where.present:
+            return None, None
+        library = engine.load(where.path)
+        if not library.has_outline:
+            return None, f"the graph library at {where.path} has no outline operation"
+        return library.outline, None
+    except Exception as error:  # a library that cannot be used never blocks the capture
+        return None, f"the graph library could not be used: {' '.join(str(error).split())}"
+
+
 def changed_symbols(root: Path, found: list[Change], base: str, head_commit: str, *,
                     working_tree: bool) -> tuple[dict[str, list[symbols.Changed]], dict[str, str]]:
     """The changed symbols of each changed file, and why a file's symbols are unresolved.
 
-    Only changed files are read, a Python file only when it is within
-    `symbols.MAX_FILE_BYTES` on each side it needs and the capture's reading
-    stays within `symbols.MAX_CAPTURE_BYTES`, and none when the capture holds
-    more than `symbols.MAX_FILES` changed Python files. Never raises: a
-    failure leaves the affected files unresolved with the reason.
+    Python files are read with `ast`; TypeScript, TSX and JavaScript files
+    through the graph library's outline when the library is present, and
+    otherwise have no extractor, as before. Only changed files are read, one
+    only when it is within `symbols.MAX_FILE_BYTES` on each side it needs and
+    the capture's reading stays within `symbols.MAX_CAPTURE_BYTES`, and none
+    when the capture holds more than `symbols.MAX_FILES` changed files that
+    can be read. Never raises: a failure leaves the affected files unresolved
+    with the reason.
     """
     result: dict[str, list[symbols.Changed]] = {}
-    unresolved = {c.path: symbols.NO_EXTRACTOR for c in found if not symbols.is_python(c.path)}
-    python = [c for c in found if symbols.is_python(c.path)]
+    outline, outline_fault = (_outliner(root) if any(symbols.is_outlined(c.path) for c in found)
+                              else (None, None))
+
+    def readable(path: str) -> bool:
+        return symbols.is_python(path) or (outline is not None and symbols.is_outlined(path))
+
+    unresolved = {c.path: (outline_fault if outline_fault and symbols.is_outlined(c.path) else symbols.NO_EXTRACTOR)
+                  for c in found if not readable(c.path)}
+    python = [c for c in found if readable(c.path)]
+    label = "Python" if outline is None else "Python, TypeScript and JavaScript"
     if len(python) > symbols.MAX_FILES:
-        unresolved.update({c.path: f"more than {symbols.MAX_FILES} changed Python files in one capture"
+        unresolved.update({c.path: f"more than {symbols.MAX_FILES} changed {label} files in one capture"
                            for c in python})
         return result, unresolved
     try:
@@ -555,7 +585,7 @@ def changed_symbols(root: Path, found: list[Change], base: str, head_commit: str
                 continue
             cost = sum(sizes[s] for s in needed)
             if spent + cost > symbols.MAX_CAPTURE_BYTES:
-                reason = (f"the capture's symbol budget of {symbols.MAX_CAPTURE_BYTES} bytes of Python source "
+                reason = (f"the capture's symbol budget of {symbols.MAX_CAPTURE_BYTES} bytes of {label} source "
                           f"is spent")
                 for later in python[python.index(change):]:
                     unresolved.setdefault(later.path, reason)
@@ -587,7 +617,12 @@ def changed_symbols(root: Path, found: list[Change], base: str, head_commit: str
                 unresolved[change.path] = "git reported no changed lines for a changed text"
                 continue
             try:
-                result[change.path] = symbols.changed(old, new, *ranges.get(change.path, ((), ())))
+                if symbols.is_python(change.path):
+                    result[change.path] = symbols.changed(old, new, *ranges.get(change.path, ((), ())))
+                else:
+                    result[change.path] = symbols.changed(
+                        old, new, *ranges.get(change.path, ((), ())),
+                        extractor=symbols.outline_extractor(outline, change.path), source=symbols.OUTLINE_SOURCE)
             except symbols.Unresolved as error:
                 unresolved[change.path] = str(error)
     except Exception as error:  # symbol capture never blocks the file capture
@@ -857,7 +892,7 @@ def plan(project: Project, root: Path, task, base: str, head_commit: str, *, wor
             # name on both sides, so a modified symbol keeps its earlier artifact.
             if change.old_path and item.relation == "modifies":
                 fields["Was"] = f"{change.old_path}#{item.name}"
-            fields["Evidence"] = (f"{span}: {item.kind} {item.name} {_PAST[item.relation]} (Python ast)"
+            fields["Evidence"] = (f"{span}: {item.kind} {item.name} {_PAST[item.relation]} ({item.source})"
                                   + _attribution(others, via, outside))
             add(f"{path}#{item.name} ({_PAST[item.relation]})", fields, (path, item.name, item.relation))
             symbol_count += 1
