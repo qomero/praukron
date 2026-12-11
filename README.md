@@ -523,6 +523,14 @@ Use these when you want to invoke a workflow explicitly.
 | Recover current work | `/pkr-resume` | `$praukron resume` |
 | Run other agents on the work | `/pkr-coordinate [task]` | `$praukron coordinate [task]` |
 | Record decisions an existing codebase already depends on | `/pkr-baseline` | `$praukron baseline` |
+| Open the dashboard, served on this machine only | `/pkr-dashboard [static\|stop]` | `$praukron dashboard [static\|stop]` |
+
+`/pkr-dashboard` serves the dashboard on 127.0.0.1, so the page is reachable
+only from this machine, opens it, and reports its address with a token: do not
+share the address or the token, since the token lets the page write the owner's
+answers. `/pkr-dashboard static` writes and opens the page without a server,
+`/pkr-dashboard stop` stops the server it started, and `--lang <code>` sets
+the language.
 
 All workflows also install as portable Markdown prompts in
 `.praukron/commands/`, which any capable agent can follow directly.

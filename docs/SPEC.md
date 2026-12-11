@@ -2104,6 +2104,7 @@ The portable workflows are:
 - `/pkr-resume`
 - `/pkr-coordinate [task]` (when one agent or person runs others)
 - `/pkr-baseline` (existing repositories, on request)
+- `/pkr-dashboard [static|stop]` (serves the dashboard on this machine only)
 
 `praukron retrieve`, `praukron preflight` (§2.8), `praukron refs` and `praukron scope capture` (§2.9), `praukron codegraph` and the structured writes
 (`praukron journal append`, `praukron criterion set`, `praukron task add`,

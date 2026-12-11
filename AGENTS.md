@@ -2,13 +2,13 @@
 
 # Praukron
 
-Everything Praukron owns is inside `.praukron/`. `.praukron/chronicle/` is this
-repository's project chronicle, its canonical memory. `.praukron/compiled/` is
+Everything Praukron owns is inside `.praukron/`. `.praukron/chronicle/` is the
+project chronicle, its canonical memory. `.praukron/compiled/` is
 compiled output: read it, never edit it, and never treat it as authority.
 
 ## Project context: read the index first
 
-Before reading broad repository context or the rest of `.praukron/chronicle/`:
+Before reading broad repository context or the rest of the chronicle:
 
 1. Read `.praukron/chronicle/INDEX.md`. It says what matters now and where
    each record lives. If it is missing, run `.praukron/praukron compile`. A
@@ -47,7 +47,7 @@ Use the deterministic tool rather than re-deriving state from files:
 .praukron/praukron status          # phase, progress, ready, blocked, gates, next
 .praukron/praukron explain T-123   # one task: deps, criteria, blockers, evidence
 .praukron/praukron context         # orientation: phase, in flight, ready, blocked, path
-.praukron/praukron context T-123   # the minimal packet needed to start that task
+.praukron/praukron context T-123   # the packet needed to start that task
 .praukron/praukron retrieve "why is P1 blocked?"   # only the records a question needs
 .praukron/praukron validate        # check authority before and after editing it
 .praukron/praukron compile         # refresh compiled/ after changing chronicle/
@@ -123,6 +123,7 @@ Recognize these workflows:
 - `/pkr-resume` → `.praukron/commands/pkr-resume.md`
 - `/pkr-coordinate` → `.praukron/commands/pkr-coordinate.md` (when you run other agents)
 - `/pkr-baseline` → `.praukron/commands/pkr-baseline.md` (only when the owner asks)
+- `/pkr-dashboard [static|stop]` → `.praukron/commands/pkr-dashboard.md` (this machine only)
 
 Maintain the chronicle automatically; do not wait for a Praukron command. Before
 starting newly requested work, create or claim its task, give it one `Module:`
@@ -131,8 +132,7 @@ in `PHASES.md` or to `P-NONE`) and a `Domain:` of `execution` or `operations`,
 write its acceptance contract in
 `ACCEPTANCE.md`, and set the single `INTENT.md` entry. When a material project
 choice is made, accepted, or acted on, append its ADR to `.praukron/chronicle/ADR/`
-immediately and link affected tasks. Supersede decisions instead of overwriting
-them.
+immediately and link affected tasks. Supersede decisions; never overwrite them.
 
 Files and symbols: on create or claim, `praukron ref add` those a task will
 touch (`Scope: planned`). In Git, setting a claimed task `DONE` records its
@@ -148,8 +148,8 @@ settle them and others' patches you commit by `ref set` or a capture with
 ## Assumptions and the owner
 
 When a choice has no answer, search authority first: ADRs, contracts, the task
-packet, the journal, documentation, and code. Research externally when that is
-useful and permitted; researched is not confirmed. Then exactly one of:
+packet, the journal, documentation, and code. Research externally when useful
+and permitted; researched is not confirmed. Then exactly one of:
 
 - authority resolves it: follow it;
 - the packet's `policy` reserves it, or it is destructive, irreversible, or
@@ -210,8 +210,7 @@ When one agent or person runs others, follow `/pkr-coordinate` →
 
 ## Disagreement
 
-Agents will disagree. Resolve against project authority in this order, highest
-first:
+Resolve a disagreement by project authority, highest first:
 
 ```text
 1. Product and domain authority
@@ -223,11 +222,11 @@ first:
 7. Reviewer preference
 ```
 
-The goal is not agreement. The goal is that a disagreement is decidable.
+The goal is not agreement but a decidable disagreement.
 
 ## Checkpoint
 
-Checkpoint early enough to finish writing whenever the agent or host approaches
+Checkpoint early enough to finish writing when the agent or host approaches
 any context, token, time, session, rate, or quota limit, or before compaction
 or handoff. Without a meter, checkpoint after each milestone, before a long
 step, and before ending. Preserve the active task, exact stopping point,

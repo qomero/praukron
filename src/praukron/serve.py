@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import secrets
 import sys
+import socketserver
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -21,6 +22,19 @@ from urllib.parse import parse_qs, urlparse
 from . import analytics, authority, compile as compiler, dashboard, respond, i18n
 
 HOST = "127.0.0.1"
+
+
+class _LoopbackServer(HTTPServer):
+    """An HTTPServer that does not look its own address up in DNS.
+
+    `HTTPServer.server_bind` calls `socket.getfqdn` on the bound address, a
+    reverse lookup that can stall for tens of seconds where name resolution
+    is slow, before the address is printed. The server only ever binds
+    127.0.0.1, so its name is that address."""
+
+    def server_bind(self) -> None:
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = HOST, self.server_address[1]
 _MAX_BODY = 1_000_000
 
 
@@ -127,7 +141,7 @@ def make_server(root: Path, port: int = 0, lang: str | None = None) -> tuple[HTT
                 return
             self._send(200, json.dumps({"ok": True, "ids": [made]}))
 
-    server = HTTPServer((HOST, port), Handler)
+    server = _LoopbackServer((HOST, port), Handler)
     url = f"http://{HOST}:{server.server_address[1]}/?token={token}"
     return server, token, url
 
