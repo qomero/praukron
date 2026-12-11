@@ -547,7 +547,7 @@ zero-revision examples below demonstrate that fallback.
 
 ```console
 $ echo '{"id":"AC-T-DOCS-02","task":"T-DOCS-02","title":"Review the guide","expectTaskRevision":"0000000000000000","criteria":[{"text":"Given the guide, When a reviewer follows it, Then every example runs.","class":"RUNTIME"}]}' | praukron contract add --input -
-{"ok":false,"operation":"contract.add","error":{"code":"stale-revision","message":"task has changed; retry with expectTaskRevision 500d120c1d094409","field":"expectTaskRevision"},"written":false,"current":{"recordId":"T-DOCS-02","source":"TASKS.md#T-DOCS-02","revision":"500d120c1d094409","record":"## T-DOCS-02: Review the guide\n- Status: TODO\n- Module: M-FOUNDATION\n- Domain: execution\n- Validation: UNTESTED\n- Dependencies: none\n- Owner: unassigned\n- AC: none\n- Evidence: \u2014\n- Governed by: none\n"}}
+{"ok":false,"operation":"contract.add","error":{"code":"stale-revision","message":"task has changed; retry with expectTaskRevision 500d120c1d094409","field":"expectTaskRevision"},"written":false,"current":{"recordId":"T-DOCS-02","source":"TASKS.md#T-DOCS-02","revision":"500d120c1d094409","record":"## T-DOCS-02: Review the guide\n- Status: TODO\n- Module: M-FOUNDATION\n- Domain: execution\n- Validation: UNTESTED\n- Dependencies: none\n- Owner: unassigned\n- AC: none\n- Evidence: —\n- Governed by: none\n"}}
 $ echo $?
 1
 
@@ -597,7 +597,7 @@ refused and the refusal returns the current revision and record.
 
 ```console
 $ echo '{"id":"T-DOCS-01","expectRevision":"0000000000000000","set":{"status":"WIP","owner":"worker"}}' | praukron task update --input -
-{"ok":false,"operation":"task.update","error":{"code":"stale-revision","message":"T-DOCS-01 changed: expected revision 0000000000000000, current 9101852277a8233c; retry with currentRevision","field":"expectRevision","currentRevision":"9101852277a8233c","section":"## T-DOCS-01: Write the retry guide\n- Status: TODO\n- Module: M-FOUNDATION\n- Domain: execution\n- Validation: UNTESTED\n- Dependencies: none\n- Owner: unassigned\n- AC: AC-T-DOCS-01\n- Evidence: \u2014\n- Governed by: none"},"written":false}
+{"ok":false,"operation":"task.update","error":{"code":"stale-revision","message":"T-DOCS-01 changed: expected revision 0000000000000000, current 9101852277a8233c; retry with currentRevision","field":"expectRevision","currentRevision":"9101852277a8233c","section":"## T-DOCS-01: Write the retry guide\n- Status: TODO\n- Module: M-FOUNDATION\n- Domain: execution\n- Validation: UNTESTED\n- Dependencies: none\n- Owner: unassigned\n- AC: AC-T-DOCS-01\n- Evidence: —\n- Governed by: none"},"written":false}
 
 $ echo '{"id":"T-DOCS-01","expectRevision":"9101852277a8233c","set":{"status":"WIP","owner":"worker"}}' | praukron task update --input -
 {"ok":true,"operation":"task.update","recordId":"T-DOCS-01","source":"TASKS.md#T-DOCS-01","revision":"864c26d8af8f1583","validation":"passed","written":true,"refreshed":true,"capture":{"status":"skipped","reason":"not a Git repository"}}
@@ -634,7 +634,7 @@ criterion's; take each criterion's `revision` from `context`, `explain` or
 
 ```console
 $ echo '{"criterion":"AC-T-DOCS-01-01","state":"PASS","evidence":"reviewed docs/GUIDE.md","expectRevision":"0000000000000000"}' | praukron criterion set --input -
-{"ok":false,"operation":"criterion.set","error":{"code":"stale-revision","message":"criterion changed; retry with currentRevision (currentCriterion is the current line)","field":"expectRevision","currentCriterion":"- `AC-T-DOCS-01-01` \u2014 Given a refused write, When the guide is read, Then the next step is clear. `INSPECTION` \u00b7 `NOT_RUN`","currentRevision":"385b53f179252d79"},"written":false}
+{"ok":false,"operation":"criterion.set","error":{"code":"stale-revision","message":"criterion changed; retry with currentRevision (currentCriterion is the current line)","field":"expectRevision","currentCriterion":"- `AC-T-DOCS-01-01` — Given a refused write, When the guide is read, Then the next step is clear. `INSPECTION` · `NOT_RUN`","currentRevision":"385b53f179252d79"},"written":false}
 
 $ echo '{"criterion":"AC-T-DOCS-01-01","state":"PASS","evidence":"reviewed docs/GUIDE.md","expectRevision":"385b53f179252d79"}' | praukron criterion set --input -
 {"ok":true,"operation":"criterion.set","recordId":"AC-T-DOCS-01-01","source":"ACCEPTANCE.md#AC-T-DOCS-01","revision":"5d4e9c10edee6b33","validation":"passed","written":true,"refreshed":true}
@@ -687,10 +687,10 @@ defaults to today. Repeating the request is refused instead of duplicated.
 
 ```console
 $ echo '{"date":"2026-10-15","title":"Progress","body":"Wrote the guide."}' | praukron journal append --input -
-{"ok":true,"operation":"journal.append","recordId":"2026-10-15 \u2014 Progress","source":"JOURNAL.md#2026-10-15 \u2014 Progress","revision":"d6736f9a94268793","validation":"passed","written":true,"refreshed":true}
+{"ok":true,"operation":"journal.append","recordId":"2026-10-15 — Progress","source":"JOURNAL.md#2026-10-15 — Progress","revision":"d6736f9a94268793","validation":"passed","written":true,"refreshed":true}
 
 $ echo '{"date":"2026-10-15","title":"Progress","body":"Wrote the guide."}' | praukron journal append --input -
-{"ok":false,"operation":"journal.append","error":{"code":"duplicate-heading","message":"journal heading already exists: 2026-10-15 \u2014 Progress; the entry is already recorded, or change the title or date"},"written":false}
+{"ok":false,"operation":"journal.append","error":{"code":"duplicate-heading","message":"journal heading already exists: 2026-10-15 — Progress; the entry is already recorded, or change the title or date"},"written":false}
 ```
 
 **7. Ask to change a frozen criterion.** `T-DOCS-01` is `DONE`, so its
@@ -1493,7 +1493,7 @@ EOF
 ```
 
 ```text
-{"ok":false,"operation":"module.update","error":{"code":"stale-revision","message":"M-EXPORT changed: expected revision 0000000000000000, current 63255c18dfa3ba24; retry with currentRevision","field":"expectRevision","currentRevision":"63255c18dfa3ba24","section":"## M-EXPORT \u2014 Customer export\n- Phase: P-NONE\n- Outcome: Customers can download their order history in a file their accounting tool imports.\n- Map: wayfinder\n- Notes: Read the support tickets about exports before charting.\n- Not yet specified: Whether exports run on demand or on a schedule."},"written":false}
+{"ok":false,"operation":"module.update","error":{"code":"stale-revision","message":"M-EXPORT changed: expected revision 0000000000000000, current 63255c18dfa3ba24; retry with currentRevision","field":"expectRevision","currentRevision":"63255c18dfa3ba24","section":"## M-EXPORT — Customer export\n- Phase: P-NONE\n- Outcome: Customers can download their order history in a file their accounting tool imports.\n- Map: wayfinder\n- Notes: Read the support tickets about exports before charting.\n- Not yet specified: Whether exports run on demand or on a schedule."},"written":false}
 ```
 
 The same payload with `63255c18dfa3ba24` is written:
@@ -1515,7 +1515,7 @@ EOF
 ```
 
 ```text
-{"ok":true,"operation":"journal.append","recordId":"2026-12-04 \u2014 Destination of M-EXPORT changed","source":"JOURNAL.md#2026-12-04 \u2014 Destination of M-EXPORT changed","revision":"6ccc3aae6b9bbb3f","validation":"passed","written":true,"refreshed":true}
+{"ok":true,"operation":"journal.append","recordId":"2026-12-04 — Destination of M-EXPORT changed","source":"JOURNAL.md#2026-12-04 — Destination of M-EXPORT changed","revision":"6ccc3aae6b9bbb3f","validation":"passed","written":true,"refreshed":true}
 ```
 
 The `Outcome:` is not edited in any other case. A ticket that now lies beyond
@@ -1539,7 +1539,7 @@ differently, are in `.praukron/wayfinder/TRACKER.md`.
 
 A task that is claimed and closed through `task update` (or `batch apply`) in
 a Git repository ends up with its files and Python symbols (and, with the
-graph library present, TypeScript, TSX, JavaScript, Rust and Go symbols) recorded in
+graph library present, TypeScript, TSX, JavaScript, Rust, Go, C and C++ symbols) recorded in
 `.praukron/chronicle/CODE.md`. You do not run anything for this. The rest of
 this section uses a small synthetic invoicing repository: `T-BILL-01` adds a
 discount to `src/billing/invoice.py`, changes `web/app.js` and adds a test;
@@ -1819,15 +1819,20 @@ The file record's evidence then reads `git diff 5be9fe2df06e to 6fa5a5fbe6ab
 **Limits.**
 
 - **Symbols are captured for Python, and for TypeScript, TSX, JavaScript,
-  Rust and Go only with the graph library.** Without the library: Python only
-  (`.py` and `.pyi`, parsed with the standard library, never imported or run).
-  With it: also `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs`, `.cjs`,
-  `.rs` and `.go`, read by the library's tree-sitter outline; their evidence
+  Rust, Go, C and C++ only with the graph library.** Without the library:
+  Python only (`.py` and `.pyi`, parsed with the standard library, never
+  imported or run). With it: also `.ts`, `.tsx`, `.mts`, `.cts`, `.js`,
+  `.jsx`, `.mjs`, `.cjs`, `.rs`, `.go`, `.c`, `.h`, `.cc`, `.cpp`, `.cxx`,
+  `.hpp`, `.hh` and `.hxx`, read by the library's tree-sitter outline; their evidence
   ends `(graph library outline)` instead of `(Python ast)`. A Go method is
   named after its receiver's type (`Store.Read`). A Rust method is named after
   the type of its `impl` block, also in a trait `impl` (`Ledger.fmt` for `fmt`
   in `impl Display for Ledger`), or after its trait when the trait declares
-  it; modules keep Rust's `::` (`audit::Check.pass`). Any other file keeps its file
+  it; modules keep Rust's `::` (`audit::Check.pass`). C++ namespaces keep
+  `::` and a method is named after its class, also when defined outside it
+  (`billing::Ledger.post` for `void billing::Ledger::post()`); overloads are
+  one symbol. A `.h` file is read as C, so a C++ class in one does not parse.
+  Any other file keeps its file
   reference, whose evidence ends `symbols unresolved: <reason>`, and the reply
   lists it under `symbolsUnresolved`. A file that does not parse, is
   larger than 512 KiB, or falls past a capture's limits (200 changed files

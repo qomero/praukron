@@ -20,6 +20,7 @@ on:
       - "tests/test_engine_library.py"
       - "tests/test_symbols_ts.py"
       - "tests/test_symbols_rsgo.py"
+      - "tests/test_symbols_c.py"
       - ".github/workflows/graph-library.yml"
   workflow_dispatch:
 

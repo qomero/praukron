@@ -31,6 +31,7 @@ from praukron import cli, engine, layout  # noqa: E402
 from test_praukron import build_fixture  # noqa: E402
 from test_symbols_ts import CHANGE, EXPECTED_WITH_LIBRARY, OUTLINES, OutlineCase  # noqa: E402
 import test_symbols_rsgo as rsgo  # noqa: E402
+import test_symbols_c as csyms  # noqa: E402
 
 FIXTURE = ROOT / "native" / "graph" / "tests" / "fixture" / "shop"
 ENGINE_COMMIT = "0dbef57e463cd7511376487146b875fb91b4050d"
@@ -406,17 +407,17 @@ class RealOutlineCaptureTest(OutlineCase):
     def test_a_file_the_grammar_cannot_parse_is_unresolved_and_the_close_succeeds(self) -> None:
         self.change({"web/broken.ts": ("export function ok() {\n  return 1;\n}\n",
                                        "export function broken(: {\n  return 1;\n"),
-                     "src/lib.c": ("int a(void) { return 0; }\n", "int a(void) { return 1; }\n")})
+                     "src/Main.java": ("class Main {\n  int a() { return 0; }\n}\n", "class Main {\n  int a() { return 1; }\n}\n")})
         result = self.close()
         self.assertEqual(self.task().status, "DONE")
         self.assertEqual(self.recorded(), {})
         self.assertEqual(self.unresolved(result), {
             "web/broken.ts": "does not parse: the grammar found a syntax error at the head",
-            "src/lib.c": "no deterministic symbol extractor for this file type"})
+            "src/Main.java": "no deterministic symbol extractor for this file type"})
 
     def test_another_language_is_refused_by_the_outline(self) -> None:
-        with self.assertRaisesRegex(engine.EngineError, "only TypeScript, TSX, JavaScript, Rust and Go"):
-            self.library.outline("src/lib.c", b"int a(void) { return 0; }\n")
+        with self.assertRaisesRegex(engine.EngineError, "only TypeScript, TSX, JavaScript, Rust, Go, C and C\\+\\+"):
+            self.library.outline("src/Main.java", b"class Main {}\n")
 
 
 @unittest.skipUnless(os.environ.get(engine.ENV_VAR), f"{engine.ENV_VAR} is not set")
@@ -471,3 +472,55 @@ class RealRustGoCaptureTest(OutlineCase):
             "src/broken.rs": "does not parse: the grammar found a syntax error at the head",
             "store/broken.go": "does not parse: the grammar found a syntax error at the head"})
 
+
+@unittest.skipUnless(os.environ.get(engine.ENV_VAR), f"{engine.ENV_VAR} is not set")
+class RealCCaptureTest(OutlineCase):
+    """C and C++ symbols recorded at close with the real library
+    (AC-T-GRAPH-SYMBOLS-C-01-01 and -02)."""
+
+    keep_library = True
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.library = engine.load(Path(os.environ[engine.ENV_VAR]))
+
+    def names_at(self, text: bytes, path: str) -> list[str]:
+        return [s["qname"] for s in self.library.outline(path, text)["symbols"]]
+
+    def test_the_hand_written_outlines_of_the_capture_tests_hold(self) -> None:
+        for text, expected in csyms.OUTLINES.items():
+            path = csyms.path_of(text)
+            with self.subTest(text=text.splitlines()[0]):
+                result = self.library.outline(path, text.encode("utf-8"))
+                self.assertEqual(result["lang"], "cpp" if path.endswith(".cpp") else "c")
+                self.assertFalse(result["has_errors"])
+                self.assertFalse(result["limited"])
+                got = [(s["kind"], s["qname"], s["start_line"], s["end_line"]) for s in result["symbols"]]
+                self.assertEqual(got, expected)
+
+    def test_changed_symbols_of_c_and_cpp_are_recorded(self) -> None:
+        base, head = self.change(csyms.CHANGE)
+        result = self.close()
+        self.assertEqual(self.task().status, "DONE")
+        self.assertEqual(self.recorded(), csyms.EXPECTED_WITH_LIBRARY)
+        self.assertEqual(self.unresolved(result), {})
+        for key, reference in self.references_of().items():
+            with self.subTest(symbol=key):
+                self.assertEqual(reference.revision, base if reference.relation == "deletes" else head)
+                text = subprocess.run(["git", "-C", str(self.root), "show", f"{reference.revision}:./{reference.path}"],
+                                      capture_output=True, check=True).stdout
+                if not reference.path.endswith(".py"):
+                    self.assertIn(reference.symbol, self.names_at(text, reference.path))
+                    self.assertTrue(reference.evidence.endswith("(graph library outline)"), reference.evidence)
+                last = reference.symbol.rsplit(".", 1)[-1].rsplit("::", 1)[-1]
+                self.assertRegex(text.decode("utf-8"), r"\b" + last + r"\b")
+
+    def test_a_file_the_grammar_cannot_parse_is_unresolved_and_the_close_succeeds(self) -> None:
+        self.change({"src/broken.c": ("int ok(void) {\n  return 1;\n}\n", "int broken( {\n  return 1;\n"),
+                     "src/broken.cpp": ("class A {\n  void f();\n};\n", "class A {\n  void f(;\n};\n")})
+        result = self.close()
+        self.assertEqual(self.task().status, "DONE")
+        self.assertEqual(self.recorded(), {})
+        self.assertEqual(self.unresolved(result), {
+            "src/broken.c": "does not parse: the grammar found a syntax error at the head",
+            "src/broken.cpp": "does not parse: the grammar found a syntax error at the head"})

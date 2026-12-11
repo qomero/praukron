@@ -656,7 +656,7 @@ def _command(root: Path, args, operation: str, schema: dict, example: dict, hand
             result = handler(root, mutate.load_payload(args.input, schema), dry_run=args.dry_run)
         except mutate.WriteError as error:
             result = mutate.refusal(operation, error)
-    print(json.dumps(result, separators=(",", ":")))
+    print(json.dumps(result, separators=(",", ":"), ensure_ascii=False))
     return 0 if result.get("ok", args.schema) else 1
 
 
@@ -665,7 +665,7 @@ def command_history(root: Path, args) -> int:
         records = history(root.resolve(), args.id)
     except mutate.WriteError as error:
         if args.json:
-            print(json.dumps(mutate.refusal("ref.history", error), separators=(",", ":")))
+            print(json.dumps(mutate.refusal("ref.history", error), separators=(",", ":"), ensure_ascii=False))
         else:
             print(f"error: {error}", file=sys.stderr)
         return 1

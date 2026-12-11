@@ -305,7 +305,7 @@ class TestWithLibrary(OutlineCase):
         with mock.patch.object(symbols, "MAX_FILES", 1):
             result = self.close()
         self.assertEqual(self.recorded(), {})
-        reason = "more than 1 changed Python, TypeScript, JavaScript, Rust and Go files in one capture"
+        reason = "more than 1 changed Python, TypeScript, JavaScript, Rust, Go, C and C++ files in one capture"
         self.assertEqual(self.unresolved(result), {"web/panel.tsx": reason, "web/cart.js": reason})
 
     def test_the_record_cap_applies_to_outlined_symbols(self):
@@ -395,12 +395,12 @@ class TestUnresolved(OutlineCase):
     def test_a_language_the_library_does_not_carry_has_no_extractor(self):
         fake = FakeLibrary()
         self.with_library(fake)
-        self.change({"src/lib.c": ("int a(void) { return 0; }\n", "int a(void) { return 1; }\n"),
+        self.change({"src/Main.java": ("class Main {\n  int a() { return 0; }\n}\n", "class Main {\n  int a() { return 1; }\n}\n"),
                      "web/cart.js": (CART, CART_AFTER)})
         result = self.close()
         self.assertEqual(self.task().status, "DONE")
-        self.assertEqual(self.unresolved(result), {"src/lib.c": symbols.NO_EXTRACTOR})
-        self.assertNotIn("src/lib.c", fake.asked)
+        self.assertEqual(self.unresolved(result), {"src/Main.java": symbols.NO_EXTRACTOR})
+        self.assertNotIn("src/Main.java", fake.asked)
 
     def test_a_library_without_an_outline_leaves_outlined_files_unresolved(self):
         self.with_library(FakeLibrary(outline=False))
@@ -448,7 +448,7 @@ class TestOutlineExtractor(unittest.TestCase):
     def test_typescript_tsx_and_javascript_suffixes_are_outlined(self):
         for path in ("a.ts", "a.tsx", "a.mts", "a.cts", "a.js", "a.jsx", "a.mjs", "a.cjs", "a.d.ts"):
             self.assertTrue(symbols.is_outlined(path), path)
-        for path in ("a.py", "a.c", "a.json", "a.ts.bak"):
+        for path in ("a.py", "a.java", "a.json", "a.ts.bak"):
             self.assertFalse(symbols.is_outlined(path), path)
 
 

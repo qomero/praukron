@@ -8,7 +8,7 @@ repository, report status, and export the whole graph as data.
 The library is optional. When it is absent Praukron works exactly as in 4.0.0:
 the `engine` commands say that no library is present and succeed, and the
 capture at a task's close, which looks for it to outline TypeScript, TSX,
-JavaScript, Rust and Go files (`symbols.outline_extractor`), records what it recorded
+JavaScript, Rust, Go, C and C++ files (`symbols.outline_extractor`), records what it recorded
 without it. A library built before the outline was added is used for
 everything else; it outlines nothing. When it is present but cannot be
 used (not a library, another interface version, a missing symbol, an error or
@@ -434,7 +434,7 @@ def _command(root: Path, args: Any, report: Optional[Report] = None) -> int:
         where = locate(root)
         lines = _extend(state, None, report) if args.action == "status" else []
         if args.action == "status" and args.json:
-            print(json.dumps(state, indent=2))
+            print(json.dumps(state, indent=2, ensure_ascii=False))
         else:
             # Export keeps standard output for the JSON document alone.
             stream = sys.stderr if args.action == "export" else sys.stdout
@@ -448,7 +448,7 @@ def _command(root: Path, args: Any, report: Optional[Report] = None) -> int:
     if args.action == "index":
         result = index(library, root, full=args.full)
         if args.json:
-            print(json.dumps(result, indent=2))
+            print(json.dumps(result, indent=2, ensure_ascii=False))
         else:
             print(_index_line(root, result))
         return 0
@@ -464,7 +464,7 @@ def _status(root: Path, library: Library, state: Dict[str, Any], as_json: bool,
             state["index"]["status"] = store.status()
     lines = _extend(state, library.info, report)
     if as_json:
-        print(json.dumps(state, indent=2))
+        print(json.dumps(state, indent=2, ensure_ascii=False))
         return 0
     summary = state["library"]
     print("Graph library")
