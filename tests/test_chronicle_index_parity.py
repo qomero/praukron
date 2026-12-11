@@ -9,8 +9,10 @@ from __future__ import annotations
 
 import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -40,6 +42,37 @@ class ParityTests(unittest.TestCase):
 
     def test_the_dashboard_page_renders_the_same(self):
         self.assertEqual(self.baseline["dashboard"], self.results["dashboard"])
+
+
+class LineEndingTests(unittest.TestCase):
+    """The comparison sets aside one thing: the line ending a system gives the
+    text files compile generates. An authored file is compared byte for byte."""
+
+    def digests(self, linesep: str, index: bytes, tasks: bytes) -> dict[str, str]:
+        with tempfile.TemporaryDirectory() as scratch:
+            authority = Path(scratch) / ".praukron" / "chronicle"
+            authority.mkdir(parents=True)
+            (authority / "INDEX.md").write_bytes(index)
+            (authority / "TASKS.md").write_bytes(tasks)
+            with mock.patch.object(parity_chronicle.os, "linesep", linesep):
+                return parity_chronicle._chronicle(Path(scratch))
+
+    def test_a_generated_file_is_the_same_with_either_line_ending(self):
+        unix = self.digests("\n", b"# Index\n\nNow.\n", b"## T-1: One\n")
+        windows = self.digests("\r\n", b"# Index\r\n\r\nNow.\r\n", b"## T-1: One\n")
+        self.assertEqual(unix, windows)
+
+    def test_a_changed_generated_file_is_still_a_difference(self):
+        unix = self.digests("\n", b"# Index\n\nNow.\n", b"## T-1: One\n")
+        windows = self.digests("\r\n", b"# Index\r\n\r\nThen.\r\n", b"## T-1: One\n")
+        self.assertNotEqual(unix["INDEX.md"], windows["INDEX.md"])
+
+    def test_an_authored_file_is_compared_byte_for_byte(self):
+        for linesep in ("\n", "\r\n"):
+            with self.subTest(linesep=linesep):
+                written = self.digests(linesep, b"# Index\n", b"## T-1: One\n")
+                changed = self.digests(linesep, b"# Index\n", b"## T-1: One\r\n")
+                self.assertNotEqual(written["TASKS.md"], changed["TASKS.md"])
 
 
 if __name__ == "__main__":

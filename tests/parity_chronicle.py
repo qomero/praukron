@@ -19,9 +19,11 @@ from __future__ import annotations
 import argparse
 import contextlib
 import datetime as dt
+import gc
 import hashlib
 import io
 import json
+import os
 import sys
 import tempfile
 from pathlib import Path
@@ -83,10 +85,25 @@ def _revision(root: Path, file: str, anchor: str) -> str:
         return ZERO
 
 
+def _generated(data: bytes) -> bytes:
+    """A generated text file with this system's line ending read as `\n`.
+
+    Compile writes INDEX.md, and the dashboard its page, as text, so Windows
+    stores each line ending as `\r\n`. Nothing else is changed, and where the
+    line ending is `\n` the bytes are compared as they are."""
+    return data.replace(os.linesep.encode("ascii"), b"\n")
+
+
 def _chronicle(root: Path) -> dict[str, str]:
+    # Every authored file byte for byte; only the generated INDEX.md is read as text.
     authority = root / ".praukron" / "chronicle"
-    return {p.relative_to(authority).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
-            for p in sorted(authority.rglob("*")) if p.is_file()}
+    found = {}
+    for file in sorted(authority.rglob("*")):
+        if file.is_file():
+            name = file.relative_to(authority).as_posix()
+            data = file.read_bytes()
+            found[name] = hashlib.sha256(_generated(data) if name == "INDEX.md" else data).hexdigest()
+    return found
 
 
 def _writes(root: Path):
@@ -132,6 +149,10 @@ def _writes(root: Path):
 def run() -> dict:
     """Every write's reply and chronicle digest, then every question's answer."""
     results: dict = {"writes": [], "questions": []}
+    # Each reply below is the command's own output and error stream. Objects an
+    # earlier test left behind are collected first, so a warning Python prints
+    # when it frees one of them cannot land in a reply.
+    gc.collect()
     # The page names the search step this machine would answer from (ripgrep
     # where `rg` is installed, a Python scan otherwise); every run here answers
     # as a machine without ripgrep, so the bytes do not depend on the machine.
@@ -148,8 +169,10 @@ def run() -> dict:
             code, out = _cli(root, *argv)
             results["questions"].append({"argv": list(argv), "code": code, "output": out})
         code, out = _cli(root, "dashboard")
-        page = (root / ".praukron" / "compiled" / "dashboard.html").read_bytes()
-        results["dashboard"] = {"code": code, "output": out, "sha256": hashlib.sha256(page).hexdigest(),
+        page = _generated((root / ".praukron" / "compiled" / "dashboard.html").read_bytes())
+        # The reply names the page with this system's path separator.
+        results["dashboard"] = {"code": code, "output": out.replace(os.sep, "/"),
+                                "sha256": hashlib.sha256(page).hexdigest(),
                                 "bytes": len(page)}
     return results
 

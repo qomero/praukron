@@ -78,7 +78,7 @@ class TestRows(IndexCase):
 
     def test_written_with_sqlite_beside_project_json(self) -> None:
         self.assertTrue(self.db.is_file())
-        with sqlite3.connect(self.db) as con:
+        with contextlib.closing(sqlite3.connect(self.db)) as con:
             tables = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
         self.assertTrue({"meta", "files", "records", "dependencies", "governing", "criteria", "refs",
                          "search"} <= tables)
@@ -120,7 +120,7 @@ class TestRows(IndexCase):
         self.assertIn("T-P1-02#Files:src/app/util.py", ids)
 
     def test_full_text_search_where_sqlite_has_it(self) -> None:
-        with sqlite3.connect(self.db) as con:
+        with contextlib.closing(sqlite3.connect(self.db)) as con:
             mode = dict(con.execute("SELECT key, value FROM meta"))["search"]
             if mode == "fts5":
                 hits = [r[0] for r in con.execute(
@@ -240,9 +240,10 @@ class TestRobustness(IndexCase):
         self.assertEqual(run(self.root, "compile")[0], 0)
 
     def test_an_edited_index_is_not_authority(self) -> None:
-        with sqlite3.connect(self.db) as con:
+        with contextlib.closing(sqlite3.connect(self.db)) as con:
             con.execute("UPDATE records SET body = 'forged' WHERE id = 'T-P1-01'")
             con.execute("UPDATE refs SET data = '{}'")
+            con.commit()
         self.assertFalse(chronicle_index.fresh(self.root))
         code, before, _ = run(self.root, "explain", "T-P1-01")
         self.assertEqual(code, 0)

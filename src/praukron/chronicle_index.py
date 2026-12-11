@@ -282,31 +282,34 @@ def write(root: Path, project, data: dict) -> Path | None:
         counts = {"references": len(rows["refs"]), "searchIndex": len(rows["search"])}
         target.parent.mkdir(parents=True, exist_ok=True)
         _discard(temporary)
+        # Every connection is closed before the copy is discarded or put in
+        # place: Windows refuses to replace or delete a file that is open.
         con = None
-        if target.is_file():
-            try:
-                temporary.write_bytes(target.read_bytes())
-                con = sqlite3.connect(temporary)
-                if not _usable(con):
-                    con.close()
-                    con = None
-            except (sqlite3.Error, OSError):
-                if con is not None:
-                    con.close()
-                con = None
-            if con is None:
-                _discard(temporary)
-        if con is None:
-            con = sqlite3.connect(temporary)
-            _quick(con)
-            _create(con)
-        else:
-            _quick(con)
         try:
+            if target.is_file():
+                try:
+                    temporary.write_bytes(target.read_bytes())
+                    con = sqlite3.connect(temporary)
+                    if not _usable(con):
+                        con.close()
+                        con = None
+                except (sqlite3.Error, OSError):
+                    if con is not None:
+                        con.close()
+                    con = None
+                if con is None:
+                    _discard(temporary)
+            if con is None:
+                con = sqlite3.connect(temporary)
+                _quick(con)
+                _create(con)
+            else:
+                _quick(con)
             _refresh(con, authority, getattr(project, "record_bytes", {}) or {}, rows, counts)
             con.commit()
         finally:
-            con.close()
+            if con is not None:
+                con.close()
         os.replace(temporary, target)
         return target
     except (sqlite3.Error, OSError, UnicodeDecodeError, ValueError) as error:
