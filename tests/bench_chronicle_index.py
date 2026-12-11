@@ -41,9 +41,10 @@ def generate(root: Path, tasks: int, references: int = 8, bulk: int = 0) -> Path
     """A synthetic chronicle of about `tasks` tasks and `references` code references each.
 
     `bulk` adds that many bytes, roughly, of journal entries, decisions, owner
-    responses and contract evidence, without adding tasks or references: compile
-    holds a step that grows with tasks times references (scope_compare.compiled),
-    so the larger chronicle is scaled in its other records."""
+    responses and contract evidence, without adding tasks or references: when this
+    was written, compile held a step that grew with tasks times references
+    (scope_compare.compiled, since T-PERF-SCOPE-01 linear), so the larger
+    chronicle is scaled in its other records."""
     phases = 20
     synth_chronicle.build(root, phases_count=phases, tasks_per_phase=max(1, tasks // phases), pnone_tasks=6)
     authority = root / ".praukron" / "chronicle"

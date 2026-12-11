@@ -100,8 +100,23 @@ def _file(key: Key) -> Key:
     return (key[0], key[1], None)
 
 
+class Index:
+    """What every task's comparison looks up, read from the references and
+    decisions once, so comparing all tasks costs one pass and not one per task."""
+
+    def __init__(self, project: Project, references: list[Reference]) -> None:
+        self.superseded = refs.replaced_by(references)
+        self.successors = set(self.superseded.values())
+        self.by_id: dict[str, Reference] = {}
+        self.by_task: dict[str, list[Reference]] = {}
+        for reference in references:
+            self.by_id[reference.id] = reference
+            self.by_task.setdefault(reference.task, []).append(reference)
+        self.accepted = {d.id: d for d in project.decisions if d.status == "ACCEPTED"}
+
+
 def compare(project: Project, task_id: str, references: list[Reference] | None = None, *,
-            every_artifact: bool = False) -> dict:
+            every_artifact: bool = False, index: Index | None = None) -> dict:
     """The comparison of one task's current planned and observed references.
 
     When the task records no planned scope, or nothing observed, the side that
@@ -109,15 +124,17 @@ def compare(project: Project, task_id: str, references: list[Reference] | None =
     given, that side is then one `insufficient-scope-information` finding with
     `notCompared` (`side` and `count`), not one finding per artifact: the
     compiled model and the dashboard stay bounded by the comparable work.
-    Every other kind is always reported per artifact."""
-    every = compiler.compiled_references(project) if references is None else references
-    superseded = refs.replaced_by(every)
-    held = [r for r in every if r.task == task_id and refs.is_current(r, superseded)]
+    Every other kind is always reported per artifact.
+
+    A caller that compares many tasks passes one `index` of the references."""
+    if index is None:
+        index = Index(project, compiler.compiled_references(project) if references is None else references)
+    held = [r for r in index.by_task.get(task_id, ()) if refs.is_current(r, index.superseded)]
     planned_all = [r for r in held if r.scope == "planned"]
     refused = [r for r in planned_all if r.authorization in REFUSED]
     planned = [r for r in planned_all if r.authorization not in REFUSED and r.artifact is not None]
     observed = [r for r in held if r.scope == "observed" and r.artifact is not None]
-    accepted = {d.id: d for d in project.decisions if d.status == "ACCEPTED"}
+    accepted = index.accepted
 
     plan: dict[Key, list[Reference]] = {}
     for reference in planned:
@@ -244,7 +261,7 @@ def compare(project: Project, task_id: str, references: list[Reference] | None =
         "findings": findings,
         "counts": {kind: n for kind, n in counts.items() if n},
         "deviations": sum(1 for f in findings if f["deviation"]),
-        "extensions": extensions(every, task_id, superseded),
+        "extensions": extensions(index, task_id),
     }
 
 
@@ -288,17 +305,15 @@ def _sort_key(key: Key) -> tuple:
     return tuple("" if part is None else part for part in key)
 
 
-def extensions(references: list[Reference], task_id: str, superseded: dict[str, str] | None = None) -> list[dict]:
+def extensions(index: Index, task_id: str) -> list[dict]:
     """The task's scope extensions, oldest first: each reason, the artifacts it
     added, and where each stands now. An extension is `proposed` while any
     artifact it added is; `authorized` once every one is."""
-    superseded = refs.replaced_by(references) if superseded is None else superseded
-    by_id = {r.id: r for r in references}
+    superseded, by_id = index.superseded, index.by_id
     groups: dict[str, list[Reference]] = {}
-    successors = set(superseded.values())
-    for reference in references:
+    for reference in index.by_task.get(task_id, ()):
         # A successor carries its extension on; only the record the request wrote starts an entry.
-        if reference.task == task_id and reference.extension and reference.id not in successors:
+        if reference.extension and reference.id not in index.successors:
             groups.setdefault(reference.extension, []).append(reference)
     found = []
     for reason, written in groups.items():
@@ -323,10 +338,10 @@ def compiled(project: Project, references: list[Reference] | None = None) -> dic
     """The comparison of each task with at least one current authored reference,
     for the compiled model the dashboard reads; a task without one is left out."""
     every = compiler.compiled_references(project) if references is None else references
-    superseded = refs.replaced_by(every)
+    index = Index(project, every)
     tasks = dict.fromkeys(r.task for r in every
-                          if not r.legacy and (refs.is_current(r, superseded) or r.extension))
-    return {task_id: compare(project, task_id, every) for task_id in tasks}
+                          if not r.legacy and (refs.is_current(r, index.superseded) or r.extension))
+    return {task_id: compare(project, task_id, index=index) for task_id in tasks}
 
 
 def _name(artifact: dict) -> str:
