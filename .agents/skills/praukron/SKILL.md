@@ -1,6 +1,6 @@
 ---
 name: praukron
-description: Maintain or resume a repository's Praukron project chronicle. Use for Praukron init, work, decision, checkpoint, resume, coordinate, baseline, and dashboard requests.
+description: Maintain or resume a repository's Praukron project chronicle. Use for Praukron init, work, decision, checkpoint, resume, coordinate, baseline, dashboard, and help requests.
 ---
 
 # Praukron
@@ -8,11 +8,11 @@ description: Maintain or resume a repository's Praukron project chronicle. Use f
 Everything Praukron owns is inside `.praukron/`. Read
 `.praukron/chronicle/README.md`. Run `.praukron/praukron status` for compiled
 state and `.praukron/praukron validate` after editing authority. Interpret the
-first argument as `init`, `work`, `decide`, `checkpoint`, `resume`, `coordinate`, `baseline`, or `dashboard`, then
+first argument as `init`, `work`, `decide`, `checkpoint`, `resume`, `coordinate`, `baseline`, `dashboard`, or `help`, then
 follow the matching `.praukron/commands/pkr-<argument>.md` workflow. Pass
 remaining arguments through:
 `init` receives the entry mode, `work` the requested task, `coordinate` the task
-to coordinate, `decide` the decision details, and `dashboard` `static`, `stop` or `--lang <code>`. Repeated `init` preserves populated records and resumes work. Run `baseline`
+to coordinate, `decide` the decision details, and `dashboard` `static`, `stop` or `--lang <code>`, and `help` the name of one workflow or command. Repeated `init` preserves populated records and resumes work. Run `baseline`
 only when the owner explicitly asks for it.
 
 Maintain the chronicle without waiting for an explicit Praukron request. Create

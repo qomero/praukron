@@ -10,8 +10,65 @@ permissions:
   contents: read
 
 jobs:
+  # A pull request that changes documentation only (Markdown, docs/ or
+  # changelog.d/, outside the files the installer delivers) runs one light
+  # job; anything else, and every push to main, runs the full matrix.
+  changes:
+    name: classify changed files
+    runs-on: ubuntu-latest
+    outputs:
+      docs-only: ${{ steps.classify.outputs.docs-only }}
+      files: ${{ steps.classify.outputs.files }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Classify
+        id: classify
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ "$EVENT" = "pull_request" ]; then
+            git diff --name-only "$BASE...$HEAD" > changed.txt
+            docs_only=$(python3 scripts/ci_docs.py classify < changed.txt)
+          else
+            : > changed.txt
+            docs_only=false
+          fi
+          echo "docs-only=${docs_only}" >> "$GITHUB_OUTPUT"
+          echo "files=$(tr '\n' ' ' < changed.txt)" >> "$GITHUB_OUTPUT"
+          echo "Documentation only: ${docs_only}" >> "$GITHUB_STEP_SUMMARY"
+
+  docs:
+    name: documentation only · ubuntu-latest · python 3.13
+    needs: changes
+    if: needs.changes.outputs.docs-only == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Unit suite
+        run: python -m unittest discover -s tests
+
+      - name: Relative links in the changed files
+        env:
+          FILES: ${{ needs.changes.outputs.files }}
+        run: python scripts/ci_docs.py links $FILES
+
   tests:
     name: tests · ${{ matrix.os }} · python ${{ matrix.python }}
+    needs: changes
+    if: needs.changes.outputs.docs-only != 'true'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false

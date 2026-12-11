@@ -467,7 +467,7 @@ combines them into one ordered atomic write and one refresh. See the
 
 ## What is verified, and what is not
 
-**Implemented and tested.** The compiler and its twenty-eight commands, acceptance
+**Implemented and tested.** The compiler and its twenty-nine commands, acceptance
 contracts with evidence, phases, gates, computed obstacles, the critical path,
 the dashboard with its lanes, force and 3D views, the execution/operations split, technical debt, the index and retrieval, optional CodeGraph, the optional embedded graph library's `engine` commands with `engine impact`, `why`, the context packet, assumptions, owner responses and the served review page, agent authority and delegated verification, task–code references with their capture from Git at a task's close, and maps with typed tickets. A unit suite and an installer regression suite
 run on every push in [CI](https://github.com/qomero/praukron/actions/workflows/ci.yml?query=branch%3Amain);
@@ -526,6 +526,13 @@ Use these when you want to invoke a workflow explicitly.
 | Run other agents on the work | `/pkr-coordinate [task]` | `$praukron coordinate [task]` |
 | Record decisions an existing codebase already depends on | `/pkr-baseline` | `$praukron baseline` |
 | Open the dashboard, served on this machine only | `/pkr-dashboard [static\|stop]` | `$praukron dashboard [static\|stop]` |
+| List every workflow and command, or describe one | `/pkr-help [name]` | `$praukron help [name]` |
+
+`/pkr-help` lists every installed workflow and every `praukron` command with a
+one-line description, grouped as workflows, reading, writing and maintenance;
+`/pkr-help <name>` shows one workflow's or command's description and usage. It
+runs `praukron help`, which reads the list from the installed workflow files
+and the command-line parser, so it always matches the installation.
 
 `/pkr-dashboard` serves the dashboard on 127.0.0.1, so the page is reachable
 only from this machine, opens it, and reports its address with a token: do not

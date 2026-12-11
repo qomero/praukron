@@ -243,7 +243,7 @@ class TestInstalled(unittest.TestCase):
                 self.assertIn("Follow `.praukron/commands/pkr-dashboard.md`.",
                               (ROOT / host / "commands/pkr-dashboard.md").read_text(encoding="utf-8"))
         self.assertIn("`dashboard`", (ROOT / ".agents/skills/praukron/SKILL.md").read_text(encoding="utf-8"))
-        self.assertIn("baseline dashboard; do", (ROOT / "install.sh").read_text(encoding="utf-8"))
+        self.assertIn("baseline dashboard help; do", (ROOT / "install.sh").read_text(encoding="utf-8"))
 
     def test_agents_md_lists_it_within_its_byte_budget(self) -> None:
         from test_write_turns import (ACR_BYTES, AGENTS_BASE_BYTES, AGENTS_BUDGET, BATCH_BYTES, CLOSE_BYTES,
