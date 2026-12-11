@@ -25,6 +25,7 @@ import json
 import sys
 import tempfile
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "src"))
@@ -131,7 +132,11 @@ def _writes(root: Path):
 def run() -> dict:
     """Every write's reply and chronicle digest, then every question's answer."""
     results: dict = {"writes": [], "questions": []}
-    with tempfile.TemporaryDirectory() as scratch, fixed_today(DAY):
+    # The page names the search step this machine would answer from (ripgrep
+    # where `rg` is installed, a Python scan otherwise); every run here answers
+    # as a machine without ripgrep, so the bytes do not depend on the machine.
+    with tempfile.TemporaryDirectory() as scratch, fixed_today(DAY), \
+            mock.patch("praukron.search.ripgrep", lambda: None):
         root = synth_chronicle.build(Path(scratch) / "parity", phases_count=3, tasks_per_phase=4,
                                      pnone_tasks=3)
         code, out = _cli(root, "compile")

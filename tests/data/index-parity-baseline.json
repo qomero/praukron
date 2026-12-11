@@ -360,7 +360,7 @@
  "dashboard": {
   "code": 0,
   "output": "Wrote .praukron/compiled/dashboard.html\n",
-  "sha256": "d7fd4b8fdfa3931ee7db8e5a31821519aa20654f896e8a97f60b6528a19d317d",
-  "bytes": 566805
+  "sha256": "cf1f7cafdf0fe1e40171e25f175aa5c8a1c6353d67719a2ce4c583ff99a823d1",
+  "bytes": 566839
  }
 }
