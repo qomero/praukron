@@ -58,8 +58,8 @@ the answer says which layer it came from:
    without resolving anything.
 4. **Task–code references.** Which task touched which file and symbol, as
    described above. With the library present, a task's close records the
-   symbols of TypeScript, TSX, JavaScript, Rust and Go files beside those of
-   Python; C and C++ files keep file references only.
+   symbols of TypeScript, TSX, JavaScript, Rust, Go, C and C++ files beside
+   those of Python.
 5. **Text search.** Anything by name: `praukron engine search`, ranked over
    the index, or through ripgrep or a scan of the files where no index answers.
 
@@ -148,8 +148,7 @@ What is not there yet, and the limits of what is:
   with a shortened qualified name. These figures are self-reported: the raw
   output of the measurements and of the audit is not published. The engine marks each edge `exact` or
   `likely`, and `engine map` and `engine impact` show which.
-- **Planned, in this order:** symbols of C and C++, the other bundled
-  languages, recorded at a task's close; a view of the task map in the
+- **Planned, in this order:** a view of the task map in the
   dashboard; the library
   delivered by the installer and the release; a
   container fallback for machines without the native library, and a
