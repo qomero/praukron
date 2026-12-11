@@ -116,6 +116,7 @@ question that an authored document answers.
 - `CODE.md` is the task-code references: the files and symbols each task plans
   to touch or touched, one reference per record (SPEC §2.9). Setting a claimed
   task `DONE` in a Git repository records its changed files and Python
+  symbols, and with the graph library TypeScript, TSX and JavaScript
   symbols; agents add the rest through `praukron ref add` and change a
   reference through `praukron ref set`, never by hand. A task needs no
   references to be valid. `praukron refs` reads them by task, file or symbol.

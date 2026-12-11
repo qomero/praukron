@@ -20,6 +20,7 @@ import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FIXTURE = os.path.join(HERE, "fixture", "shop")
+OUTLINE_FIXTURE = os.path.join(HERE, "fixture", "outline")
 ENGINE_COMMIT = "0dbef57e463cd7511376487146b875fb91b4050d"
 
 # Callers the fixture defines, as (caller name, file path suffix).
@@ -45,6 +46,8 @@ def load(path):
     lib.praukron_graph_close.argtypes = [ctypes.c_void_p]
     lib.praukron_graph_last_error.restype = ctypes.c_char_p
     lib.praukron_graph_last_error.argtypes = []
+    lib.praukron_graph_outline.restype = ctypes.c_void_p
+    lib.praukron_graph_outline.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_size_t]
     return lib
 
 
@@ -409,6 +412,113 @@ class NoAliasConfigurationTest(unittest.TestCase):
             with open(os.path.join(root, "legacy", "jsconfig.json"), "w") as f:
                 f.write("[1, 2]")
         self.check_unchanged(spoil)
+# The outline of each fixture file, written by hand from its source:
+# (kind, qualified name, start line, end line), in source order.
+EXPECTED_OUTLINES = {
+    "billing.ts": ("typescript", [
+        ("interface", "Invoice", 1, 4),
+        ("method", "Invoice.total", 3, 3),
+        ("type", "Currency", 6, 6),
+        ("enum", "Status", 8, 11),
+        ("class", "Ledger", 13, 21),
+        ("method", "Ledger.post", 14, 16),
+        ("method", "Ledger.void", 18, 20),
+        ("function", "helper", 23, 25),
+        ("function", "fetchAll", 27, 32),
+        ("function", "fetchAll.inner", 28, 30),
+        ("module", "Tools", 34, 38),
+        ("function", "Tools.slug", 35, 37),
+    ]),
+    "panel.tsx": ("tsx", [
+        ("type", "Props", 3, 3),
+        ("function", "Panel", 5, 7),
+        ("function", "Badge", 9, 11),
+        ("class", "Board", 13, 17),
+        ("method", "Board.render", 14, 16),
+    ]),
+    "cart.js": ("javascript", [
+        ("const", "TAX_RATE", 1, 1),
+        ("class", "Cart", 3, 11),
+        ("method", "Cart.constructor", 4, 6),
+        ("method", "Cart.total", 8, 10),
+        ("function", "ids", 13, 15),
+        ("function", "render", 17, 19),
+    ]),
+}
+
+
+def outline(lib, path, source):
+    return take(lib, lib.praukron_graph_outline(json.dumps({"path": path}).encode(), source, len(source)))
+
+
+class OutlineTest(unittest.TestCase):
+    """The outline of one file, with no store and no index."""
+
+    @classmethod
+    def setUpClass(cls):
+        path = os.environ.get("PRAUKRON_GRAPH_LIB")
+        if not path:
+            raise unittest.SkipTest("PRAUKRON_GRAPH_LIB is not set")
+        cls.lib = load(path)
+
+    def read(self, name):
+        with open(os.path.join(OUTLINE_FIXTURE, name), "rb") as handle:
+            return handle.read()
+
+    def test_each_language_matches_its_hand_written_outline(self):
+        for name, (lang, expected) in EXPECTED_OUTLINES.items():
+            with self.subTest(file=name):
+                response = outline(self.lib, "src/" + name, self.read(name))
+                self.assertTrue(response.get("ok"), response)
+                result = response["result"]
+                REPORT.setdefault("outline", {})[name] = result
+                self.assertEqual((result["path"], result["lang"]), ("src/" + name, lang))
+                self.assertFalse(result["has_errors"])
+                self.assertFalse(result["limited"])
+                got = [(s["kind"], s["qname"], s["start_line"], s["end_line"]) for s in result["symbols"]]
+                self.assertEqual(got, expected)
+                for symbol in result["symbols"]:
+                    self.assertEqual(symbol["qname"].rsplit(".", 1)[-1], symbol["name"])
+
+    def test_the_parent_is_the_enclosing_definition(self):
+        result = outline(self.lib, "billing.ts", self.read("billing.ts"))["result"]
+        symbols = result["symbols"]
+        by_name = {s["qname"]: s for s in symbols}
+        self.assertEqual(symbols[by_name["Ledger.post"]["parent"]]["qname"], "Ledger")
+        self.assertEqual(symbols[by_name["fetchAll.inner"]["parent"]]["qname"], "fetchAll")
+        self.assertIsNone(by_name["helper"]["parent"])
+
+    def test_the_extension_names_the_language(self):
+        source = b"export function f() {\n  return 1;\n}\n"
+        for path, lang in (("a.mts", "typescript"), ("a.cts", "typescript"), ("a.jsx", "javascript"),
+                           ("a.mjs", "javascript"), ("a.cjs", "javascript")):
+            with self.subTest(path=path):
+                result = outline(self.lib, path, source)["result"]
+                self.assertEqual(result["lang"], lang)
+                self.assertEqual([(s["kind"], s["qname"], s["start_line"], s["end_line"])
+                                  for s in result["symbols"]], [("function", "f", 1, 3)])
+
+    def test_a_syntax_error_is_reported(self):
+        result = outline(self.lib, "broken.ts", self.read("broken.ts"))
+        self.assertTrue(result["ok"], result)
+        self.assertTrue(result["result"]["has_errors"])
+
+    def test_another_language_is_refused(self):
+        for path in ("lib.rs", "main.go", "app.py", "README"):
+            with self.subTest(path=path):
+                response = outline(self.lib, path, b"fn main() {}\n")
+                self.assertFalse(response["ok"])
+                self.assertIn("only TypeScript, TSX and JavaScript", response["error"])
+
+    def test_empty_text_and_a_malformed_request(self):
+        empty = outline(self.lib, "a.ts", b"")
+        self.assertTrue(empty["ok"], empty)
+        self.assertEqual(empty["result"]["symbols"], [])
+        bad = take(self.lib, self.lib.praukron_graph_outline(b"not json", b"", 0))
+        self.assertFalse(bad["ok"])
+        missing = take(self.lib, self.lib.praukron_graph_outline(b"{}", b"", 0))
+        self.assertEqual(missing, {"ok": False, "error": "missing `path`"})
+
 
 def main():
     program = unittest.main(exit=False, verbosity=2)

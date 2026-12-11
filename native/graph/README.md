@@ -28,8 +28,20 @@ Every call takes and returns UTF-8 JSON text.
 | `void *praukron_graph_open(const char *config)` | a handle for `{"db": "<path>"}`, or null |
 | `const char *praukron_graph_last_error(void)` | why the last open on this thread failed |
 | `char *praukron_graph_call(void *handle, const char *request)` | `{"ok": true, "result": ...}` or `{"ok": false, "error": "..."}` |
-| `void praukron_graph_free(char *text)` | frees text returned by `info` or `call` |
+| `char *praukron_graph_outline(const char *request, const unsigned char *text, size_t length)` | the definitions of one file, `{"ok": true, "result": ...}` or `{"ok": false, "error": "..."}` |
+| `void praukron_graph_free(char *text)` | frees text returned by `info`, `call` or `outline` |
 | `void praukron_graph_close(void *handle)` | closes the store |
+
+`praukron_graph_outline` needs no handle and no index. Its request is
+`{"path": "<path>"}`: the extension names the language, and only TypeScript
+(`.ts`, `.mts`, `.cts`), TSX (`.tsx`) and JavaScript (`.js`, `.jsx`, `.mjs`,
+`.cjs`) are outlined; any other path is an error. `text` is the file's bytes,
+read with the engine's own grammars and tag queries (`src/outline.rs`). The
+result is `{path, lang, lines, has_errors, limited, symbols}`, each symbol
+`{kind, name, qname, start_line, end_line, parent}`: `qname` is qualified
+inside the file (`Class.method`), lines are 1-based, and `parent` is the index
+of the enclosing symbol or null. `has_errors` says the grammar met a syntax
+error, `limited` that the engine bounded its reading.
 
 A request is `{"op": "<operation>", ...}`:
 

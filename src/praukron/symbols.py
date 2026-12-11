@@ -1,4 +1,4 @@
-"""Attribute a capture's changed lines to Python symbols (SPEC §2.9, ADR-092).
+"""Attribute a capture's changed lines to symbols (SPEC §2.9, ADR-092).
 
 For each changed Python file, the old text (at the capture's base) and the new
 text (at its head, or in the working tree) are parsed with the standard
@@ -8,6 +8,12 @@ present only in the new text it `creates`, only in the old text it `deletes`,
 in both it `modifies`. Its name is the qualified name inside the file
 (`Class.method`, nested names joined with `.`), taken from the parsed source,
 so a recorded name always exists at the revision it is recorded against.
+
+TypeScript, TSX and JavaScript files are read the same way when the optional
+graph library is present (`outline_extractor`): the library outlines each
+side with its tree-sitter grammars, and its functions, methods, classes,
+interfaces, type aliases and enums take the place of the `ast` definitions.
+Without the library those files have no extractor, as before.
 
 Source text is untrusted data: it is parsed, never imported, compiled or run.
 Nothing here writes; `scope.plan` turns the result into records. Any failure
@@ -21,6 +27,7 @@ import bisect
 import re
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Callable
 
 # A file larger than this on either side it is needed is not read or parsed.
 MAX_FILE_BYTES = 512 * 1024
@@ -32,6 +39,14 @@ MAX_CAPTURE_BYTES = 4 * 1024 * 1024
 # A capture writes at most this many symbol records, a file's symbols all or none.
 MAX_RECORDS = 200
 SUFFIXES = (".py", ".pyi")
+# Read through the graph library's outline when it is present.
+OUTLINED_SUFFIXES = (".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs")
+PYTHON_SOURCE = "Python ast"
+OUTLINE_SOURCE = "graph library outline"
+# The outline's kinds that are recorded, as reference kinds; the rest
+# (namespaces, constants, variables) are not.
+OUTLINE_KINDS = {"function": "function", "method": "method", "class": "class", "interface": "interface",
+                 "type": "type", "enum": "type"}
 NO_EXTRACTOR = "no deterministic symbol extractor for this file type"
 # The nodes that can hold a statement, and so a definition.
 _BLOCKS = (ast.stmt, ast.excepthandler, *((ast.match_case,) if hasattr(ast, "match_case") else ()))
@@ -58,6 +73,8 @@ class Changed:
     end: int
     # True when the name was read from the base text (a deleted symbol).
     from_base: bool = False
+    # What read the definitions, for the record's evidence.
+    source: str = PYTHON_SOURCE
 
 
 class Unresolved(Exception):
@@ -66,6 +83,11 @@ class Unresolved(Exception):
 
 def is_python(path: str) -> bool:
     return path.endswith(SUFFIXES)
+
+
+def is_outlined(path: str) -> bool:
+    """A TypeScript, TSX or JavaScript file, read through the graph library's outline."""
+    return path.endswith(OUTLINED_SUFFIXES)
 
 
 def extract(source: bytes) -> dict[str, Symbol]:
@@ -107,6 +129,55 @@ def extract(source: bytes) -> dict[str, Symbol]:
     except RecursionError as error:
         raise Unresolved("does not parse: nesting too deep") from error
     return found
+
+
+def _merge(found: dict[str, Symbol], name: str, kind: str, start: int, end: int) -> None:
+    """Add a definition; a name defined again widens the first one's range and keeps its kind."""
+    known = found.get(name)
+    if known is not None:
+        start, end, kind = min(start, known.start), max(end, known.end), known.kind
+    found[name] = Symbol(name, kind, start, end)
+
+
+def outline_extractor(outline: Callable[[str, bytes], dict], path: str) -> Callable[[bytes], dict[str, Symbol]]:
+    """An extractor for one TypeScript, TSX or JavaScript file, over the library's outline.
+
+    `outline(path, source)` is the library's (`engine.Library.outline`). Its
+    functions, methods, classes, interfaces, type aliases and enums are kept
+    by qualified name; an enum is recorded as a type. A name defined more than
+    once (an overload and its implementation) is one symbol whose range spans
+    every definition, as in Python. Raises Unresolved when the library fails,
+    the grammar meets a syntax error, the library bounded its reading, or the
+    outline is malformed.
+    """
+
+    def extract_outlined(source: bytes) -> dict[str, Symbol]:
+        try:
+            result = outline(path, source)
+        except Exception as error:
+            raise Unresolved(f"the graph library could not outline it: {error}") from error
+        if result.get("has_errors"):
+            raise Unresolved("does not parse: the grammar found a syntax error")
+        if result.get("limited"):
+            raise Unresolved("the graph library bounded its reading, so a definition may be missing")
+        items = result.get("symbols")
+        if not isinstance(items, list):
+            raise Unresolved("the graph library returned a malformed outline")
+        found: dict[str, Symbol] = {}
+        for item in items:
+            if not isinstance(item, dict):
+                raise Unresolved("the graph library returned a malformed outline")
+            kind = OUTLINE_KINDS.get(item.get("kind"))
+            if kind is None:
+                continue
+            name, start, end = item.get("qname"), item.get("start_line"), item.get("end_line")
+            if not (isinstance(name, str) and name and not name.isspace()
+                    and isinstance(start, int) and isinstance(end, int) and 1 <= start <= end):
+                raise Unresolved("the graph library returned a malformed outline")
+            _merge(found, name, kind, start, end)
+        return found
+
+    return extract_outlined
 
 
 Ranges = list  # sorted, non-overlapping (start, end) line ranges, 1-based and inclusive
@@ -181,8 +252,13 @@ def _touches(symbol: Symbol, ranges: Ranges) -> bool:
     return i > 0 and ranges[i - 1][1] >= symbol.start
 
 
-def changed(old: bytes | None, new: bytes | None, old_ranges: Ranges = (), new_ranges: Ranges = ()) -> list[Changed]:
+def changed(old: bytes | None, new: bytes | None, old_ranges: Ranges = (), new_ranges: Ranges = (), *,
+            extractor: Callable[[bytes], dict[str, Symbol]] = extract,
+            source: str = PYTHON_SOURCE) -> list[Changed]:
     """The symbols a change from `old` to `new` touches; None means the side is absent.
+
+    `extractor` reads each side's definitions (Python's `extract` unless
+    given), and `source` names it in each result.
 
     `old_ranges` and `new_ranges` are the changed lines on each side, as Git
     reports them. A symbol only in the new text is created and one only in the
@@ -191,23 +267,24 @@ def changed(old: bytes | None, new: bytes | None, old_ranges: Ranges = (), new_r
     side that is needed does not parse.
     """
     try:
-        before = extract(old) if old is not None else {}
+        before = extractor(old) if old is not None else {}
     except Unresolved as error:
         raise Unresolved(f"{error} at the base revision") from error
     try:
-        after = extract(new) if new is not None else {}
+        after = extractor(new) if new is not None else {}
     except Unresolved as error:
         raise Unresolved(f"{error} at the head") from error
     old_lines, new_lines = sorted(old_ranges), sorted(new_ranges)
     result: list[Changed] = []
     for name, symbol in after.items():
         if name not in before:
-            result.append(Changed(name, symbol.kind, "creates", symbol.start, symbol.end))
+            result.append(Changed(name, symbol.kind, "creates", symbol.start, symbol.end, source=source))
         elif _touches(symbol, new_lines) or _touches(before[name], old_lines):
-            result.append(Changed(name, symbol.kind, "modifies", symbol.start, symbol.end))
+            result.append(Changed(name, symbol.kind, "modifies", symbol.start, symbol.end, source=source))
     for name, symbol in before.items():
         if name not in after:
-            result.append(Changed(name, symbol.kind, "deletes", symbol.start, symbol.end, from_base=True))
+            result.append(Changed(name, symbol.kind, "deletes", symbol.start, symbol.end, from_base=True,
+                                  source=source))
     return sorted(result, key=lambda c: (c.from_base, c.start, c.name))
 
 
