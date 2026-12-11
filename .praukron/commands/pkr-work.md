@@ -51,7 +51,7 @@ records them as observed references. Read that reply's `capture` and say in
 your report when it was skipped, and why. Then `ref add` what it cannot know,
 as observed references: the symbols you changed in each file it lists in
 `symbolsUnresolved` (files that are not Python, or, with the graph library
-present, not Python, TypeScript, TSX, JavaScript, Rust or Go), and any file the task reads,
+present, not Python, TypeScript, TSX, JavaScript, Rust, Go, C or C++), and any file the task reads,
 verifies or documents without changing it. To find a task's code, or the tasks
 of a file or symbol, run `.praukron/praukron refs <task|path|path#symbol>` or
 read `references` in `context <task>` and `retrieve <task>`;
