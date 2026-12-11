@@ -2056,6 +2056,15 @@ An agent reconciles each response on its next turn; only the owner named in
 an ADR's `Owners:` can verify, unless the owner has granted an agent `verify`.
 The ticks are visible but disabled on the static page.
 
+What you tell an agent elsewhere, in a chat for example, becomes a response
+only when it is a decision, approval, refusal, choice, or feedback on the
+product or the work: the agent records it verbatim, `Via: relayed by <agent>
+from <channel>`, attached to the task, assumption, or decision it concerns. An
+operational instruction (report progress, checkpoint, stop the machine, read
+CI, clean up) is carried out and noted in the journal when it matters, so it
+does not ride in the packet of every later agent on that task. When unsure,
+the agent records the response.
+
 #### Agent authority
 
 **Agent authority**, on Review and in `praukron authority`, lists what agents

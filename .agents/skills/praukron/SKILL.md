@@ -33,7 +33,10 @@ Before changing existing code, `praukron engine impact <task>` lists what the
 change must be checked against; it is not a verdict, so record your conclusion.
 When a choice has no answer in authority, follow the assumption procedure in
 `AGENTS.md`: record an assumption before relying on it, stop for the owner on a
-reserved choice, and never edit `RESPONSES.md`.
+reserved choice, and never edit `RESPONSES.md`. Record the owner's decisions,
+approvals, refusals, choices and feedback given outside it there verbatim,
+attached to what they concern; carry out operational instructions and note
+them in the journal when they matter. When unsure, record.
 
 Checkpoint automatically before a handoff, compaction, session ending, or any
 known or estimated context, token, time, rate, or quota limit. Without telemetry,
