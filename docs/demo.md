@@ -153,3 +153,5 @@ task identifier and the number of tool calls; what should hold is the shape:
 the first session leaves the task `WIP` with its criteria not run and a
 checkpoint written, and the second finds that checkpoint, finishes the task
 and passes its criteria.
+
+This line shows the documentation-only CI path; the branch is deleted after.
