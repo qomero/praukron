@@ -20,7 +20,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from praukron import analytics, compile as compiler, dashboard, i18n, layout  # noqa: E402
+from praukron import analytics, chronicle_index, compile as compiler, dashboard, i18n, layout  # noqa: E402
 from test_code_references import anchored, reference  # noqa: E402
 from test_i18n import client_uncovered, island, uncovered  # noqa: E402
 from test_praukron import FixtureCase  # noqa: E402
@@ -189,12 +189,14 @@ class TestEmbeddedData(CodeDashboardCase):
         project = compiler.load(self.root)
         compiled = compiler.as_json(project)
         self.assertEqual([r["id"] for r in embedded["references"]], [r["id"] for r in compiled["references"]])
-        # project.json keeps every field and the artifacts.
+        # project.json keeps the artifacts; the chronicle index keeps every field of each reference.
         written = json.loads(compiler.write(self.root, project).read_text(encoding="utf-8"))
-        self.assertEqual(written["references"], compiled["references"])
+        self.assertNotIn("references", written)
         self.assertEqual(written["artifacts"], compiled["artifacts"])
-        self.assertIn("verification", written["references"][0])
-        self.assertIn("symbol", written["references"][0])
+        indexed = chronicle_index.references(self.root)
+        self.assertEqual(indexed, compiled["references"])
+        self.assertIn("verification", indexed[0])
+        self.assertIn("symbol", indexed[0])
 
 
 class TestTaskDetail(CodeDashboardCase):

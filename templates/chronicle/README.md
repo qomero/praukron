@@ -29,6 +29,14 @@ Nothing in `.praukron/compiled/` is authoritative. Delete it and recompile and
 no project fact is lost. Never hand-edit it, and never let a generated view decide a
 question that an authored document answers.
 
+The Markdown in `.praukron/chronicle/` is the only authority. `compile` also
+writes `.praukron/compiled/chronicle.db`, a SQLite index derived from it: one
+row per record section, the relations between records, the task-code
+references and the search index. It is disposable and never edited; a missing,
+stale or corrupt index is rebuilt from the Markdown. `project.json` holds the
+compiled project except the references and the search index, which are in
+`chronicle.db`; it names that file and counts each.
+
 ## Read order
 
 1. `INDEX.md` first: the generated map of what matters now and where each

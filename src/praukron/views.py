@@ -32,7 +32,8 @@ edited by hand. Delete the directory and run `praukron compile` to rebuild it.
 
 | File | What it holds |
 | --- | --- |
-| `project.json` | The whole compiled project, with provenance for every object. |
+| `project.json` | The compiled project, with provenance for every object, except the task-code references and the search index. |
+| `chronicle.db` | A SQLite index derived from the chronicle: record sections, their relations, the task-code references and the search index. |
 | `STATE.md` | Where the project stands right now. |
 | `TASK_GRAPH.md` | Dependencies, ready work, and blockers. |
 | `dashboard.html` | The same state as a browsable page. |
