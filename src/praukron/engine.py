@@ -6,8 +6,11 @@ wraps the few operations Praukron uses: open a store, index or refresh the
 repository, report status, and export the whole graph as data.
 
 The library is optional. When it is absent Praukron works exactly as in 4.0.0:
-no command that existed then imports this module, and the `engine` commands
-say that no library is present and succeed. When it is present but cannot be
+the `engine` commands say that no library is present and succeed, and the
+capture at a task's close, which looks for it to outline TypeScript, TSX and
+JavaScript files (`symbols.outline_extractor`), records what it recorded
+without it. A library built before the outline was added is used for
+everything else; it outlines nothing. When it is present but cannot be
 used (not a library, another interface version, a missing symbol, an error or
 a caught panic inside a call), the cause comes back as an `EngineError` with a
 one-line message, never as a crash.
@@ -63,6 +66,8 @@ _SYMBOLS = (
     "praukron_graph_free",
     "praukron_graph_close",
 )
+# Present in libraries that outline one file; older ones lack it.
+OUTLINE_SYMBOL = "praukron_graph_outline"
 _IGNORE = b"*\n"
 _MAX_MESSAGE = 400
 
@@ -175,6 +180,10 @@ class Library:
         _signature(functions["praukron_graph_free"], None, [ctypes.c_void_p])
         _signature(functions["praukron_graph_close"], None, [ctypes.c_void_p])
         self._fn = functions
+        # Optional: a library built before the outline was added has none.
+        self._outline = getattr(handle, OUTLINE_SYMBOL, None)
+        if self._outline is not None:
+            _signature(self._outline, ctypes.c_void_p, [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_size_t])
         self.info = self._info()
 
     def _take(self, pointer: Optional[int], what: str) -> Any:
@@ -208,6 +217,29 @@ class Library:
             reason = reason.decode("utf-8", "replace") if reason else "no reason given"
             raise EngineError(f"the graph library could not open {db}: {reason}")
         return Store(self, pointer)
+
+    @property
+    def has_outline(self) -> bool:
+        return self._outline is not None
+
+    def outline(self, path: str, source: bytes) -> Dict[str, Any]:
+        """The definitions of one file, read from `source` as the language `path` names.
+
+        Needs no store. An `EngineError` when the library has no outline, the
+        language is not outlined, or the call fails.
+        """
+        if self._outline is None:
+            raise EngineError(f"{self.path} has no outline operation")
+        response = self._take(
+            self._outline(json.dumps({"path": path}).encode("utf-8"), source, len(source)), "`outline`")
+        if not isinstance(response, dict) or "ok" not in response:
+            raise EngineError("the graph library answered `outline` with something that is not a response")
+        if not response["ok"]:
+            raise EngineError(f"the graph library failed in `outline`: {response.get('error') or 'no reason given'}")
+        result = response.get("result")
+        if not isinstance(result, dict):
+            raise EngineError("the graph library answered `outline` without a result")
+        return result
 
     def summary(self) -> Dict[str, Any]:
         return {

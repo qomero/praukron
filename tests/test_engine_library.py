@@ -29,6 +29,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from praukron import cli, engine, layout  # noqa: E402
 from test_praukron import build_fixture  # noqa: E402
+from test_symbols_ts import CHANGE, EXPECTED_WITH_LIBRARY, OUTLINES, OutlineCase  # noqa: E402
 
 FIXTURE = ROOT / "native" / "graph" / "tests" / "fixture" / "shop"
 ENGINE_COMMIT = "0dbef57e463cd7511376487146b875fb91b4050d"
@@ -358,3 +359,61 @@ class RealLibraryTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@unittest.skipUnless(os.environ.get(engine.ENV_VAR), f"{engine.ENV_VAR} is not set")
+class RealOutlineCaptureTest(OutlineCase):
+    """TypeScript, TSX and JavaScript symbols recorded at close with the real library
+    (AC-T-GRAPH-SYMBOLS-TS-01-02 and -04)."""
+
+    keep_library = True
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.library = engine.load(Path(os.environ[engine.ENV_VAR]))
+
+    def names_at(self, text: bytes, path: str) -> list[str]:
+        return [s["qname"] for s in self.library.outline(path, text)["symbols"]]
+
+    def test_the_hand_written_outlines_of_the_capture_tests_hold(self) -> None:
+        kept = ("function", "method", "class", "interface", "type", "enum")
+        for text, expected in OUTLINES.items():
+            path = "a.tsx" if "<" in text else "a.ts"
+            with self.subTest(text=text.splitlines()[0]):
+                result = self.library.outline(path, text.encode("utf-8"))
+                self.assertFalse(result["has_errors"])
+                got = [(s["kind"], s["qname"], s["start_line"], s["end_line"])
+                       for s in result["symbols"] if s["kind"] in kept]
+                self.assertEqual(got, expected)
+
+    def test_changed_symbols_of_each_language_are_recorded(self) -> None:
+        base, head = self.change(CHANGE)
+        result = self.close()
+        self.assertEqual(self.task().status, "DONE")
+        self.assertEqual(self.recorded(), EXPECTED_WITH_LIBRARY)
+        self.assertEqual(self.unresolved(result), {})
+        for key, reference in self.references_of().items():
+            with self.subTest(symbol=key):
+                self.assertEqual(reference.revision, base if reference.relation == "deletes" else head)
+                text = subprocess.run(["git", "-C", str(self.root), "show", f"{reference.revision}:./{reference.path}"],
+                                      capture_output=True, check=True).stdout
+                if reference.path.startswith("web/"):
+                    self.assertIn(reference.symbol, self.names_at(text, reference.path))
+                    self.assertTrue(reference.evidence.endswith("(graph library outline)"), reference.evidence)
+                self.assertRegex(text.decode("utf-8"), r"\b" + reference.symbol.rsplit(".", 1)[-1] + r"\b")
+
+    def test_a_file_the_grammar_cannot_parse_is_unresolved_and_the_close_succeeds(self) -> None:
+        self.change({"web/broken.ts": ("export function ok() {\n  return 1;\n}\n",
+                                       "export function broken(: {\n  return 1;\n"),
+                     "src/lib.rs": ("fn a() {}\n", "fn a() { }\n")})
+        result = self.close()
+        self.assertEqual(self.task().status, "DONE")
+        self.assertEqual(self.recorded(), {})
+        self.assertEqual(self.unresolved(result), {
+            "web/broken.ts": "does not parse: the grammar found a syntax error at the head",
+            "src/lib.rs": "no deterministic symbol extractor for this file type"})
+
+    def test_another_language_is_refused_by_the_outline(self) -> None:
+        with self.assertRaisesRegex(engine.EngineError, "only TypeScript, TSX and JavaScript"):
+            self.library.outline("src/lib.rs", b"fn a() {}\n")
+

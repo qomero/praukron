@@ -15,7 +15,10 @@ on:
       - "src/praukron/codemap.py"
       - "src/praukron/impact.py"
       - "src/praukron/search.py"
+      - "src/praukron/scope.py"
+      - "src/praukron/symbols.py"
       - "tests/test_engine_library.py"
+      - "tests/test_symbols_ts.py"
       - ".github/workflows/graph-library.yml"
   workflow_dispatch:
 

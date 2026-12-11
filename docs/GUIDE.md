@@ -1533,7 +1533,8 @@ differently, are in `.praukron/wayfinder/TRACKER.md`.
 ### Which code each task touched
 
 A task that is claimed and closed through `task update` (or `batch apply`) in
-a Git repository ends up with its files and Python symbols recorded in
+a Git repository ends up with its files and Python symbols (and, with the
+graph library present, TypeScript, TSX and JavaScript symbols) recorded in
 `.praukron/chronicle/CODE.md`. You do not run anything for this. The rest of
 this section uses a small synthetic invoicing repository: `T-BILL-01` adds a
 discount to `src/billing/invoice.py`, changes `web/app.js` and adds a test;
@@ -1812,12 +1813,16 @@ The file record's evidence then reads `git diff 5be9fe2df06e to 6fa5a5fbe6ab
 
 **Limits.**
 
-- **Symbols are captured for Python only** (`.py` and `.pyi`, parsed with the
-  standard library, never imported or run). Any other file keeps its file
+- **Symbols are captured for Python, and for TypeScript, TSX and JavaScript
+  only with the graph library.** Without the library: Python only (`.py` and
+  `.pyi`, parsed with the standard library, never imported or run). With it:
+  also `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs` and `.cjs`, read by
+  the library's tree-sitter outline; their evidence ends `(graph library
+  outline)` instead of `(Python ast)`. Any other file keeps its file
   reference, whose evidence ends `symbols unresolved: <reason>`, and the reply
-  lists it under `symbolsUnresolved`. A Python file that does not parse, is
-  larger than 512 KiB, or falls past a capture's limits (200 changed Python
-  files, 4 MiB of Python source, 200 symbol records) is listed there too, with
+  lists it under `symbolsUnresolved`. A file that does not parse, is
+  larger than 512 KiB, or falls past a capture's limits (200 changed files
+  with an extractor, 4 MiB of their source, 200 symbol records) is listed there too, with
   the reason. Add what you need with `ref add`.
 - **Git cannot tell two open tasks apart.** If another task in the same
   working tree is still `WIP` or `BLOCKED` and was claimed at a commit the

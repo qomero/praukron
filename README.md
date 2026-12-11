@@ -73,7 +73,7 @@ Three parts are optional, and none is installed by default:
 | Part | Turned on by | Adds | Without it |
 |---|---|---|---|
 | CodeGraph | installing the `codegraph` program, then `codegraph setup` | code structure after the project context in `retrieve --code` | `codegraph status` reports `UNAVAILABLE`; `retrieve --code` lists the files and symbols the task records |
-| Embedded graph library | downloading it from the `Graph library` workflow to `.praukron/lib/<platform>/`, or naming it in `PRAUKRON_GRAPH_LIB`; the installer never delivers it | a resolved code graph: `engine index`, and calls and dependencies in `engine map` and `engine impact` | `engine status` says no library is present; `engine map` and `engine impact` answer from the files and symbols tasks record |
+| Embedded graph library | downloading it from the `Graph library` workflow to `.praukron/lib/<platform>/`, or naming it in `PRAUKRON_GRAPH_LIB`; the installer never delivers it | a resolved code graph: `engine index`, and calls and dependencies in `engine map` and `engine impact`; TypeScript, TSX and JavaScript symbols recorded at a task's close | `engine status` says no library is present; `engine map` and `engine impact` answer from the files and symbols tasks record; a close records Python symbols only |
 | Wayfinder extension | `--with-wayfinder` when installing | three agent skills, `wayfinder`, `grilling` and `research`, to plan by questions | map records still work; no agent skill drives them |
 
 More in [the code graph document](docs/code-graph.md) and the guide's
@@ -421,7 +421,7 @@ T-PILOT-01 — Run the continuity pilot
 | `praukron archive apply <phase> --plan <digest>` | Owner only: move exactly that plan. They stay authority; open work stays put; a stale plan is refused. |
 | `praukron archive restore <phase>` | Owner only: return an archive's records to the working files. |
 | `praukron task add --input -` | Append a task, with its new contract in the same validated write. |
-| `praukron task update --input -` | Change one task's status, owner, claim date, evidence or validation (`HUMAN_VERIFIED` only on a grilling ticket the owner confirmed with `respond <ticket> GUIDE --confirm`), add governing ADRs, or change the dependencies of a `TODO` task; `DONE` needs every criterion `PASS`. In a Git repository a claim records `Claimed at` and a close captures the changed files and Python symbols into `CODE.md`. |
+| `praukron task update --input -` | Change one task's status, owner, claim date, evidence or validation (`HUMAN_VERIFIED` only on a grilling ticket the owner confirmed with `respond <ticket> GUIDE --confirm`), add governing ADRs, or change the dependencies of a `TODO` task; `DONE` needs every criterion `PASS`. In a Git repository a claim records `Claimed at` and a close captures the changed files and Python symbols (with the graph library, TypeScript, TSX and JavaScript symbols too) into `CODE.md`. |
 | `praukron contract add --input -` | Give a `TODO` task its acceptance contract. |
 | `praukron criterion set --input -` | Record one criterion's state and one-line evidence. |
 | `praukron journal append --input -` | Append one dated journal entry; a repeat is refused. |
