@@ -982,6 +982,12 @@ edges and an index file of 5.5 MB.
   to `x`.
 - Grammars are bundled for C, C++, Go, JavaScript, Python, Rust and
   TypeScript. SQL is not indexed.
+- TypeScript and JavaScript imports written through a path alias, such as
+  `from "@/lib/auth"`, resolve through `compilerOptions.paths` and `baseUrl`
+  of the nearest `tsconfig.json` or `jsconfig.json` above the importing file,
+  following `extends` by relative path. An `extends` that names a package, a
+  pattern with more than one `*` and `package.json` `imports` and `exports`
+  stay unresolved. The counts `engine index` prints are taken after this step.
 - A resolved edge can be wrong. On Rust, measured on ripgrep 16.0.0 (105
   files, indexed in 1.00 s), the engine resolved 51 % of the non-import edges.
   An independent audit of a sample found 28 of 30 resolved call edges right and
@@ -1013,8 +1019,7 @@ the chronicle alone. The second is answered by `praukron engine impact <task>`
 conflicts stays a judgment the reader makes and records.
 
 The following are planned and not in `main`, in this order: symbols for
-TypeScript and Rust, then
-the other bundled languages, recorded at a task's close; a view of the task
+C and C++, the other bundled languages, recorded at a task's close; a view of the task
 map in the dashboard; the library delivered by the
 installer and the release; and a container fallback and a PostgreSQL store for
 large codebases.

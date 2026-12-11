@@ -201,8 +201,10 @@ Where Praukron is the weaker choice:
   them. A checkpoint after an abrupt cutoff cannot be guaranteed.
 - **The instructions cost tokens.** Every session reads the rules in
   `AGENTS.md` and a context packet before it starts work.
-- **Symbols are captured for Python only.** Other languages get file
-  references at a task's close, and their symbols by hand.
+- **Symbols are captured for some languages only.** A task's close records
+  Python symbols, and with the graph library those of TypeScript, TSX,
+  JavaScript, Rust and Go. Other languages, C and C++ among them, get file
+  references, and their symbols by hand.
 - **There is no semantic search over memories.** Retrieval follows the
   generated index and record identifiers, not embeddings.
 
