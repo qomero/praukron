@@ -45,7 +45,7 @@ To see the tool on a real chronicle, install it into a scratch repository with
 
 | Job | What it proves |
 |---|---|
-| classify changed files | Whether a pull request changes documentation only: every changed file is Markdown, under `docs/` or under `changelog.d/`, and none is `AGENTS.md` or under `templates/`, `.praukron/`, `.claude/`, `.opencode/`, `.agents/` or `vendor/` (`scripts/ci_docs.py classify`) |
+| classify changed files | Whether a pull request changes documentation only: every changed file is Markdown, under `docs/` or under `changelog.d/`, and none is `AGENTS.md` or under `templates/`, `.praukron/`, `.claude/`, `.opencode/`, `.agents/`, `vendor/`, `src/`, `tests/` or `.github/` (`scripts/ci_docs.py classify`) |
 | documentation only | For such a pull request instead of the matrix: the unit suite on Ubuntu with Python 3.13, and every relative link in the changed files resolves (`scripts/ci_docs.py links`) |
 | tests | The unit and installer suites pass on Linux, macOS and Windows, across supported Python versions; for every other pull request and every push to `main` |
 | no network, no dependencies | The runtime imports nothing outside the standard library |

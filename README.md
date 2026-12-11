@@ -195,6 +195,8 @@ Where Praukron is the weaker choice:
   Praukron's ceremony is one of those assumptions.
 - **Windows is tested on one Python version.** Linux and macOS are tested
   on every change with Python 3.9 to 3.13; Windows with Python 3.13 only.
+  A pull request that changes documentation only runs the unit suite on
+  Linux with Python 3.13.
 - **It relies on the agent following the rules.** The installed instructions
   ask the agent to create tasks, record decisions and checkpoint, and the
   write commands check what is written, but nothing forces an agent to call
@@ -409,6 +411,7 @@ T-PILOT-01 — Run the continuity pilot
 | Command | Answers |
 |---|---|
 | `praukron status` | Where the project stands, what is ready, what blocks it. |
+| `praukron help [name]` | Every workflow and command with a one-line description, or one of them with its usage. |
 | `praukron explain <task>` | Why one task exists, its criteria, blockers, and evidence. |
 | `praukron context` | Orientation for a fresh agent: phase, work in flight, ready, blocked, the critical path, and where authority lives. |
 | `praukron context <task>` | The minimal packet an agent needs to start that task, with the exact records to read and any references that do not resolve. |
