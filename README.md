@@ -54,7 +54,7 @@ curl -fsSL https://raw.githubusercontent.com/qomero/praukron/main/install.sh | s
 
 Then type `/pkr-init existing` in Claude Code or OpenCode, or
 `$praukron init existing` in Codex. It needs Python 3.9 or newer. Linux and
-macOS are tested automatically on every change with Python 3.9 to 3.13, and
+macOS are tested automatically on every push to `main` with Python 3.9 to 3.13, and
 Windows with Python 3.13. [Get started](#get-started) has the details.
 
 ## What the core needs
@@ -194,9 +194,9 @@ Where Praukron is the weaker choice:
   ([Anthropic](https://www.anthropic.com/engineering/harness-design-long-running-apps)).
   Praukron's ceremony is one of those assumptions.
 - **Windows is tested on one Python version.** Linux and macOS are tested
-  on every change with Python 3.9 to 3.13; Windows with Python 3.13 only.
-  A pull request that changes documentation only runs the unit suite on
-  Linux with Python 3.13.
+  on every push to `main` with Python 3.9 to 3.13; Windows with Python 3.13
+  only. A pull request runs all of them when it touches platform-sensitive
+  code; otherwise it runs on Linux with one Python version.
 - **It relies on the agent following the rules.** The installed instructions
   ask the agent to create tasks, record decisions and checkpoint, and the
   write commands check what is written, but nothing forces an agent to call
@@ -256,7 +256,7 @@ the installer says so and `.praukron/praukron` works exactly the same. Pass
 `--no-link` to skip it.
 
 It needs Python 3.9 or newer. Linux and macOS are tested automatically on
-every change with Python 3.9 to 3.13, and Windows with Python 3.13. On Windows, run
+every push to `main` with Python 3.9 to 3.13, and Windows with Python 3.13. On Windows, run
 the installer from Git Bash; afterwards `praukron` works in Git Bash,
 PowerShell and cmd alike, through a `praukron.cmd` beside each launcher. The
 tool finds a real interpreter under `py`, `python3` or `python`, so the

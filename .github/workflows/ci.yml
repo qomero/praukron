@@ -2,22 +2,32 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    # integration/** is also INTEGRATION_BRANCHES in scripts/ci_tier.py.
+    branches: [main, "integration/**"]
   pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
 
+# A newer push to an integration branch replaces the run in progress, so a batch
+# gets one full matrix. Every other run has a group of its own and is kept.
+concurrency:
+  group: ci-${{ startsWith(github.ref, 'refs/heads/integration/') && github.ref || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
-  # A pull request that changes documentation only (Markdown, docs/ or
-  # changelog.d/, outside the files the installer delivers) runs one light
-  # job; anything else, and every push to main, runs the full matrix.
+  # Each run gets one tier, chosen by scripts/ci_tier.py, which holds the list
+  # of platform-sensitive areas:
+  #   docs   a pull request that changes documentation only: one short job
+  #   light  any other pull request outside those areas: one Ubuntu job
+  #   full   a pull request in one of those areas, a release pull request (it
+  #          changes VERSION), an integration branch, main, a manual run
   changes:
     name: classify changed files
     runs-on: ubuntu-latest
     outputs:
-      docs-only: ${{ steps.classify.outputs.docs-only }}
+      tier: ${{ steps.classify.outputs.tier }}
       files: ${{ steps.classify.outputs.files }}
     steps:
       - uses: actions/checkout@v4
@@ -31,22 +41,21 @@ jobs:
           EVENT: ${{ github.event_name }}
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
+          HEAD_REF: ${{ github.head_ref }}
         run: |
+          : > changed.txt
           if [ "$EVENT" = "pull_request" ]; then
-            git diff --name-only "$BASE...$HEAD" > changed.txt
-            docs_only=$(python3 scripts/ci_docs.py classify < changed.txt)
-          else
-            : > changed.txt
-            docs_only=false
+            # --no-renames: a file moved away is listed under its old name too.
+            git diff --name-only --no-renames "$BASE...$HEAD" > changed.txt
           fi
-          echo "docs-only=${docs_only}" >> "$GITHUB_OUTPUT"
+          python3 scripts/ci_tier.py --event "$EVENT" --head-ref "$HEAD_REF" < changed.txt > tier.txt
+          tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY" < tier.txt
           echo "files=$(tr '\n' ' ' < changed.txt)" >> "$GITHUB_OUTPUT"
-          echo "Documentation only: ${docs_only}" >> "$GITHUB_STEP_SUMMARY"
 
   docs:
     name: documentation only · ubuntu-latest · python 3.13
     needs: changes
-    if: needs.changes.outputs.docs-only == 'true'
+    if: needs.changes.outputs.tier == 'docs'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -65,10 +74,33 @@ jobs:
           FILES: ${{ needs.changes.outputs.files }}
         run: python scripts/ci_docs.py links $FILES
 
+  light:
+    name: light tier · ubuntu-24.04 · python 3.9
+    needs: changes
+    if: needs.changes.outputs.tier == 'light'
+    # The oldest supported Python, so code that is too new for it fails here.
+    # ubuntu-latest no longer ships it.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The installer suite upgrades a project installed from a release tag.
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.9"
+
+      - name: Unit suite
+        run: python -m unittest discover -s tests
+
+      - name: Installer suite
+        run: sh tests/install.sh
+
   tests:
     name: tests · ${{ matrix.os }} · python ${{ matrix.python }}
     needs: changes
-    if: needs.changes.outputs.docs-only != 'true'
+    if: needs.changes.outputs.tier == 'full'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
