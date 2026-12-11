@@ -45,13 +45,68 @@ To see the tool on a real chronicle, install it into a scratch repository with
 
 | Job | What it proves |
 |---|---|
-| classify changed files | Whether a pull request changes documentation only: every changed file is Markdown, under `docs/` or under `changelog.d/`, and none is `AGENTS.md` or under `templates/`, `.praukron/`, `.claude/`, `.opencode/`, `.agents/`, `vendor/`, `src/`, `tests/` or `.github/` (`scripts/ci_docs.py classify`) |
-| documentation only | For such a pull request instead of the matrix: the unit suite on Ubuntu with Python 3.13, and every relative link in the changed files resolves (`scripts/ci_docs.py links`) |
-| tests | The unit and installer suites pass on Linux, macOS and Windows, across supported Python versions; for every other pull request and every push to `main` |
+| classify changed files | Which tier the run gets, and why (`scripts/ci_tier.py`); the reason is in the run's summary |
+| documentation only | The unit suite on Ubuntu with Python 3.13, and every relative link in the changed files resolves (`scripts/ci_docs.py links`) |
+| light tier | The unit and installer suites pass on Ubuntu with Python 3.9, the oldest supported |
+| tests | The full matrix: the unit and installer suites pass on Linux, macOS and Windows, across supported Python versions |
 | no network, no dependencies | The runtime imports nothing outside the standard library |
 
 The supported Python floor is whatever the matrix proves, not what this file
 claims.
+
+Each run gets one tier:
+
+| Trigger | Tier |
+|---|---|
+| A pull request that changes documentation only: every changed file is Markdown, under `docs/` or under `changelog.d/`, and none is `AGENTS.md` or under `templates/`, `.praukron/`, `.claude/`, `.opencode/`, `.agents/`, `vendor/`, `src/`, `tests/` or `.github/` | documentation only |
+| Any other pull request outside the platform-sensitive areas | light tier |
+| A pull request that touches a platform-sensitive area: the native library, the dashboard server, SQLite, file system and process handling, the installer and its templates, or CI itself | full matrix |
+| A release pull request (it changes `VERSION`), or one opened from an `integration/**` branch | full matrix |
+| A push to `main` or to an `integration/**` branch, and a manual run | full matrix |
+
+`SENSITIVE_AREAS` in `scripts/ci_tier.py` is the one list of those areas, with
+the reason for each. A module that starts to use SQLite, sockets, child
+processes or file locks must be added to it; a test fails until it is.
+
+## Batching pull requests
+
+The full matrix is slow, so it runs once for a batch of pull requests instead
+of once for each. A maintainer integrates them:
+
+1. Create `integration/<date or name>` from `main` and push it.
+2. For each pull request that is reviewed and green in its own tier, change its
+   base to that branch (`gh pr edit <number> --base integration/<name>`) and
+   merge it with a merge commit. Never squash or rebase: the merge commit `M`
+   gives each task its own commit range, `M^1..M`.
+3. Do not rebase or re-run a pull request because another one merged, unless
+   that merge changed one of its files.
+4. Each push to the branch starts the full matrix and cancels the one before
+   it, so the run that counts is the one on the last merge of the batch.
+5. When that run passes, merge the branch into `main` with a merge commit or a
+   fast-forward, so that every `M` is kept. The push to `main` runs the full
+   matrix again.
+
+**When a matrix job fails**, trace it to a task by commit range:
+
+1. List the batch, one line for each task:
+   `git log --first-parent --oneline main..integration/<name>`.
+2. Compare the files named in the failing test and its traceback with each
+   task's own changes: `git diff --name-only M^1 M`.
+3. If more than one task could be the cause, push the branch as it was at an
+   earlier merge to a branch of its own
+   (`git push origin M:refs/heads/integration/<name>-trace`). The full matrix
+   runs there. If it passes, the cause is a later merge; if it fails, it is `M`
+   or an earlier one. Delete the branch afterwards.
+
+The task goes back to its author. Merge the fix into the integration branch as
+another pull request, or make the branch again from `main` without that task so
+the rest of the batch is not held back.
+
+**Each task keeps its own capture range.** After the batch is on `main`, the
+maintainer records each task over its own merge only,
+`praukron scope capture <task> --base M^1 --head M`, and never over the whole
+batch, which would give one task the files of the others. A fix merged later is
+a second range of the same task.
 
 ## House rules
 

@@ -1,11 +1,9 @@
 #!/usr/bin/env python3
 """Decide whether a pull request changes documentation only, and check its links.
 
-CI uses this to give a documentation-only pull request one light job instead
-of the full platform matrix. Standard library only.
-
-    git diff --name-only BASE...HEAD | python3 scripts/ci_docs.py classify
-        prints "true" when every changed file is documentation, else "false"
+CI uses this to give a documentation-only pull request one short job.
+scripts/ci_tier.py asks it first, then chooses between the light tier and the
+full matrix for everything else. Standard library only.
 
     python3 scripts/ci_docs.py links FILE...
         checks every relative link in the given Markdown files; exits 1 and
@@ -17,7 +15,7 @@ import sys
 from pathlib import Path
 
 # Files that are Markdown but are installed into users' repositories or read
-# by agents as instructions. A change to any of them runs the full matrix.
+# by agents as instructions. A change to any of them is not documentation.
 EXCLUDED_FILES = ("AGENTS.md",)
 EXCLUDED_DIRS = (
     "templates/",
@@ -86,9 +84,6 @@ def broken_links(path: Path):
 
 
 def main(argv) -> int:
-    if len(argv) >= 1 and argv[0] == "classify":
-        print("true" if documentation_only(sys.stdin.read().splitlines()) else "false")
-        return 0
     if len(argv) >= 1 and argv[0] == "links":
         broken = []
         checked = 0

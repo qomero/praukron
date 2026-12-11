@@ -16,7 +16,7 @@ class Classify(unittest.TestCase):
         self.assertTrue(ci_docs.documentation_only(
             ["README.md", "docs/GUIDE.md", "docs/assets/map.svg", "changelog.d/T-X-01.md", "CONTRIBUTING.md"]))
 
-    def test_any_other_file_runs_the_full_matrix(self):
+    def test_any_other_file_is_not_documentation_only(self):
         for other in ("AGENTS.md", "templates/chronicle/README.md", ".praukron/commands/pkr-work.md",
                       ".claude/commands/pkr-work.md", ".opencode/commands/pkr-work.md",
                       ".agents/skills/praukron/SKILL.md", "vendor/wayfinder/README.md", "install.sh",
@@ -28,13 +28,6 @@ class Classify(unittest.TestCase):
     def test_no_changed_file_is_not_documentation_only(self):
         self.assertFalse(ci_docs.documentation_only([]))
         self.assertFalse(ci_docs.documentation_only(["", "  "]))
-
-    def test_workflow_runs_the_light_job_only_on_a_documentation_only_pull_request(self):
-        workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
-        self.assertIn("if: needs.changes.outputs.docs-only == 'true'", workflow)
-        self.assertIn("if: needs.changes.outputs.docs-only != 'true'", workflow)
-        self.assertIn('if [ "$EVENT" = "pull_request" ]; then', workflow)
-        self.assertIn("python scripts/ci_docs.py links $FILES", workflow)
 
 
 class Links(unittest.TestCase):
