@@ -106,8 +106,11 @@ class TestFacts(unittest.TestCase):
         for name in DOCUMENTS:
             body = flat(name)
             with self.subTest(document=name):
-                self.assertRegex(body, r"(?i)(view of the code|code view)[^.]*architecture layers[^.]*not built"
-                                       r"|not built\.\*\* There is no view of the code and no view of architecture layers")
+                # The architecture map is built (T-ARCH-LAYERS-01); the code around one task is not.
+                self.assertRegex(body, r"(?i)view of the code around one task is not built"
+                                       r"|not built\.\*\* There is no view of the code around one task")
+                self.assertRegex(body, r"(?i)architecture map")
+                self.assertNotRegex(body, r"(?i)architecture layers[^.]*not built")
 
     def test_the_command_count_is_the_parsers(self) -> None:
         parser = cli.build_parser()

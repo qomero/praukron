@@ -108,8 +108,10 @@ as zero. `s`, `b`, `Shift+W` and `f` hide the side panel, the bottom panel, the
 strip, or all three. Home keeps the phase timeline and the next human action,
 Review the decisions and assumptions waiting for an answer, Audit the evidence.
 Execution, operations and validation stay separate, and the records stay
-readable without JavaScript. A view of the code or of its architecture layers
-is not built.
+readable without JavaScript. Audit › Records holds the architecture map: the
+code grouped by the layers the project records in `LAYERS.md`, or by layers
+derived from imports, with any dependency against the order as a finding to
+read, not a verdict. A view of the code around one task is not built.
 
 An agent asks for a packet, and gets the same state as structured text:
 
@@ -438,6 +440,7 @@ T-PILOT-01 — Run the continuity pilot
 | `praukron engine index` | Index this repository with the graph library into `.praukron/engine/graph.db` (derived, ignored by Git, never authority), or refresh it after edits; `--full` re-reads every file. |
 | `praukron engine export` | The whole graph, every node and edge with kinds, paths and lines and the library's own counts, as one JSON document on standard output or to `--output <file>`. |
 | `praukron engine map <task\|path\|path#symbol>` | A task's files and symbols with the engine nodes they match, the resolved edges among them and to their direct neighbours, and the edges the engine left unresolved; or the tasks and neighbours of a file or symbol. Every item names its source (`engine`, `engine-unresolved`, `reference:<Source>`). Reads the index with `sqlite3` alone, needs no library, and without an index answers from the references alone; `--json` |
+| `praukron engine layers` | The architecture map: the indexed code grouped by the layers `LAYERS.md` records, in their order, with unassigned paths, or by layers derived from imports when none are recorded; the imports between layers counted, and any dependency from a lower layer to a higher one or cycle between layers listed with its files and lines, as a finding to read, not a verdict. Reads the index with `sqlite3` alone; derived output, never authority; `--json`. |
 | `praukron engine impact <task>` | What a planned change runs into: from the task's files and symbols, the code that calls or depends on them to `--depth N` steps (default 2; `--exact` follows `exact` edges only), the tasks whose references lie on that code, and their decisions, frozen criteria and invariants, grouped by decision with the shortest path to each. Unknown reach is marked on its item; without an index it covers only the task's own code. A list to check the change against, not a verdict; `--json`. |
 | `praukron engine search <query>` | Text search by name, ranked over the engine's index, or through ripgrep or a scan of the files where no index answers; `--exact`, `--regex`, `--limit`, `--json`. |
 | `praukron engine query <operation> <subject>` | Optional: `callers`, `callees`, `definition`, `references` or `search`, asked of five sources in a fixed order, each answer naming its source; `--source` picks one, `--json`. |

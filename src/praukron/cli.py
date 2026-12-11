@@ -132,6 +132,14 @@ def cmd_graph(root: Path, args: argparse.Namespace) -> int:
     return 0
 
 
+def _architecture(root: Path, project) -> dict:
+    """The architecture map for the dashboard, read from the graph index as
+    `praukron engine layers` reads it; the graph library is never loaded."""
+    from . import layers
+
+    return layers.architecture(project, root, layers.index_path(root))
+
+
 def cmd_dashboard(root: Path, args: argparse.Namespace) -> int:
     refused = _refuse_newer(root, args)
     if refused is not None:
@@ -148,7 +156,8 @@ def cmd_dashboard(root: Path, args: argparse.Namespace) -> int:
     from . import sources
 
     view = sources.overview(root, sources.recorded_engine(root))
-    target.write_text(dashboard.render(project, report, compiled, lang=args.lang, sources=view), encoding="utf-8")
+    target.write_text(dashboard.render(project, report, compiled, lang=args.lang, sources=view,
+                                       architecture=_architecture(root, project)), encoding="utf-8")
     print(f"Wrote {target.relative_to(root)}")
     if args.open:
         import webbrowser
@@ -695,6 +704,16 @@ def cmd_engine(root: Path, args: argparse.Namespace) -> int:
         else:
             print(codemap.render(result), end="")
         return 0
+    if args.action == "layers":
+        # The architecture map: the index read as `map` reads it, drawn by LAYERS.md or derived.
+        from . import layers
+
+        result = layers.architecture(_load(root), root, engine.index_path(root))
+        if args.json:
+            print(json.dumps(result, indent=2, ensure_ascii=False))
+        else:
+            print(layers.render(result), end="")
+        return 0
     if args.action == "impact":
         # What a planned change runs into (ADR-103): the index read as `map` reads it.
         from . import impact, refs
@@ -1076,7 +1095,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     embedded = subparsers.add_parser(
         "engine",
-        help="optional embedded graph library: status, index, export, map, impact, overlap, search, query "
+        help="optional embedded graph library: status, index, export, map, layers, impact, overlap, search, query "
              "(derived output, never authority)",
     )
     embedded_commands = embedded.add_subparsers(dest="action", required=True)
@@ -1099,6 +1118,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     engine_map.add_argument("target", help="a task id, a repository-relative path, or path#Qualified.symbol")
     engine_map.add_argument("--json", action="store_true")
+    engine_layers = embedded_commands.add_parser(
+        "layers", help="the architecture map: code grouped by the layers LAYERS.md records, or by layers "
+                       "derived from imports, with dependencies against the order as findings"
+    )
+    engine_layers.add_argument("--json", action="store_true")
     engine_impact = embedded_commands.add_parser(
         "impact", help="what a planned change runs into: the code that calls or depends on a task's files and "
                        "symbols, the tasks on that code, and their decisions, frozen criteria and invariants"

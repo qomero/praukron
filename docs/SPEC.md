@@ -56,6 +56,7 @@ one compiled `compiled/` directory. Only the first is authoritative.
 | `COORDINATION.md` | Optional. A coordinator's standing conventions and per-task briefs (§2.8); a CLOSED brief moves to the archive with its task, conventions never move (§2.7) |
 | `CODE.md` | Task–code references: the files and symbols each task planned to touch and was observed to touch (§2.9); a task's references move to the archive with the task (§2.7) |
 | `AUTHORITY.md` | Optional. What the owner lets agents do on the owner's authority: one grant per capability given, and its revocation (§2.11); written only by `praukron authority`, never archived |
+| `LAYERS.md` | Optional. The layers of the project's architecture: a name, an order and paths each (§2.13); never archived. Without a layer, the architecture map derives its layers from imports |
 | `archive/<phase>/` | Closed records moved verbatim by `praukron archive` (§2.7); authority, immutable to the write commands |
 | `INDEX.md` | **Generated.** The routing layer an agent reads first: what matters now and where each record lives |
 
@@ -1844,6 +1845,46 @@ that settled it. Upstream text yields to `AGENTS.md`. Only `wayfinder`,
 `grilling` runs alone, settled terms go into the map's `Notes` and decisions
 into ADRs. A call to any other skill that is not installed, or one a map's
 Notes name, stops the agent to ask the owner; nothing is installed.
+
+### 2.13 Architecture layers
+
+`LAYERS.md` is optional and holds one section per layer:
+
+```markdown
+## L-CORE: Core
+- Order: 2
+- Paths: src/app/core/, src/app/*_service.py
+```
+
+`Order` is a whole number of 1 or more; 1 is the top layer, and a layer is
+meant to depend only on layers with a larger order. `Paths` are repository
+relative: without `*`, `?` or `[` an entry claims that file or everything
+under that directory, otherwise it is an `fnmatch` pattern over the whole path
+(`*` crosses `/`). A file two layers claim belongs to the first in order.
+Layers are written by hand; no structured write changes them, and they never
+move to an archive. A chronicle without `LAYERS.md`, or with no layer in it,
+is valid.
+
+`validate` reports an `Order` that is not a whole number of 1 or more
+(`invalid-layer-order`), an order two layers share (`duplicate-layer-order`),
+a repeated id (`duplicate-layer`) and a layer with no `Paths`
+(`layer-without-paths`) as errors. It reports as warnings naming the layer and
+the path a path two layers claim (`layer-path-claimed-twice`) and a path that
+matches no file in the working tree (`layer-path-unmatched`). It never checks
+the code against the layers.
+
+`praukron engine layers` and the dashboard's architecture map read the graph
+index with `sqlite3` and group its files under the recorded layers, in order,
+with the files no layer claims as `unassigned`, or, with no layer recorded,
+under layers derived from the resolved imports (files grouped into parts by
+directory; parts in an import cycle share a layer; a part's layer is the
+longest chain of imports below it, `Layer 1` the top). The map states
+`"layers": "recorded"` or `"derived"`. It counts imports between layers and
+lists as findings each dependency from a lower layer to a higher one
+(`upward`) and each cycle between layers (`cycle`), with every importing file
+and line and the file imported. The map is derived output and never
+authority; a finding is information for a reader, never a validate error, and
+never blocks a write.
 
 ## 3. Entry modes
 

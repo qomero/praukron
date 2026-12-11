@@ -85,6 +85,8 @@ praukron engine index      # build or refresh .praukron/engine/graph.db
 praukron engine export     # the whole graph as one JSON document
 praukron engine map <task|path|path#symbol> [--json]
                            # a task's code and its neighbours, or a symbol's tasks, by source
+praukron engine layers [--json]
+                           # the architecture map: code by recorded or derived layers, with findings
 praukron engine impact <task> [--depth N] [--exact] [--json]
                            # what the task's change runs into, grouped by decision
 praukron engine search <query> [--exact|--regex] [--limit N] [--json]

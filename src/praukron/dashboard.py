@@ -2165,8 +2165,64 @@ def code_sources(view: dict | None) -> str:
             f'refreshed {esc(index["refreshedAt"] or "unknown")}</p></section>')
 
 
+def architecture_map(view: dict | None) -> str:
+    """The architecture map `praukron engine layers` gives, as a section: the
+    layers in order with their parts, the unassigned code, the dependencies
+    between layers and the findings with their files and lines. Derived output,
+    and the section says whether the layers were recorded or derived."""
+    if not view:
+        return ''
+    recorded = view["layers"] == "recorded"
+    names = {lane["id"]: lane["name"] for lane in view["lanes"]}
+
+    def name(layer_id: str) -> str:
+        if layer_id == "unassigned":
+            return 'Unassigned'
+        return i18n.verbatim(names.get(layer_id, layer_id)) if recorded else esc(names.get(layer_id, layer_id))
+
+    def files(count: int) -> str:
+        return f"{count} files"
+
+    def imports(count: int) -> str:
+        return f"{count} imports"
+
+    def parts(items: list) -> str:
+        return ''.join(f'<li><code>{esc(part["path"])}</code> · {files(part["files"])}</li>' for part in items)
+
+    head = ('<p><b>Layers recorded by the project</b> · <code>' + esc(view["record"]) + '</code></p>' if recorded
+            else '<p><b>Layers derived from imports</b></p>')
+    graph = view["graph"]
+    if not graph.get("present"):
+        head += '<p class="note">No graph index: the map has no code.</p>'
+    lanes = ''.join(
+        f'<li data-layer="{esc(lane["id"])}"><b>{name(lane["id"])}</b> · {files(lane["files"])}'
+        f'<ul class="plain">{parts(lane["parts"])}</ul></li>' for lane in view["lanes"])
+    if recorded or view["unassigned"]["files"]:
+        lanes += (f'<li data-layer="unassigned"><b>Unassigned</b> · {files(view["unassigned"]["files"])}'
+                  f'<ul class="plain">{parts(view["unassigned"]["parts"])}</ul></li>')
+    dependencies = ''.join(
+        f'<li{" class=against" if d["against"] else ""}>{name(d["from"])} → {name(d["to"])} · {imports(d["count"])}'
+        + (' · <b>against the order</b>' if d["against"] else '') + '</li>' for d in view["dependencies"])
+    findings = ''
+    for finding in view["findings"]:
+        label = ('A lower layer depends on a higher one' if finding["kind"] == "upward"
+                 else 'A cycle between layers')
+        edges = ''.join(f'<li><code>{esc(e["from"])}:{esc(e["line"])}</code> → <code>{esc(e["to"])}</code></li>'
+                        for e in finding["edges"])
+        findings += (f'<li class="finding" data-kind="{esc(finding["kind"])}"><b>{label}</b>: '
+                     + ' · '.join(name(i) for i in finding["layers"]) + f'<ul class="plain">{edges}</ul></li>')
+    return ('<section id="architecture-map"><h2>Architecture map</h2>' + head
+            + '<p class="note">Derived from the graph index, never authority. A dependency against the order '
+              'is a finding to read, not a verdict.</p>'
+            + f'<ol class="layers">{lanes}</ol><h3>Dependencies between layers</h3>'
+            + (f'<ul class="plain">{dependencies}</ul>' if dependencies else '<p>No dependency between layers.</p>')
+            + '<h3>Findings</h3>' + (f'<ul class="plain">{findings}</ul>' if findings else '<p>No finding.</p>')
+            + '</section>')
+
+
 def render(project: Project, report: Report, compiled: dict, interactive: bool = False,
-           reviewer: str = "", lang: str | None = None, sources: dict | None = None) -> str:
+           reviewer: str = "", lang: str | None = None, sources: dict | None = None,
+           architecture: dict | None = None) -> str:
     """Lay out the compiled project. Every selection — what is in flight, what
     blocks, which gate is next, which domain a task belongs to — was made by
     analytics and arrives in `compiled`; nothing here decides it (ADR-045)."""
@@ -3058,6 +3114,7 @@ def render(project: Project, report: Report, compiled: dict, interactive: bool =
                                 'the tasks that reference it and their decisions.</p>'
                                 + (artifact_records or '<p>No file or symbol is referenced.</p>'), "code-artifacts")
                       + code_sources(sources)
+                      + architecture_map(architecture)
                       + listed("queue", "Review queue", shell.queue_pane(shell_model["waiting"], original_compiled))
                       + listed("text", "Text view", shell.text_pane())
                       + listed("rel", "Relations", shell.relations_pane()),
@@ -3153,7 +3210,8 @@ def render(project: Project, report: Report, compiled: dict, interactive: bool =
 </html>
 """
     return i18n.localize(page, selected_language, recorded_language, original_compiled['project']['name'],
-                         maps=any("view" in m for m in original_compiled["modules"]))
+                         maps=any("view" in m for m in original_compiled["modules"]),
+                         architecture=architecture is not None)
 
 
 STALE_MARKER = "<!--praukron-stale-->"

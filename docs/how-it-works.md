@@ -35,8 +35,10 @@ as zero. `s`, `b`, `Shift+W` and `f` hide the side panel, the bottom panel, the
 strip, or all three. Home keeps the phase timeline and the next human action,
 Review the decisions and assumptions waiting for an answer, Audit the evidence.
 Execution, operations and validation stay separate, and the records stay
-readable without JavaScript. A view of the code or of its architecture layers
-is not built.
+readable without JavaScript. Audit › Records holds the architecture map: the
+code grouped by the layers the project records in `LAYERS.md`, or by layers
+derived from imports, with any dependency against the order as a finding to
+read, not a verdict. A view of the code around one task is not built.
 
 <p align="center">
   <img src="assets/dashboard-force.png" alt="The force view of the same project: tasks clustered by module in named circles, M-PAY, M-CORE, M-BILL, M-ACCT, M-REP, M-OPS and the map M-TAX, with dependency arrows between clusters and the owner tasks marked with a diamond; the waiting strip is collapsed to one line." width="900">

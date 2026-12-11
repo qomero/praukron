@@ -120,6 +120,15 @@ question that an authored document answers.
   symbols; agents add the rest through `praukron ref add` and change a
   reference through `praukron ref set`, never by hand. A task needs no
   references to be valid. `praukron refs` reads them by task, file or symbol.
+- `LAYERS.md` is optional: the layers of the project's architecture, one
+  `## L-<id>: <name>` per layer with `Order:` (1 is the top) and `Paths:`
+  (files, directories or patterns). Record or change them by hand. Without a
+  layer, the map derives its layers from imports. `praukron engine layers`
+  and the dashboard draw the map; it is derived from the graph index and never
+  authority. A dependency from a lower layer to a higher one, or a cycle
+  between layers, is a finding to read, not a verdict: never a validate error,
+  never a block on a write. `validate` warns about a path two layers claim and
+  a path that matches no file.
 - `.praukron/compiled/STATE.md` and `.praukron/compiled/TASK_GRAPH.md` are
   views. They report authority and never override it.
 

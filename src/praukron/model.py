@@ -402,6 +402,33 @@ class Response:
 
 
 @dataclass
+class Layer:
+    """One layer of the project's architecture, from LAYERS.md.
+
+    Fields hold what was authored; validate decides whether they are allowed.
+    `order` is the text of the `Order:` field: 1 is the top layer, the one
+    nothing else is meant to depend on. `paths` are repository-relative paths
+    or patterns. The architecture map is drawn by these; it is derived output.
+    """
+
+    id: str
+    name: str
+    order: str | None
+    paths: list[str]
+    source: Source
+
+    @property
+    def rank(self) -> int | None:
+        """The order as a whole number of 1 or more, or None when it is not one."""
+        text = (self.order or "").strip()
+        return int(text) if text.isdigit() and int(text) > 0 else None
+
+    def as_json(self) -> dict[str, object]:
+        return {"id": self.id, "name": self.name, "order": self.rank, "paths": list(self.paths),
+                "source": self.source.as_json()}
+
+
+@dataclass
 class Grant:
     """One capability the owner granted an agent, from AUTHORITY.md.
 
@@ -784,6 +811,8 @@ class Project:
     references: list[Reference] = field(default_factory=list)
     # What the owner granted agents (AUTHORITY.md); never archived.
     grants: list[Grant] = field(default_factory=list)
+    # The layers of the project's architecture (LAYERS.md); none means derived.
+    layers: list[Layer] = field(default_factory=list)
     # Exact bytes parsed for writable records; never serialized into compiled views.
     record_bytes: dict[str, bytes] = field(default_factory=dict, repr=False, compare=False)
     journal_validation: list[Finding] | None = field(default=None, repr=False, compare=False)

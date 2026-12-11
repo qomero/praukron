@@ -444,6 +444,14 @@ class TestInstallation(ExtensionCase):
         # The read-only preflight check added one more (T-PREFLIGHT-01).
         renamed = renamed.replace(b" why authority ", b" why preflight authority ")
         self.assertIn(b" why preflight authority ", renamed)
+        # The architecture layers added one module and one record template (T-ARCH-LAYERS-01).
+        renamed = renamed.replace(b" freeze validate ", b" freeze layers validate ")
+        self.assertIn(b" freeze layers validate ", renamed)
+        authority = b'copy_new "$source_dir/templates/chronicle/AUTHORITY.md" "$target/$chronicle/AUTHORITY.md"\n'
+        self.assertIn(authority, renamed)
+        renamed = renamed.replace(authority, authority + b'if [ "$had_chronicle" -eq 0 ]; then\n  copy_new '
+                                                         b'"$source_dir/templates/chronicle/LAYERS.md" '
+                                                         b'"$target/$chronicle/LAYERS.md"\nfi\n')
         (previous / "install.sh").write_bytes(renamed)
         tree_current, printed_current = self.outputs(current)
         tree_previous, printed_previous = self.outputs(previous)

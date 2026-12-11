@@ -399,6 +399,11 @@ for file in THESIS PHASES MODULES TASKS ACCEPTANCE INTENT HANDOFF JOURNAL TRACE 
 done
 # What the owner grants agents: installed when absent, never replaced.
 copy_new "$source_dir/templates/chronicle/AUTHORITY.md" "$target/$chronicle/AUTHORITY.md"
+# The project's own architecture layers, optional: a new chronicle gets the
+# template, which records no layer; an upgrade never adds or replaces it.
+if [ "$had_chronicle" -eq 0 ]; then
+  copy_new "$source_dir/templates/chronicle/LAYERS.md" "$target/$chronicle/LAYERS.md"
+fi
 copy_new "$source_dir/templates/chronicle/ADR/README.md" "$target/$chronicle/ADR/README.md"
 install_guidance "$source_dir/templates/chronicle/README.md" "$chronicle/README.md"
 
@@ -469,7 +474,7 @@ fi
 # The runtime is code, not a record: replace it on every install so a repository
 # never runs a stale compiler against a current chronicle.
 mkdir -p "$target/$runtime/praukron"
-for module in __init__ layout model parse domain freeze validate analytics views index compile snapshot migrate \
+for module in __init__ layout model parse domain freeze layers validate analytics views index compile snapshot migrate \
   mermaid drawings mission review i18n view3d shell dashboard retrieve recall refs codegraph engine codemap search sources impact codepack overlap why preflight authority respond mutate journal task symbols scope scope_compare task_update module_update contract criterion acr ref batch archive archive_recovery handoff serve cli; do
   copy_file "$source_dir/src/praukron/$module.py" "$target/$runtime/praukron/$module.py"
 done

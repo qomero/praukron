@@ -614,12 +614,39 @@ _MAP_VI = {
 }
 MAP_CATALOGUES = {'en': {key: key for key in _MAP_VI}, 'vi': _MAP_VI}
 
+# Interface copy of the architecture map. Like the map copy above, it joins a
+# page's catalogue only on a page that shows the architecture map.
+_ARCHITECTURE_VI = {
+    'Architecture map': 'Bản đồ kiến trúc',
+    'Layers recorded by the project': 'Các tầng do dự án ghi lại',
+    'Layers derived from imports': 'Các tầng suy ra từ các lệnh import',
+    'No graph index: the map has no code.': 'Không có chỉ mục đồ thị: bản đồ không có mã.',
+    'Derived from the graph index, never authority. A dependency against the order is a finding to read, '
+    'not a verdict.': 'Suy ra từ chỉ mục đồ thị, không bao giờ là nguồn thẩm quyền. Một phụ thuộc ngược thứ tự '
+                      'là một phát hiện để đọc, không phải một phán quyết.',
+    'Unassigned': 'Chưa thuộc tầng nào',
+    '{count} files': '{count} tệp',
+    '{count} imports': '{count} lệnh import',
+    'against the order': 'ngược thứ tự',
+    'Dependencies between layers': 'Phụ thuộc giữa các tầng',
+    'No dependency between layers.': 'Không có phụ thuộc nào giữa các tầng.',
+    'Findings': 'Các phát hiện',
+    'No finding.': 'Không có phát hiện nào.',
+    'A lower layer depends on a higher one': 'Một tầng thấp phụ thuộc vào một tầng cao hơn',
+    'A cycle between layers': 'Một vòng phụ thuộc giữa các tầng',
+    'Layer {n}': 'Tầng {n}',
+}
+ARCHITECTURE_CATALOGUES = {'en': {key: key for key in _ARCHITECTURE_VI}, 'vi': _ARCHITECTURE_VI}
 
-def catalogues(maps: bool = False) -> dict:
-    """The catalogues a page carries: with the map copy only when it shows a map."""
-    if not maps:
+
+def catalogues(maps: bool = False, architecture: bool = False) -> dict:
+    """The catalogues a page carries: with the map copy only when it shows a
+    map, and the architecture copy only when it shows the architecture map."""
+    if not maps and not architecture:
         return CATALOGUES
-    return {code: {**catalog, 'messages': {**catalog['messages'], **MAP_CATALOGUES[code]}}
+    extra = {code: {**(MAP_CATALOGUES[code] if maps else {}),
+                    **(ARCHITECTURE_CATALOGUES[code] if architecture else {})} for code in CATALOGUES}
+    return {code: {**catalog, 'messages': {**catalog['messages'], **extra[code]}}
             for code, catalog in CATALOGUES.items()}
 
 
@@ -629,7 +656,7 @@ def language(code: str | None) -> str:
 
 @lru_cache(maxsize=None)
 def _messages(lang: str) -> dict:
-    return catalogues(True)[language(lang)]['messages']
+    return catalogues(True, True)[language(lang)]['messages']
 
 
 @lru_cache(maxsize=1)
@@ -753,11 +780,11 @@ class Localizer(HTMLParser):
 
 
 def localize(page: str, lang: str, recorded: str | None = None, project: str = '',
-             maps: bool = False) -> str:
+             maps: bool = False, architecture: bool = False) -> str:
     parser = Localizer(lang)
     parser.feed(page)
     parser.flush()
-    data = {'catalogues': catalogues(maps), 'texts': parser.sources, 'attributes': parser.attributes,
+    data = {'catalogues': catalogues(maps, architecture), 'texts': parser.sources, 'attributes': parser.attributes,
             'recorded': recorded, 'rendered': language(lang), 'storageKey': 'praukron-language:' + unmark(project)}
     island = json.dumps(data, ensure_ascii=True).replace('</', '<\\/')
     runtime = '<script type="application/json" id="i18n-data">' + island + '</script><script>' + SCRIPT + '</script>'

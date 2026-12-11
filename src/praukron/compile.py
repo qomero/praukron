@@ -21,6 +21,7 @@ from .parse import (
     parse_change_requests,
     parse_assumptions,
     parse_authority,
+    parse_layers,
     parse_coordination,
     parse_decisions,
     parse_modules,
@@ -201,6 +202,8 @@ def load(root: Path, *, authority: Path | SnapshotPath | None = None) -> Project
         references=references,
         # Grants never move to an archive (AUTHORITY.md).
         grants=parse_authority(authority / "AUTHORITY.md"),
+        # Layers never move to an archive: they describe the code as it is.
+        layers=parse_layers(authority / "LAYERS.md"),
     )
     # Only authored record files, including archives; never generated INDEX.md.
     dated_sources = {item.source.file for items in (
@@ -208,6 +211,7 @@ def load(root: Path, *, authority: Path | SnapshotPath | None = None) -> Project
         project.assumptions, project.responses, project.events, project.debts,
         list(project.contracts.values()), project.change_requests,
         project.conventions, project.briefs, project.references, project.grants,
+        project.layers,
     ) for item in items}
     dated_sources.update(entry["source"]["file"] for entry in project.journal)
     dated_sources.update(("INTENT.md", "HANDOFF.md", "THESIS.md"))
