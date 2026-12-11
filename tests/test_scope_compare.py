@@ -8,6 +8,7 @@ import re
 import sys
 import unittest
 from contextlib import redirect_stdout
+from dataclasses import replace
 from pathlib import Path
 from unittest import mock
 
@@ -366,6 +367,47 @@ class TestExtension(ScopeCase):
         self.assertNotIn("authorizedBy", shown["schema"]["properties"]["artifacts"]["items"]["properties"])
         parts = [p.split(":", 1)[0] for p in ref.mutate.GUIDANCE["scope.extend"]]
         self.assertEqual(parts, ["WHEN", "WHEN NOT", "RETURNS", "EXAMPLE"])
+
+
+class Counted(list):
+    """A list that counts the items read from it."""
+
+    read = 0
+
+    def __iter__(self):
+        for item in super().__iter__():
+            self.read += 1
+            yield item
+
+
+class TestCost(ScopeCase):
+    """AC-T-PERF-SCOPE-01-01."""
+
+    def reads(self, tasks: int) -> tuple[float, float]:
+        """How many times comparing `tasks` tasks reads each reference and each decision."""
+        project = compiler.load(self.root)
+        for name in ("references", "decisions"):
+            self.assertTrue(getattr(project, name), name)
+        references = Counted(replace(r, id=f"{r.id}-{n}", task=f"T-{n}", extension="more work")
+                             for n in range(tasks) for r in project.references)
+        project.decisions = Counted(replace(project.decisions[0], id=f"ADR-{n}") for n in range(tasks))
+        self.assertEqual(len(scope_compare.compiled(project, references)), tasks)
+        self.assertGreater(references.read, 0)
+        self.assertGreater(project.decisions.read, 0)
+        return references.read / len(references), project.decisions.read / tasks
+
+    def test_comparing_every_task_reads_each_record_a_fixed_number_of_times(self) -> None:
+        # Counted, not timed: one scan of either list per task makes the larger figure grow with the tasks.
+        self.assertEqual(self.reads(5), self.reads(50))
+
+    def test_one_index_gives_what_each_task_compared_alone_gives(self) -> None:
+        self.write(CODE + "\n" + reference("CR-T-ONE-01", "T-ONE", "src/a.py", Extension="more work") + "\n"
+                   + reference("CR-T-ONE-02", "T-ONE", "src/a.py", Extension="more work", Replaces="CR-T-ONE-01"))
+        every = compiler.compiled_references(self.project)
+        together = scope_compare.compiled(self.project, every)
+        self.assertEqual(set(together), {"T-ONE", "T-TWO"})
+        for task, result in together.items():
+            self.assertEqual(result, scope_compare.compare(self.project, task, every))
 
 
 class TestDashboard(ScopeCase):
