@@ -184,5 +184,5 @@ def command(root: Path, args) -> int:
             result = add(root, mutate.load_payload(args.input, SCHEMA), dry_run=args.dry_run)
         except mutate.WriteError as error:
             result = mutate.refusal("contract.add", error)
-    print(json.dumps(result, separators=(",", ":")))
+    print(json.dumps(result, separators=(",", ":"), ensure_ascii=False))
     return 0 if result.get("ok", args.schema) else 1
