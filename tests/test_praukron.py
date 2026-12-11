@@ -1984,7 +1984,7 @@ class TestViews(FixtureCase):
         compiler.write(self.root, self.project)
         written = sorted(p.name for p in (self.root / layout.COMPILED_DIR).iterdir())
         self.assertEqual(
-            written, ["README.md", "STATE.md", "TASK_GRAPH.md", "project.json"]
+            written, ["README.md", "STATE.md", "TASK_GRAPH.md", "chronicle.db", "project.json"]
         )
 
     def test_views_declare_themselves_generated(self) -> None:

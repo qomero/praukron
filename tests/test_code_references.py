@@ -13,7 +13,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from praukron import compile as compiler, layout, validate  # noqa: E402
+from praukron import chronicle_index, compile as compiler, layout, validate  # noqa: E402
 from praukron.model import REFERENCE_RELATIONS, REFERENCE_SCOPES  # noqa: E402
 from praukron.parse import ParseError  # noqa: E402
 from test_praukron import FixtureCase, build_fixture  # noqa: E402
@@ -242,8 +242,11 @@ class TestLegacyAnchors(unittest.TestCase):
                          self.golden["index"])
         data = json.loads((self.root / layout.COMPILED_DIR / "project.json").read_text(encoding="utf-8"))
         self.assertEqual(data["tasks"], self.golden["tasks"])
+        # The references and the search index are in the chronicle index, not project.json.
+        indexed = {"references": chronicle_index.references(self.root),
+                   "searchIndex": chronicle_index.search_index(self.root)}
         for key, value in self.golden["fields"].items():
-            self.assertEqual(data[key], value, key)
+            self.assertEqual(indexed[key] if key in compiler.INDEXED else data[key], value, key)
 
     def test_each_anchor_is_also_a_planned_manual_reference(self) -> None:
         data = compiler.as_json(compiler.load(self.root))

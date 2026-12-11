@@ -1,0 +1,366 @@
+{
+ "writes": [
+  {
+   "name": "task add",
+   "code": 0,
+   "output": "{\"ok\":true,\"operation\":\"task.add\",\"recordId\":\"T-PAR-01\",\"source\":\"TASKS.md#T-PAR-01\",\"revision\":\"841fd43f962ec548\",\"validation\":\"passed\",\"written\":true,\"refreshed\":true}\n",
+   "chronicle": {
+    "ACCEPTANCE.md": "9a7d61407ab751ac99894e51ecd2a53409927c9136ecfed717bd9e51fa44b021",
+    "ADR/ADR-001.md": "c713fc05f031818998d0bc50aa703b5fc142fdd0a6f02e60dce1a1b38842f993",
+    "ASSUMPTIONS.md": "a09888bbb816eb24217394fb64d085d85f01d9410e12fde0fbd91a984a3ddcd9",
+    "HANDOFF.md": "b78c7428c6033d0105cde94c21d5ce879a6e2632b349d4e3648b5aea38c685da",
+    "INDEX.md": "e640436044cc75783fe70f317e0c0cf86dc6b491efa590d48bb399c51508adc2",
+    "INTENT.md": "e84a381e64e8c738434e39a5d4de25e967e1cc7ad06a58328baa529c4d1054da",
+    "JOURNAL.md": "330e11104f9f6d2a4936920ee88677ce21bd84bd50a0648eb6605787bf299a14",
+    "MODULES.md": "d7b8a6bd1e48f2120f6c06345e3cff0c663bf2f152927195eeba97af1743d5c2",
+    "PHASES.md": "3dab1aab3add6012e89cc94f1dd8b66d39fc8631770f130aad331e9aa6d1b2c0",
+    "RESPONSES.md": "e707d7b54f20acbf5d48126044bc2b08b82cb73023e9c3cd94c5a0416b334863",
+    "TASKS.md": "79180ab77faac355157cce9f9b271adfa7ef8cd2e5686d7dfab03ea8a529530c",
+    "TECH_DEBT.md": "526ee2f7a94f73c37cfa9eac674460a9f20c4fe5da9c17fa4ba01b432ad32617",
+    "THESIS.md": "37178ec103921fa02f7f96987ab70ce6ee0d31e001de54d30cb4bda7cdcdbee0",
+    "TRACE.md": "3c1f5bd78acd4ab55f6d1627576e8e4c2d1659fe2e8ad8e7fba6d6ee898804bd"
+   }
+  },
+  {
+   "name": "second task add",
+   "code": 0,
+   "output": "{\"ok\":true,\"operation\":\"task.add\",\"recordId\":\"T-PAR-02\",\"source\":\"TASKS.md#T-PAR-02\",\"revision\":\"f2e31ad12e5fc15a\",\"validation\":\"passed\",\"written\":true,\"refreshed\":true}\n",
+   "chronicle": {
+    "ACCEPTANCE.md": "a868d7aab1f8c4c527739d660b637551424e478f017bf51fe9e20048fe116a14",
+    "ADR/ADR-001.md": "c713fc05f031818998d0bc50aa703b5fc142fdd0a6f02e60dce1a1b38842f993",
+    "ASSUMPTIONS.md": "a09888bbb816eb24217394fb64d085d85f01d9410e12fde0fbd91a984a3ddcd9",
+    "HANDOFF.md": "b78c7428c6033d0105cde94c21d5ce879a6e2632b349d4e3648b5aea38c685da",
+    "INDEX.md": "db94ce0111a616a5a342ed04e60bd8334cc911489517eb6cf343460b502f52f7",
+    "INTENT.md": "e84a381e64e8c738434e39a5d4de25e967e1cc7ad06a58328baa529c4d1054da",
+    "JOURNAL.md": "330e11104f9f6d2a4936920ee88677ce21bd84bd50a0648eb6605787bf299a14",
+    "MODULES.md": "d7b8a6bd1e48f2120f6c06345e3cff0c663bf2f152927195eeba97af1743d5c2",
+    "PHASES.md": "3dab1aab3add6012e89cc94f1dd8b66d39fc8631770f130aad331e9aa6d1b2c0",
+    "RESPONSES.md": "e707d7b54f20acbf5d48126044bc2b08b82cb73023e9c3cd94c5a0416b334863",
+    "TASKS.md": "2ea5f6b0b31ead3d83492c28febddcddf50fb3cca5c57a36029661ffb9269a89",
+    "TECH_DEBT.md": "526ee2f7a94f73c37cfa9eac674460a9f20c4fe5da9c17fa4ba01b432ad32617",
+    "THESIS.md": "37178ec103921fa02f7f96987ab70ce6ee0d31e001de54d30cb4bda7cdcdbee0",
+    "TRACE.md": "3c1f5bd78acd4ab55f6d1627576e8e4c2d1659fe2e8ad8e7fba6d6ee898804bd"
+   }
+  },
+  {
+   "name": "refused task add",
+   "code": 1,
+   "output": "{\"ok\":false,\"operation\":\"task.add\",\"error\":{\"code\":\"invalid-contract\",\"message\":\"give exactly one of contract and ac; give contract (a new definition) or ac (an existing contract id), not both and not neither\",\"field\":\"contract\",\"example\":{\"id\":\"T-NEW\",\"title\":\"New work\",\"module\":\"M-FOUNDATION\",\"domain\":\"execution\",\"dependencies\":[],\"contract\":{\"id\":\"AC-T-NEW\",\"title\":\"New work\",\"criteria\":[{\"text\":\"Given a request, When it runs, Then it succeeds.\",\"class\":\"TEST\"}]}}},\"written\":false}\n",
+   "chronicle": {
+    "ACCEPTANCE.md": "a868d7aab1f8c4c527739d660b637551424e478f017bf51fe9e20048fe116a14",
+    "ADR/ADR-001.md": "c713fc05f031818998d0bc50aa703b5fc142fdd0a6f02e60dce1a1b38842f993",
+    "ASSUMPTIONS.md": "a09888bbb816eb24217394fb64d085d85f01d9410e12fde0fbd91a984a3ddcd9",
+    "HANDOFF.md": "b78c7428c6033d0105cde94c21d5ce879a6e2632b349d4e3648b5aea38c685da",
+    "INDEX.md": "db94ce0111a616a5a342ed04e60bd8334cc911489517eb6cf343460b502f52f7",
+    "INTENT.md": "e84a381e64e8c738434e39a5d4de25e967e1cc7ad06a58328baa529c4d1054da",
+    "JOURNAL.md": "330e11104f9f6d2a4936920ee88677ce21bd84bd50a0648eb6605787bf299a14",
+    "MODULES.md": "d7b8a6bd1e48f2120f6c06345e3cff0c663bf2f152927195eeba97af1743d5c2",
+    "PHASES.md": "3dab1aab3add6012e89cc94f1dd8b66d39fc8631770f130aad331e9aa6d1b2c0",
+    "RESPONSES.md": "e707d7b54f20acbf5d48126044bc2b08b82cb73023e9c3cd94c5a0416b334863",
+    "TASKS.md": "2ea5f6b0b31ead3d83492c28febddcddf50fb3cca5c57a36029661ffb9269a89",
+    "TECH_DEBT.md": "526ee2f7a94f73c37cfa9eac674460a9f20c4fe5da9c17fa4ba01b432ad32617",
+    "THESIS.md": "37178ec103921fa02f7f96987ab70ce6ee0d31e001de54d30cb4bda7cdcdbee0",
+    "TRACE.md": "3c1f5bd78acd4ab55f6d1627576e8e4c2d1659fe2e8ad8e7fba6d6ee898804bd"
+   }
+  },
+  {
+   "name": "claim",
+   "code": 0,
+   "output": "{\"ok\":true,\"operation\":\"task.update\",\"recordId\":\"T-PAR-01\",\"source\":\"TASKS.md#T-PAR-01\",\"revision\":\"815c23496bfd2380\",\"validation\":\"passed\",\"written\":true,\"refreshed\":true,\"capture\":{\"status\":\"skipped\",\"reason\":\"not a Git repository\"}}\n",
+   "chronicle": {
+    "ACCEPTANCE.md": "a868d7aab1f8c4c527739d660b637551424e478f017bf51fe9e20048fe116a14",
+    "ADR/ADR-001.md": "c713fc05f031818998d0bc50aa703b5fc142fdd0a6f02e60dce1a1b38842f993",
+    "ASSUMPTIONS.md": "a09888bbb816eb24217394fb64d085d85f01d9410e12fde0fbd91a984a3ddcd9",
+    "HANDOFF.md": "b78c7428c6033d0105cde94c21d5ce879a6e2632b349d4e3648b5aea38c685da",
+    "INDEX.md": "704215f912bfcc9595fa22ea4e72dac7e2e805a85b703c190fd40d12d39275b8",
+    "INTENT.md": "e84a381e64e8c738434e39a5d4de25e967e1cc7ad06a58328baa529c4d1054da",
+    "JOURNAL.md": "330e11104f9f6d2a4936920ee88677ce21bd84bd50a0648eb6605787bf299a14",
+    "MODULES.md": "d7b8a6bd1e48f2120f6c06345e3cff0c663bf2f152927195eeba97af1743d5c2",
+    "PHASES.md": "3dab1aab3add6012e89cc94f1dd8b66d39fc8631770f130aad331e9aa6d1b2c0",
+    "RESPONSES.md": "e707d7b54f20acbf5d48126044bc2b08b82cb73023e9c3cd94c5a0416b334863",
+    "TASKS.md": "8bb2e8fa22a5597e8b6119b745f91a99c2e7cc8df552af633cbd5693779fbb0a",
+    "TECH_DEBT.md": "526ee2f7a94f73c37cfa9eac674460a9f20c4fe5da9c17fa4ba01b432ad32617",
+    "THESIS.md": "37178ec103921fa02f7f96987ab70ce6ee0d31e001de54d30cb4bda7cdcdbee0",
+    "TRACE.md": "3c1f5bd78acd4ab55f6d1627576e8e4c2d1659fe2e8ad8e7fba6d6ee898804bd"
+   }
+  },
+  {
+   "name": "criterion set",
+   "code": 0,
+   "output": "{\"ok\":true,\"operation\":\"criterion.set\",\"recordId\":\"AC-T-PAR-01-01\",\"source\":\"ACCEPTANCE.md#AC-T-PAR-01\",\"revision\":\"2cbff05c569c2238\",\"validation\":\"passed\",\"written\":true,\"refreshed\":true}\n",
+   "chronicle": {
+    "ACCEPTANCE.md": "8029360d5dda62ca2ee1d5a2afd2b340e05670ead3b6bda2e11972ce72f3c253",
+    "ADR/ADR-001.md": "c713fc05f031818998d0bc50aa703b5fc142fdd0a6f02e60dce1a1b38842f993",
+    "ASSUMPTIONS.md": "a09888bbb816eb24217394fb64d085d85f01d9410e12fde0fbd91a984a3ddcd9",
+    "HANDOFF.md": "b78c7428c6033d0105cde94c21d5ce879a6e2632b349d4e3648b5aea38c685da",
+    "INDEX.md": "704215f912bfcc9595fa22ea4e72dac7e2e805a85b703c190fd40d12d39275b8",
+    "INTENT.md": "e84a381e64e8c738434e39a5d4de25e967e1cc7ad06a58328baa529c4d1054da",
+    "JOURNAL.md": "330e11104f9f6d2a4936920ee88677ce21bd84bd50a0648eb6605787bf299a14",
+    "MODULES.md": "d7b8a6bd1e48f2120f6c06345e3cff0c663bf2f152927195eeba97af1743d5c2",
+    "PHASES.md": "3dab1aab3add6012e89cc94f1dd8b66d39fc8631770f130aad331e9aa6d1b2c0",
+    "RESPONSES.md": "e707d7b54f20acbf5d48126044bc2b08b82cb73023e9c3cd94c5a0416b334863",
+    "TASKS.md": "8bb2e8fa22a5597e8b6119b745f91a99c2e7cc8df552af633cbd5693779fbb0a",
+    "TECH_DEBT.md": "526ee2f7a94f73c37cfa9eac674460a9f20c4fe5da9c17fa4ba01b432ad32617",
+    "THESIS.md": "37178ec103921fa02f7f96987ab70ce6ee0d31e001de54d30cb4bda7cdcdbee0",
+    "TRACE.md": "3c1f5bd78acd4ab55f6d1627576e8e4c2d1659fe2e8ad8e7fba6d6ee898804bd"
+   }
+  },
+  {
+   "name": "stale criterion set",
+   "code": 1,
+   "output": "{\"ok\":false,\"operation\":\"criterion.set\",\"error\":{\"code\":\"stale-revision\",\"message\":\"criterion changed; retry with currentRevision (currentCriterion is the current line)\",\"field\":\"expectRevision\",\"currentCriterion\":\"- `AC-T-PAR-01-02` \\u2014 Given a question, When it is asked, Then the answer matches. `TEST` \\u00b7 `NOT_RUN`\",\"currentRevision\":\"2cbff05c569c2238\"},\"written\":false}\n",
+   "chronicle": {
+    "ACCEPTANCE.md": "8029360d5dda62ca2ee1d5a2afd2b340e05670ead3b6bda2e11972ce72f3c253",
+    "ADR/ADR-001.md": "c713fc05f031818998d0bc50aa703b5fc142fdd0a6f02e60dce1a1b38842f993",
+    "ASSUMPTIONS.md": "a09888bbb816eb24217394fb64d085d85f01d9410e12fde0fbd91a984a3ddcd9",
+    "HANDOFF.md": "b78c7428c6033d0105cde94c21d5ce879a6e2632b349d4e3648b5aea38c685da",
+    "INDEX.md": "704215f912bfcc9595fa22ea4e72dac7e2e805a85b703c190fd40d12d39275b8",
+    "INTENT.md": "e84a381e64e8c738434e39a5d4de25e967e1cc7ad06a58328baa529c4d1054da",
+    "JOURNAL.md": "330e11104f9f6d2a4936920ee88677ce21bd84bd50a0648eb6605787bf299a14",
+    "MODULES.md": "d7b8a6bd1e48f2120f6c06345e3cff0c663bf2f152927195eeba97af1743d5c2",
+    "PHASES.md": "3dab1aab3add6012e89cc94f1dd8b66d39fc8631770f130aad331e9aa6d1b2c0",
+    "RESPONSES.md": "e707d7b54f20acbf5d48126044bc2b08b82cb73023e9c3cd94c5a0416b334863",
+    "TASKS.md": "8bb2e8fa22a5597e8b6119b745f91a99c2e7cc8df552af633cbd5693779fbb0a",
+    "TECH_DEBT.md": "526ee2f7a94f73c37cfa9eac674460a9f20c4fe5da9c17fa4ba01b432ad32617",
+    "THESIS.md": "37178ec103921fa02f7f96987ab70ce6ee0d31e001de54d30cb4bda7cdcdbee0",
+    "TRACE.md": "3c1f5bd78acd4ab55f6d1627576e8e4c2d1659fe2e8ad8e7fba6d6ee898804bd"
+   }
+  },
+  {
+   "name": "acr add",
+   "code": 0,
+   "output": "{\"ok\":true,\"operation\":\"acr.add\",\"recordId\":\"ACR-001\",\"source\":\"ACCEPTANCE.md#ACR-001\",\"revision\":\"e850e53ac733f930\",\"validation\":\"passed\",\"written\":true,\"refreshed\":true}\n",
+   "chronicle": {
+    "ACCEPTANCE.md": "b3ae71393fab90c4fc269783eaa7c89c2df0123e82ba1984ba0aa861b6625795",
+    "ADR/ADR-001.md": "c713fc05f031818998d0bc50aa703b5fc142fdd0a6f02e60dce1a1b38842f993",
+    "ASSUMPTIONS.md": "a09888bbb816eb24217394fb64d085d85f01d9410e12fde0fbd91a984a3ddcd9",
+    "HANDOFF.md": "b78c7428c6033d0105cde94c21d5ce879a6e2632b349d4e3648b5aea38c685da",
+    "INDEX.md": "704215f912bfcc9595fa22ea4e72dac7e2e805a85b703c190fd40d12d39275b8",
+    "INTENT.md": "e84a381e64e8c738434e39a5d4de25e967e1cc7ad06a58328baa529c4d1054da",
+    "JOURNAL.md": "330e11104f9f6d2a4936920ee88677ce21bd84bd50a0648eb6605787bf299a14",
+    "MODULES.md": "d7b8a6bd1e48f2120f6c06345e3cff0c663bf2f152927195eeba97af1743d5c2",
+    "PHASES.md": "3dab1aab3add6012e89cc94f1dd8b66d39fc8631770f130aad331e9aa6d1b2c0",
+    "RESPONSES.md": "e707d7b54f20acbf5d48126044bc2b08b82cb73023e9c3cd94c5a0416b334863",
+    "TASKS.md": "8bb2e8fa22a5597e8b6119b745f91a99c2e7cc8df552af633cbd5693779fbb0a",
+    "TECH_DEBT.md": "526ee2f7a94f73c37cfa9eac674460a9f20c4fe5da9c17fa4ba01b432ad32617",
+    "THESIS.md": "37178ec103921fa02f7f96987ab70ce6ee0d31e001de54d30cb4bda7cdcdbee0",
+    "TRACE.md": "3c1f5bd78acd4ab55f6d1627576e8e4c2d1659fe2e8ad8e7fba6d6ee898804bd"
+   }
+  },
+  {
+   "name": "module update",
+   "code": 0,
+   "output": "{\"ok\":true,\"operation\":\"module.update\",\"recordId\":\"M-P3\",\"source\":\"MODULES.md#M-P3\",\"revision\":\"e19f07602e0a5e33\",\"validation\":\"passed\",\"written\":true,\"refreshed\":true}\n",
+   "chronicle": {
+    "ACCEPTANCE.md": "b3ae71393fab90c4fc269783eaa7c89c2df0123e82ba1984ba0aa861b6625795",
+    "ADR/ADR-001.md": "c713fc05f031818998d0bc50aa703b5fc142fdd0a6f02e60dce1a1b38842f993",
+    "ASSUMPTIONS.md": "a09888bbb816eb24217394fb64d085d85f01d9410e12fde0fbd91a984a3ddcd9",
+    "HANDOFF.md": "b78c7428c6033d0105cde94c21d5ce879a6e2632b349d4e3648b5aea38c685da",
+    "INDEX.md": "704215f912bfcc9595fa22ea4e72dac7e2e805a85b703c190fd40d12d39275b8",
+    "INTENT.md": "e84a381e64e8c738434e39a5d4de25e967e1cc7ad06a58328baa529c4d1054da",
+    "JOURNAL.md": "330e11104f9f6d2a4936920ee88677ce21bd84bd50a0648eb6605787bf299a14",
+    "MODULES.md": "72ece116e4ab8c4eac5704cc811da79e0309b8c7f7c13813e72014137d4f9f93",
+    "PHASES.md": "3dab1aab3add6012e89cc94f1dd8b66d39fc8631770f130aad331e9aa6d1b2c0",
+    "RESPONSES.md": "e707d7b54f20acbf5d48126044bc2b08b82cb73023e9c3cd94c5a0416b334863",
+    "TASKS.md": "8bb2e8fa22a5597e8b6119b745f91a99c2e7cc8df552af633cbd5693779fbb0a",
+    "TECH_DEBT.md": "526ee2f7a94f73c37cfa9eac674460a9f20c4fe5da9c17fa4ba01b432ad32617",
+    "THESIS.md": "37178ec103921fa02f7f96987ab70ce6ee0d31e001de54d30cb4bda7cdcdbee0",
+    "TRACE.md": "3c1f5bd78acd4ab55f6d1627576e8e4c2d1659fe2e8ad8e7fba6d6ee898804bd"
+   }
+  },
+  {
+   "name": "journal append",
+   "code": 0,
+   "output": "{\"ok\":true,\"operation\":\"journal.append\",\"recordId\":\"2026-10-31 \\u2014 Parity run\",\"source\":\"JOURNAL.md#2026-10-31 \\u2014 Parity run\",\"revision\":\"33d228e1e8236dc0\",\"validation\":\"passed\",\"written\":true,\"refreshed\":true}\n",
+   "chronicle": {
+    "ACCEPTANCE.md": "b3ae71393fab90c4fc269783eaa7c89c2df0123e82ba1984ba0aa861b6625795",
+    "ADR/ADR-001.md": "c713fc05f031818998d0bc50aa703b5fc142fdd0a6f02e60dce1a1b38842f993",
+    "ASSUMPTIONS.md": "a09888bbb816eb24217394fb64d085d85f01d9410e12fde0fbd91a984a3ddcd9",
+    "HANDOFF.md": "b78c7428c6033d0105cde94c21d5ce879a6e2632b349d4e3648b5aea38c685da",
+    "INDEX.md": "f3bc1f08b795681471aab7cfbef54cd4b897d1e41539374d877477978d8afec0",
+    "INTENT.md": "e84a381e64e8c738434e39a5d4de25e967e1cc7ad06a58328baa529c4d1054da",
+    "JOURNAL.md": "896c8bb44aa1f99d6feee433467942cf26cd287f664bc2eaf238109459c45192",
+    "MODULES.md": "72ece116e4ab8c4eac5704cc811da79e0309b8c7f7c13813e72014137d4f9f93",
+    "PHASES.md": "3dab1aab3add6012e89cc94f1dd8b66d39fc8631770f130aad331e9aa6d1b2c0",
+    "RESPONSES.md": "e707d7b54f20acbf5d48126044bc2b08b82cb73023e9c3cd94c5a0416b334863",
+    "TASKS.md": "8bb2e8fa22a5597e8b6119b745f91a99c2e7cc8df552af633cbd5693779fbb0a",
+    "TECH_DEBT.md": "526ee2f7a94f73c37cfa9eac674460a9f20c4fe5da9c17fa4ba01b432ad32617",
+    "THESIS.md": "37178ec103921fa02f7f96987ab70ce6ee0d31e001de54d30cb4bda7cdcdbee0",
+    "TRACE.md": "3c1f5bd78acd4ab55f6d1627576e8e4c2d1659fe2e8ad8e7fba6d6ee898804bd"
+   }
+  },
+  {
+   "name": "handoff set",
+   "code": 0,
+   "output": "{\"ok\":true,\"operation\":\"handoff.set\",\"recordId\":\"CHECKPOINT 2026-10-31 12:00: Parity\",\"source\":\"HANDOFF.md#CHECKPOINT 2026-10-31 12:00: Parity\",\"revision\":\"8473e5c3a34850da\",\"validation\":\"passed\",\"written\":true,\"refreshed\":true,\"moved\":0,\"archive\":null}\n",
+   "chronicle": {
+    "ACCEPTANCE.md": "b3ae71393fab90c4fc269783eaa7c89c2df0123e82ba1984ba0aa861b6625795",
+    "ADR/ADR-001.md": "c713fc05f031818998d0bc50aa703b5fc142fdd0a6f02e60dce1a1b38842f993",
+    "ASSUMPTIONS.md": "a09888bbb816eb24217394fb64d085d85f01d9410e12fde0fbd91a984a3ddcd9",
+    "HANDOFF.md": "46ff19f786afebc54ade46cca664790244db9e9481955119dd508fcabc29ac31",
+    "INDEX.md": "eac433b08d75ce9e07fa9eac0fded89dfd4da6b837ab98e18d13fb6248a819e2",
+    "INTENT.md": "e84a381e64e8c738434e39a5d4de25e967e1cc7ad06a58328baa529c4d1054da",
+    "JOURNAL.md": "896c8bb44aa1f99d6feee433467942cf26cd287f664bc2eaf238109459c45192",
+    "MODULES.md": "72ece116e4ab8c4eac5704cc811da79e0309b8c7f7c13813e72014137d4f9f93",
+    "PHASES.md": "3dab1aab3add6012e89cc94f1dd8b66d39fc8631770f130aad331e9aa6d1b2c0",
+    "RESPONSES.md": "e707d7b54f20acbf5d48126044bc2b08b82cb73023e9c3cd94c5a0416b334863",
+    "TASKS.md": "8bb2e8fa22a5597e8b6119b745f91a99c2e7cc8df552af633cbd5693779fbb0a",
+    "TECH_DEBT.md": "526ee2f7a94f73c37cfa9eac674460a9f20c4fe5da9c17fa4ba01b432ad32617",
+    "THESIS.md": "37178ec103921fa02f7f96987ab70ce6ee0d31e001de54d30cb4bda7cdcdbee0",
+    "TRACE.md": "3c1f5bd78acd4ab55f6d1627576e8e4c2d1659fe2e8ad8e7fba6d6ee898804bd"
+   }
+  },
+  {
+   "name": "batch",
+   "code": 0,
+   "output": "{\"ok\":true,\"operation\":\"batch.apply\",\"results\":[{\"index\":0,\"op\":\"criterion set\",\"recordId\":\"AC-T-PAR-02-01\",\"source\":\"ACCEPTANCE.md#AC-T-PAR-02\",\"revision\":\"f910592efe6b2191\"},{\"index\":1,\"op\":\"task update\",\"recordId\":\"T-PAR-02\",\"source\":\"TASKS.md#T-PAR-02\",\"revision\":\"3800c08070259fe8\",\"capture\":{\"status\":\"skipped\",\"reason\":\"not a Git repository\"}},{\"index\":2,\"op\":\"journal append\",\"recordId\":\"2026-10-31 \\u2014 Parity batch\",\"source\":\"JOURNAL.md#2026-10-31 \\u2014 Parity batch\",\"revision\":\"9908063f0af81bf1\"}],\"revisions\":{\"ACCEPTANCE.md#AC-T-PAR-02\":\"f910592efe6b2191\",\"JOURNAL.md#2026-10-31 \\u2014 Parity batch\":\"9908063f0af81bf1\",\"TASKS.md#T-PAR-02\":\"3800c08070259fe8\"},\"validation\":\"passed\",\"written\":true,\"refreshed\":true}\n",
+   "chronicle": {
+    "ACCEPTANCE.md": "b764fccd32a541d508a5f246c73cf03c7f17287ff11c6432cc0e585eec4e8d8f",
+    "ADR/ADR-001.md": "c713fc05f031818998d0bc50aa703b5fc142fdd0a6f02e60dce1a1b38842f993",
+    "ASSUMPTIONS.md": "a09888bbb816eb24217394fb64d085d85f01d9410e12fde0fbd91a984a3ddcd9",
+    "HANDOFF.md": "46ff19f786afebc54ade46cca664790244db9e9481955119dd508fcabc29ac31",
+    "INDEX.md": "9400a4e2fc6716c9093be70cea3d80a1e1e2ca957484bd912390773f9e6982b6",
+    "INTENT.md": "e84a381e64e8c738434e39a5d4de25e967e1cc7ad06a58328baa529c4d1054da",
+    "JOURNAL.md": "4bda170e278172e2c9cf16d8a3728d53c294d04121b3e99ded3b35df00fbf136",
+    "MODULES.md": "72ece116e4ab8c4eac5704cc811da79e0309b8c7f7c13813e72014137d4f9f93",
+    "PHASES.md": "3dab1aab3add6012e89cc94f1dd8b66d39fc8631770f130aad331e9aa6d1b2c0",
+    "RESPONSES.md": "e707d7b54f20acbf5d48126044bc2b08b82cb73023e9c3cd94c5a0416b334863",
+    "TASKS.md": "3d900855e13551441f4f54851f493aea7d8fa237fab681a3a9f617ed4560caca",
+    "TECH_DEBT.md": "526ee2f7a94f73c37cfa9eac674460a9f20c4fe5da9c17fa4ba01b432ad32617",
+    "THESIS.md": "37178ec103921fa02f7f96987ab70ce6ee0d31e001de54d30cb4bda7cdcdbee0",
+    "TRACE.md": "3c1f5bd78acd4ab55f6d1627576e8e4c2d1659fe2e8ad8e7fba6d6ee898804bd"
+   }
+  }
+ ],
+ "questions": [
+  {
+   "argv": [
+    "context"
+   ],
+   "code": 0,
+   "output": "{\"packetFor\":null,\"project\":\"parity\",\"thesis\":{\"statement\":\"M\\u1ed9t t\\u00f2a nh\\u00e0 \\u0111\\u1ec3 \\u1edf.\",\"reference\":\"docs/THESIS.md\",\"source\":{\"file\":\"THESIS.md\",\"anchor\":\"Product thesis\"},\"language\":null},\"phase\":{\"id\":\"P3\",\"status\":\"ACTIVE\",\"progress\":\"0 / 6\",\"authority\":\"PHASES.md#P3\"},\"inFlight\":[{\"id\":\"T-PAR-01\",\"title\":\"Parity of writes\",\"status\":\"WIP\",\"authority\":\"TASKS.md#T-PAR-01\"},{\"id\":\"T-PAR-02\",\"title\":\"Parity of questions\",\"status\":\"WIP\",\"authority\":\"TASKS.md#T-PAR-02\"}],\"operationsInFlight\":[],\"ready\":[{\"id\":\"T-P1-04\",\"title\":\"Vi\\u1ec7c 4 c\\u1ee7a giai \\u0111o\\u1ea1n 1\",\"status\":\"TODO\",\"authority\":\"TASKS.md#T-P1-04\"},{\"id\":\"T-P2-04\",\"title\":\"Vi\\u1ec7c 4 c\\u1ee7a giai \\u0111o\\u1ea1n 2\",\"status\":\"TODO\",\"authority\":\"TASKS.md#T-P2-04\"},{\"id\":\"T-P3-01\",\"title\":\"Vi\\u1ec7c 1 c\\u1ee7a giai \\u0111o\\u1ea1n 3\",\"status\":\"TODO\",\"authority\":\"TASKS.md#T-P3-01\"},{\"id\":\"T-P3-02\",\"title\":\"Vi\\u1ec7c 2 c\\u1ee7a giai \\u0111o\\u1ea1n 3\",\"status\":\"TODO\",\"authority\":\"TASKS.md#T-P3-02\"},{\"id\":\"T-P3-03\",\"title\":\"Vi\\u1ec7c 3 c\\u1ee7a giai \\u0111o\\u1ea1n 3\",\"status\":\"TODO\",\"authority\":\"TASKS.md#T-P3-03\"},{\"id\":\"T-P3-04\",\"title\":\"Vi\\u1ec7c 4 c\\u1ee7a giai \\u0111o\\u1ea1n 3\",\"status\":\"TODO\",\"authority\":\"TASKS.md#T-P3-04\"}],\"blocked\":{\"count\":1,\"first\":[{\"id\":\"T-PAR-01\",\"title\":\"Parity of writes\",\"status\":\"WIP\",\"authority\":\"TASKS.md#T-PAR-01\"}],\"more\":null},\"criticalPath\":[\"T-P3-01\",\"T-PAR-01\"],\"mainBlocker\":{\"kind\":\"TASK\",\"id\":\"T-P3-01\",\"title\":\"Vi\\u1ec7c 1 c\\u1ee7a giai \\u0111o\\u1ea1n 3\",\"domain\":\"execution\",\"status\":\"TODO\",\"blocking\":\"T-PAR-01\",\"blockingTitle\":\"Parity of writes\",\"reason\":\"critical path\",\"detail\":\"T-PAR-01 waits on T-P3-01\",\"actor\":\"agent\",\"unblock\":\"finish T-P3-01\"},\"nextGate\":{\"phase\":\"P3\",\"exitAuthority\":\"T-P3-01\",\"exitAuthorityStatus\":\"TODO\",\"unmetCriteria\":[\"AC-T-P3-01-01\"],\"unfinishedExecution\":[\"T-P3-01\",\"T-P3-02\",\"T-P3-03\",\"T-P3-04\",\"T-PAR-01\",\"T-PAR-02\"],\"gates\":[],\"externalBlockers\":[],\"ready\":false},\"authority\":{\"root\":\".praukron/chronicle/\",\"read\":[\"INDEX.md\",\"INTENT.md\",\"HANDOFF.md\"]}}\n"
+  },
+  {
+   "argv": [
+    "context",
+    "T-P3-01"
+   ],
+   "code": 0,
+   "output": "{\"role\":\"builder\",\"packetFor\":\"T-P3-01\",\"lineage\":{\"thesisRef\":\"THESIS.md\",\"phase\":\"P3\",\"module\":{\"id\":\"M-P3\",\"name\":\"M\\u00f4-\\u0111un 3\",\"outcome\":\"M\\u00f4-\\u0111un 3 ch\\u1ea1y.\",\"notes\":\"Parity work lives here.\"}},\"intent\":null,\"phase\":{\"id\":\"P3\",\"outcome\":\"K\\u1ebft qu\\u1ea3 3.\",\"status\":\"ACTIVE\"},\"task\":{\"id\":\"T-P3-01\",\"revision\":\"1475b0d3fbe11afa\",\"closability\":{\"canClose\":false,\"reasons\":[{\"code\":\"unresolved-acceptance\",\"criteria\":[\"AC-T-P3-01-01\"]},{\"code\":\"evidence-required\"}]},\"title\":\"Vi\\u1ec7c 1 c\\u1ee7a giai \\u0111o\\u1ea1n 3\",\"module\":\"M-P3\",\"domain\":\"execution\",\"domainSource\":\"phase\",\"implementation\":{\"files\":[],\"symbols\":[]},\"status\":\"TODO\",\"validation\":\"UNTESTED\",\"dependencies\":[],\"unlocks\":[{\"id\":\"T-PAR-01\",\"status\":\"WIP\"}],\"closed\":false,\"claim\":{\"active\":false,\"holder\":\"someone\",\"claimed\":null}},\"authority\":{\"root\":\".praukron/chronicle/\",\"read\":[\"TASKS.md#T-P3-01\",\"ACCEPTANCE.md#AC-T-P3-01\",\"MODULES.md#M-P3\",\"PHASES.md#P3\",\"ADR/ADR-001.md\",\"HANDOFF.md\"]},\"problems\":[],\"blockers\":[],\"acceptance\":[{\"id\":\"AC-T-P3-01-01\",\"text\":\"Given a site, When it is built, Then it stands (gi\\u1eef v\\u1eefng).\",\"class\":\"TEST\",\"state\":\"NOT_RUN\",\"revision\":\"b3121c351cd48816\"}],\"invariants\":[{\"id\":\"AC-GLOBAL-CARE\",\"criteria\":[\"Given anything, When it ships, Then it is careful.\"]}],\"decisions\":[{\"id\":\"ADR-001\",\"title\":\"Do the simple thing\",\"origin\":\"CONTEMPORANEOUS\"}],\"evidence\":null,\"externalBlockers\":[],\"events\":{\"total\":0,\"failed\":0,\"unresolved\":0,\"unresolvedFailures\":[],\"recent\":[],\"more\":null},\"debt\":[],\"handoff\":null,\"policy\":{\"reserved\":[\"permission\",\"security\",\"external-disclosure\",\"legal\",\"source-of-truth\"],\"notify\":\"host\",\"decision\":null,\"default\":true},\"assumptions\":[],\"responses\":[],\"brief\":null,\"conventions\":[],\"references\":{\"total\":0,\"counts\":{\"planned\":0,\"observed\":0},\"first\":[],\"rest\":null}}\n"
+  },
+  {
+   "argv": [
+    "context",
+    "T-PAR-01"
+   ],
+   "code": 0,
+   "output": "{\"role\":\"builder\",\"packetFor\":\"T-PAR-01\",\"lineage\":{\"thesisRef\":\"THESIS.md\",\"phase\":\"P3\",\"module\":{\"id\":\"M-P3\",\"name\":\"M\\u00f4-\\u0111un 3\",\"outcome\":\"M\\u00f4-\\u0111un 3 ch\\u1ea1y.\",\"notes\":\"Parity work lives here.\"}},\"intent\":null,\"phase\":{\"id\":\"P3\",\"outcome\":\"K\\u1ebft qu\\u1ea3 3.\",\"status\":\"ACTIVE\"},\"task\":{\"id\":\"T-PAR-01\",\"revision\":\"815c23496bfd2380\",\"closability\":{\"canClose\":false,\"reasons\":[{\"code\":\"unresolved-acceptance\",\"criteria\":[\"AC-T-PAR-01-02\"]},{\"code\":\"evidence-required\"}]},\"title\":\"Parity of writes\",\"module\":\"M-P3\",\"domain\":\"execution\",\"domainSource\":\"declared\",\"implementation\":{\"files\":[],\"symbols\":[]},\"status\":\"WIP\",\"validation\":\"UNTESTED\",\"dependencies\":[{\"id\":\"T-P3-01\",\"done\":false,\"status\":\"TODO\"}],\"unlocks\":[],\"closed\":false,\"claim\":{\"active\":true,\"holder\":\"agent\",\"claimed\":\"2026-10-31\"}},\"authority\":{\"root\":\".praukron/chronicle/\",\"read\":[\"TASKS.md#T-PAR-01\",\"ACCEPTANCE.md#AC-T-PAR-01\",\"MODULES.md#M-P3\",\"PHASES.md#P3\",\"HANDOFF.md\"]},\"problems\":[],\"blockers\":[{\"type\":\"DEPENDENCY_BLOCKER\",\"subject\":\"T-PAR-01\",\"blockers\":[\"T-P3-01\"],\"detail\":\"T-PAR-01 waits on T-P3-01\",\"domain\":\"execution\",\"variant\":null,\"actor\":\"agent\",\"unblock\":\"finish T-P3-01\",\"holders\":[]},{\"type\":\"ACCEPTANCE_BLOCKER\",\"subject\":\"T-PAR-01\",\"blockers\":[\"AC-T-PAR-01-02\"],\"detail\":\"T-PAR-01 cannot complete while 1 criteria are unmet\",\"domain\":\"execution\",\"variant\":null,\"actor\":\"agent\",\"unblock\":\"record passing evidence for AC-T-PAR-01-02\",\"holders\":[]}],\"acceptance\":[{\"id\":\"AC-T-PAR-01-01\",\"text\":\"Given a parity run, When it writes, Then the bytes match.\",\"class\":\"TEST\",\"state\":\"PASS\",\"revision\":\"2cbff05c569c2238\"},{\"id\":\"AC-T-PAR-01-02\",\"text\":\"Given a question, When it is asked, Then the answer matches.\",\"class\":\"TEST\",\"state\":\"NOT_RUN\",\"revision\":\"2cbff05c569c2238\"}],\"invariants\":[],\"decisions\":[],\"evidence\":null,\"externalBlockers\":[],\"events\":{\"total\":0,\"failed\":0,\"unresolved\":0,\"unresolvedFailures\":[],\"recent\":[],\"more\":null},\"debt\":[],\"handoff\":null,\"policy\":{\"reserved\":[\"permission\",\"security\",\"external-disclosure\",\"legal\",\"source-of-truth\"],\"notify\":\"host\",\"decision\":null,\"default\":true},\"assumptions\":[],\"responses\":[],\"brief\":null,\"conventions\":[],\"references\":{\"total\":0,\"counts\":{\"planned\":0,\"observed\":0},\"first\":[],\"rest\":null}}\n"
+  },
+  {
+   "argv": [
+    "context",
+    "T-OPS-03"
+   ],
+   "code": 0,
+   "output": "{\"role\":\"builder\",\"packetFor\":\"T-OPS-03\",\"lineage\":{\"thesisRef\":\"THESIS.md\",\"phase\":\"P-NONE\",\"module\":{\"id\":\"M-UPKEEP\",\"name\":\"Upkeep\",\"outcome\":\"The site stays usable.\"}},\"intent\":null,\"phase\":{\"id\":\"P-NONE\"},\"task\":{\"id\":\"T-OPS-03\",\"revision\":\"13bd90e39056eff7\",\"closability\":{\"canClose\":false,\"reasons\":[{\"code\":\"already-done\"}]},\"title\":\"Vi\\u1ec7c v\\u1eadn h\\u00e0nh 3\",\"module\":\"M-UPKEEP\",\"domain\":\"operations\",\"domainSource\":\"declared\",\"implementation\":{\"files\":[],\"symbols\":[]},\"status\":\"DONE\",\"validation\":\"SYNTHETIC\",\"dependencies\":[{\"id\":\"T-OPS-02\",\"done\":true,\"status\":\"DONE\"}],\"unlocks\":[],\"closed\":true,\"claim\":{\"active\":false,\"holder\":\"someone\",\"claimed\":null}},\"authority\":{\"root\":\".praukron/chronicle/\",\"read\":[\"TASKS.md#T-OPS-03\",\"ACCEPTANCE.md#AC-T-OPS-03\",\"MODULES.md#M-UPKEEP\",\"ADR/ADR-001.md\",\"HANDOFF.md\"]},\"problems\":[],\"blockers\":[],\"acceptance\":[{\"id\":\"AC-T-OPS-03-01\",\"text\":\"Given ops, When run, Then it works.\",\"class\":\"RUNTIME\",\"state\":\"PASS\",\"revision\":\"70faf6168a733edd\"}],\"invariants\":[],\"decisions\":[{\"id\":\"ADR-001\",\"title\":\"Do the simple thing\",\"origin\":\"CONTEMPORANEOUS\"}],\"evidence\":\"Ch\\u1ea1y \\u0111\\u01b0\\u1ee3c.\",\"externalBlockers\":[],\"events\":{\"total\":0,\"failed\":0,\"unresolved\":0,\"unresolvedFailures\":[],\"recent\":[],\"more\":null},\"debt\":[],\"handoff\":null,\"policy\":{\"reserved\":[\"permission\",\"security\",\"external-disclosure\",\"legal\",\"source-of-truth\"],\"notify\":\"host\",\"decision\":null,\"default\":true},\"assumptions\":[],\"responses\":[],\"brief\":null,\"conventions\":[],\"references\":{\"total\":0,\"counts\":{\"planned\":0,\"observed\":0},\"first\":[],\"rest\":null},\"note\":\"T-OPS-03 is already DONE. This packet is for review or audit, not for fresh implementation.\"}\n"
+  },
+  {
+   "argv": [
+    "retrieve",
+    "why is T-P3-02 blocked?"
+   ],
+   "code": 0,
+   "output": "# Context: why is T-P3-02 blocked?\n\nRouted by INDEX.md to: T-P3-02 (named)\n\n## TASK · T-P3-02 — TASKS.md#T-P3-02\n_named in the question_\nRevision: 131de03d7333cb74\n\n##### T-P3-02: Việc 2 của giai đoạn 3\n\n- Status: TODO\n- Module: M-P3\n- Validation: UNTESTED\n- Dependencies: none\n- Owner: someone\n- AC: AC-T-P3-02\n- Evidence: —\n- Governed by: ADR-001\n\n## ACCEPTANCE · AC-T-P3-02 — ACCEPTANCE.md#AC-T-P3-02\n_contract of T-P3-02_\nRevision: fcc1ccfaa7d5c6ae · criteria: AC-T-P3-02-01 (same revision)\n\n##### AC-T-P3-02 — Việc 2\n\n\nInherits: `AC-GLOBAL-CARE`\n\n- `AC-T-P3-02-01` — Given a site, When it is built, Then it stands (giữ vững). `TEST` · `NOT_RUN`\n  - Evidence: chưa chạy\n\n## DECISION · ADR-001 — ADR/ADR-001.md\n_governs T-P3-02_\n\n#### ADR-001: Do the simple thing\n- Date: 2026-01-01\n- Status: ACCEPTED\n- Supersedes: none\n- Affects: T-P1-01\n- Context: Complexity is expensive.\n- Decision: Prefer the simple thing.\n\n## REFERENCES · T-P3-02 — compiled from CODE.md and the task's anchors\n_0 references: 0 planned, 0 observed_\n\nNo file or symbol is referenced.\n\n---\nLoaded 3 sections, 561 of 10,762 bytes of the chronicle (5%). Nothing else was read into this context.\n"
+  },
+  {
+   "argv": [
+    "retrieve",
+    "T-PAR-01"
+   ],
+   "code": 0,
+   "output": "# Context: T-PAR-01\n\nRouted by INDEX.md to: T-PAR-01 (named)\n\n## TASK · T-PAR-01 — TASKS.md#T-PAR-01\n_named in the question_\nRevision: 815c23496bfd2380\n\n##### T-PAR-01: Parity of writes\n\n- Status: WIP\n- Module: M-P3\n- Domain: execution\n- Validation: UNTESTED\n- Dependencies: T-P3-01\n- Owner: agent\n- Claimed: 2026-10-31\n- AC: AC-T-PAR-01\n- Frozen: AC-T-PAR-01-01 7989474d, AC-T-PAR-01-02 59d91d82\n- Evidence: —\n- Governed by: none\n\n## ACCEPTANCE · AC-T-PAR-01 — ACCEPTANCE.md#AC-T-PAR-01\n_contract of T-PAR-01_\nRevision: 2cbff05c569c2238 · criteria: AC-T-PAR-01-01, AC-T-PAR-01-02 (same revision)\n\n##### AC-T-PAR-01 — Parity\n\n\n- `AC-T-PAR-01-01` — Given a parity run, When it writes, Then the bytes match. `TEST` · `PASS`\n  - Evidence: the parity test passes\n- `AC-T-PAR-01-02` — Given a question, When it is asked, Then the answer matches. `TEST` · `NOT_RUN`\n\n## TASK · T-P3-01 — TASKS.md#T-P3-01\n_T-PAR-01 waits on it_\nRevision: 1475b0d3fbe11afa\n\n##### T-P3-01: Việc 1 của giai đoạn 3\n\n- Status: TODO\n- Module: M-P3\n- Validation: UNTESTED\n- Dependencies: none\n- Owner: someone\n- AC: AC-T-P3-01\n- Evidence: —\n- Governed by: ADR-001\n\n## ACCEPTANCE · AC-T-P3-01 — ACCEPTANCE.md#AC-T-P3-01\n_contract of T-P3-01_\nRevision: b3121c351cd48816 · criteria: AC-T-P3-01-01 (same revision)\n\n##### AC-T-P3-01 — Việc 1\n\n\nInherits: `AC-GLOBAL-CARE`\n\n- `AC-T-P3-01-01` — Given a site, When it is built, Then it stands (giữ vững). `TEST` · `NOT_RUN`\n  - Evidence: chưa chạy\n\n## REFERENCES · T-PAR-01 — compiled from CODE.md and the task's anchors\n_0 references: 0 planned, 0 observed_\n\nNo file or symbol is referenced.\n\n---\nLoaded 4 sections, 927 of 10,762 bytes of the chronicle (9%). Nothing else was read into this context.\n"
+  },
+  {
+   "argv": [
+    "retrieve",
+    "ADR-001"
+   ],
+   "code": 0,
+   "output": "# Context: ADR-001\n\nRouted by INDEX.md to: ADR-001 (named)\n\n## DECISION · ADR-001 — ADR/ADR-001.md\n_named in the question_\n\n#### ADR-001: Do the simple thing\n- Date: 2026-01-01\n- Status: ACCEPTED\n- Supersedes: none\n- Affects: T-P1-01\n- Context: Complexity is expensive.\n- Decision: Prefer the simple thing.\n\n---\nLoaded 1 sections, 180 of 10,762 bytes of the chronicle (2%). Nothing else was read into this context.\n"
+  },
+  {
+   "argv": [
+    "retrieve",
+    "--json",
+    "what is the simple thing?"
+   ],
+   "code": 0,
+   "output": "{\n  \"query\": \"what is the simple thing?\",\n  \"routed\": [\n    {\n      \"entity\": \"ADR-001\",\n      \"why\": \"words\"\n    }\n  ],\n  \"items\": [\n    {\n      \"kind\": \"DECISION\",\n      \"id\": \"ADR-001\",\n      \"source\": \"ADR/ADR-001.md\",\n      \"reason\": \"matches the question in words\",\n      \"text\": \"# ADR-001: Do the simple thing\\n- Date: 2026-01-01\\n- Status: ACCEPTED\\n- Supersedes: none\\n- Affects: T-P1-01\\n- Context: Complexity is expensive.\\n- Decision: Prefer the simple thing.\\n\"\n    }\n  ],\n  \"omitted\": [],\n  \"loadedBytes\": 180,\n  \"chronicleBytes\": 10762,\n  \"budgetTokens\": 4000,\n  \"index\": \"\",\n  \"implementation\": null,\n  \"references\": [],\n  \"found\": {\n    \"terms\": [\n      \"simple\",\n      \"thing\"\n    ],\n    \"order\": [\n      \"exact\",\n      \"verified\",\n      \"revision\",\n      \"active\",\n      \"governance\",\n      \"historical\"\n    ],\n    \"total\": 16,\n    \"results\": [\n      {\n        \"kind\": \"decision\",\n        \"id\": \"ADR-001\",\n        \"title\": \"Do the simple thing\",\n        \"status\": \"ACCEPTED\",\n        \"authority\": \"ADR/ADR-001.md\",\n        \"rank\": \"governance\",\n        \"match\": \"words: simple, thing\"\n      },\n      {\n        \"kind\": \"task\",\n        \"id\": \"T-OPS-01\",\n        \"title\": \"Vi\\u1ec7c v\\u1eadn h\\u00e0nh 1\",\n        \"status\": \"DONE\",\n        \"authority\": \"TASKS.md#T-OPS-01\",\n        \"rank\": \"historical\",\n        \"match\": \"through ADR-001\"\n      },\n      {\n        \"kind\": \"task\",\n        \"id\": \"T-OPS-02\",\n        \"title\": \"Vi\\u1ec7c v\\u1eadn h\\u00e0nh 2\",\n        \"status\": \"DONE\",\n        \"authority\": \"TASKS.md#T-OPS-02\",\n        \"rank\": \"historical\",\n        \"match\": \"through ADR-001\"\n      },\n      {\n        \"kind\": \"task\",\n        \"id\": \"T-OPS-03\",\n        \"title\": \"Vi\\u1ec7c v\\u1eadn h\\u00e0nh 3\",\n        \"status\": \"DONE\",\n        \"authority\": \"TASKS.md#T-OPS-03\",\n        \"rank\": \"historical\",\n        \"match\": \"through ADR-001\"\n      },\n      {\n        \"kind\": \"task\",\n        \"id\": \"T-P1-01\",\n        \"title\": \"Vi\\u1ec7c 1 c\\u1ee7a giai \\u0111o\\u1ea1n 1\",\n        \"status\": \"DONE\",\n        \"authority\": \"TASKS.md#T-P1-01\",\n        \"rank\": \"historical\",\n        \"match\": \"through ADR-001\"\n      },\n      {\n        \"kind\": \"task\",\n        \"id\": \"T-P1-02\",\n        \"title\": \"Vi\\u1ec7c 2 c\\u1ee7a giai \\u0111o\\u1ea1n 1\",\n        \"status\": \"DONE\",\n        \"authority\": \"TASKS.md#T-P1-02\",\n        \"rank\": \"historical\",\n        \"match\": \"through ADR-001\"\n      },\n      {\n        \"kind\": \"task\",\n        \"id\": \"T-P1-03\",\n        \"title\": \"Vi\\u1ec7c 3 c\\u1ee7a giai \\u0111o\\u1ea1n 1\",\n        \"status\": \"DONE\",\n        \"authority\": \"TASKS.md#T-P1-03\",\n        \"rank\": \"historical\",\n        \"match\": \"through ADR-001\"\n      },\n      {\n        \"kind\": \"task\",\n        \"id\": \"T-P1-04\",\n        \"title\": \"Vi\\u1ec7c 4 c\\u1ee7a giai \\u0111o\\u1ea1n 1\",\n        \"status\": \"TODO\",\n        \"authority\": \"TASKS.md#T-P1-04\",\n        \"rank\": \"historical\",\n        \"match\": \"through ADR-001\"\n      },\n      {\n        \"kind\": \"task\",\n        \"id\": \"T-P2-01\",\n        \"title\": \"Vi\\u1ec7c 1 c\\u1ee7a giai \\u0111o\\u1ea1n 2\",\n        \"status\": \"DONE\",\n        \"authority\": \"TASKS.md#T-P2-01\",\n        \"rank\": \"historical\",\n        \"match\": \"through ADR-001\"\n      },\n      {\n        \"kind\": \"task\",\n        \"id\": \"T-P2-02\",\n        \"title\": \"Vi\\u1ec7c 2 c\\u1ee7a giai \\u0111o\\u1ea1n 2\",\n        \"status\": \"DONE\",\n        \"authority\": \"TASKS.md#T-P2-02\",\n        \"rank\": \"historical\",\n        \"match\": \"through ADR-001\"\n      },\n      {\n        \"kind\": \"task\",\n        \"id\": \"T-P2-03\",\n        \"title\": \"Vi\\u1ec7c 3 c\\u1ee7a giai \\u0111o\\u1ea1n 2\",\n        \"status\": \"DONE\",\n        \"authority\": \"TASKS.md#T-P2-03\",\n        \"rank\": \"historical\",\n        \"match\": \"through ADR-001\"\n      },\n      {\n        \"kind\": \"task\",\n        \"id\": \"T-P2-04\",\n        \"title\": \"Vi\\u1ec7c 4 c\\u1ee7a giai \\u0111o\\u1ea1n 2\",\n        \"status\": \"TODO\",\n        \"authority\": \"TASKS.md#T-P2-04\",\n        \"rank\": \"historical\",\n        \"match\": \"through ADR-001\"\n      },\n      {\n        \"kind\": \"task\",\n        \"id\": \"T-P3-01\",\n        \"title\": \"Vi\\u1ec7c 1 c\\u1ee7a giai \\u0111o\\u1ea1n 3\",\n        \"status\": \"TODO\",\n        \"authority\": \"TASKS.md#T-P3-01\",\n        \"rank\": \"historical\",\n        \"match\": \"through ADR-001\"\n      },\n      {\n        \"kind\": \"task\",\n        \"id\": \"T-P3-02\",\n        \"title\": \"Vi\\u1ec7c 2 c\\u1ee7a giai \\u0111o\\u1ea1n 3\",\n        \"status\": \"TODO\",\n        \"authority\": \"TASKS.md#T-P3-02\",\n        \"rank\": \"historical\",\n        \"match\": \"through ADR-001\"\n      },\n      {\n        \"kind\": \"task\",\n        \"id\": \"T-P3-03\",\n        \"title\": \"Vi\\u1ec7c 3 c\\u1ee7a giai \\u0111o\\u1ea1n 3\",\n        \"status\": \"TODO\",\n        \"authority\": \"TASKS.md#T-P3-03\",\n        \"rank\": \"historical\",\n        \"match\": \"through ADR-001\"\n      },\n      {\n        \"kind\": \"task\",\n        \"id\": \"T-P3-04\",\n        \"title\": \"Vi\\u1ec7c 4 c\\u1ee7a giai \\u0111o\\u1ea1n 3\",\n        \"status\": \"TODO\",\n        \"authority\": \"TASKS.md#T-P3-04\",\n        \"rank\": \"historical\",\n        \"match\": \"through ADR-001\"\n      }\n    ],\n    \"rest\": null,\n    \"tests\": 0\n  }\n}\n"
+  },
+  {
+   "argv": [
+    "retrieve",
+    "AC-T-P2-01-01"
+   ],
+   "code": 0,
+   "output": "# Context: AC-T-P2-01-01\n\nRouted by INDEX.md to: AC-T-P2-01-01 (named)\n\n## ACCEPTANCE · AC-T-P2-01 — ACCEPTANCE.md#AC-T-P2-01\n_AC-T-P2-01-01 named in the question; contract of T-P2-01_\nRevision: ebc0d00764dfcbdc · criteria: AC-T-P2-01-01 (same revision)\n\n##### AC-T-P2-01 — Việc 1\n\n\nInherits: `AC-GLOBAL-CARE`\n\n- `AC-T-P2-01-01` — Given a site, When it is built, Then it stands (giữ vững). `TEST` · `PASS`\n  - Evidence: đo tại chỗ\n\n## FOUND · records the question matches, and the code they reference\n_ranked exact, verified, revision, active, governance, historical; terms: none_\n\n- [exact] criterion AC-T-P2-01-01 [PASS] Given a site, When it is built, Then it stands (giữ vững). (identifier) — ACCEPTANCE.md#AC-T-P2-01\n- [historical] task T-P2-01 [DONE] Việc 1 của giai đoạn 2 (through AC-T-P2-01-01) — TASKS.md#T-P2-01\n\n---\nLoaded 1 sections, 190 of 10,762 bytes of the chronicle (2%). Nothing else was read into this context.\n"
+  },
+  {
+   "argv": [
+    "explain",
+    "T-P3-01"
+   ],
+   "code": 0,
+   "output": "T-P3-01 — Việc 1 của giai đoạn 3 [revision 1475b0d3fbe11afa]\n  thesis Một tòa nhà để ở.\n  phase P3 · module M-P3 · TODO · UNTESTED\n\n  Acceptance\n    ○ AC-T-P3-01-01 [TEST] Given a site, When it is built, Then it stands (giữ vững). [revision b3121c351cd48816]\n\n  Inherited invariants: AC-GLOBAL-CARE\n  Blocks: T-PAR-01\n\n  Evidence: none recorded\n  Source:   TASKS.md → T-P3-01\n"
+  },
+  {
+   "argv": [
+    "explain",
+    "T-PAR-01"
+   ],
+   "code": 0,
+   "output": "T-PAR-01 — Parity of writes [revision 815c23496bfd2380]\n  thesis Một tòa nhà để ở.\n  phase P3 · module M-P3 · WIP · UNTESTED\n\n  Dependencies\n    ○ T-P3-01\n\n  Acceptance\n    ✓ AC-T-PAR-01-01 [TEST] Given a parity run, When it writes, Then the bytes match. [revision 2cbff05c569c2238]\n    ○ AC-T-PAR-01-02 [TEST] Given a question, When it is asked, Then the answer matches. [revision 2cbff05c569c2238]\n\n  Blockers\n    DEPENDENCY_BLOCKER: T-PAR-01 waits on T-P3-01\n    ACCEPTANCE_BLOCKER: T-PAR-01 cannot complete while 1 criteria are unmet\n\n  Evidence: none recorded\n  Source:   TASKS.md → T-PAR-01\n"
+  },
+  {
+   "argv": [
+    "explain",
+    "--json",
+    "T-P2-03"
+   ],
+   "code": 0,
+   "output": "{\n  \"id\": \"T-P2-03\",\n  \"revision\": \"4db6239c8b0cfb16\",\n  \"title\": \"Vi\\u1ec7c 3 c\\u1ee7a giai \\u0111o\\u1ea1n 2\",\n  \"lineage\": {\n    \"thesis\": \"M\\u1ed9t t\\u00f2a nh\\u00e0 \\u0111\\u1ec3 \\u1edf.\",\n    \"phase\": \"P2\",\n    \"module\": {\n      \"id\": \"M-P2\",\n      \"name\": \"M\\u00f4-\\u0111un 2\",\n      \"outcome\": \"M\\u00f4-\\u0111un 2 ch\\u1ea1y.\"\n    }\n  },\n  \"phase\": \"P2\",\n  \"module\": \"M-P2\",\n  \"domain\": \"execution\",\n  \"domainSource\": \"phase\",\n  \"status\": \"DONE\",\n  \"validation\": \"SYNTHETIC\",\n  \"owner\": \"someone\",\n  \"dependencies\": [\n    {\n      \"id\": \"T-P2-02\",\n      \"done\": true\n    }\n  ],\n  \"blocks\": [\n    \"T-P2-04\"\n  ],\n  \"acceptance\": [\n    {\n      \"id\": \"AC-T-P2-03-01\",\n      \"state\": \"PASS\",\n      \"class\": \"TEST\",\n      \"text\": \"Given a site, When it is built, Then it stands (gi\\u1eef v\\u1eefng).\",\n      \"revision\": \"86120aca5384a229\"\n    }\n  ],\n  \"invariants\": [\n    \"AC-GLOBAL-CARE\"\n  ],\n  \"blockers\": [],\n  \"externalBlockers\": [],\n  \"events\": [],\n  \"debt\": [],\n  \"evidence\": \"\\u0110\\u00e3 ki\\u1ec3m tra.\",\n  \"decisions\": [\n    \"ADR-001\"\n  ],\n  \"schedule\": null,\n  \"source\": {\n    \"file\": \"TASKS.md\",\n    \"anchor\": \"T-P2-03\"\n  }\n}\n"
+  },
+  {
+   "argv": [
+    "status"
+   ],
+   "code": 0,
+   "output": "parity — phase P3\n  tasks        6 / 14 execution\n  acceptance   started work: 7 pass · 1 fail · 1 not run\n               not started: 6 criteria not reached yet\n  reviewed     0 / 14 execution tasks AI_REVIEWED or HUMAN_VERIFIED · SYNTHETIC 6 · UNTESTED 8\n               6 done without review, 6 of them with exercised evidence\n  gates        1 / 1 green\n  P1           3 / 4 · COMPLETE\n  P2           3 / 4 · COMPLETE\n  P3           0 / 6 · ACTIVE\n  assumptions  2 open · 0 HIGH · 0 permission · 0 awaiting reconciliation · owner-held: none\n  operations   0 open · 0 active · 0 blocked · 2 events · 0 unresolved failures\n\n  WIP       T-PAR-01, T-PAR-02\n  Ready     T-P1-04, T-P2-04, T-P3-01, T-P3-02, T-P3-03, T-P3-04\n  Blocked   T-PAR-01\n  Next      T-P3-01 (critical path)\n  Blocker   T-P3-01 → T-PAR-01 (critical path)\n\n  4 obstacles:\n    DEPENDENCY_BLOCKER   T-PAR-01 waits on T-P3-01\n    ACCEPTANCE_BLOCKER   T-PAR-01 cannot complete while 1 criteria are unmet\n    ACCEPTANCE_BLOCKER   T-PAR-02 cannot complete while 1 criteria are unmet\n    PHASE_BLOCKER        P3 has 6 unfinished tasks\n"
+  }
+ ],
+ "compile": {
+  "code": 0,
+  "chronicle": {
+   "ACCEPTANCE.md": "9c801c76ef6ca3888c258b24b9fb9e0ab9c6107d9c36f458edc34cdbf661368b",
+   "ADR/ADR-001.md": "c713fc05f031818998d0bc50aa703b5fc142fdd0a6f02e60dce1a1b38842f993",
+   "ASSUMPTIONS.md": "a09888bbb816eb24217394fb64d085d85f01d9410e12fde0fbd91a984a3ddcd9",
+   "HANDOFF.md": "b78c7428c6033d0105cde94c21d5ce879a6e2632b349d4e3648b5aea38c685da",
+   "INDEX.md": "8fb2e63ded54164b3f54a79fb88a06a0b58a280e4f7de478d04648d447f240c8",
+   "INTENT.md": "e84a381e64e8c738434e39a5d4de25e967e1cc7ad06a58328baa529c4d1054da",
+   "JOURNAL.md": "330e11104f9f6d2a4936920ee88677ce21bd84bd50a0648eb6605787bf299a14",
+   "MODULES.md": "d7b8a6bd1e48f2120f6c06345e3cff0c663bf2f152927195eeba97af1743d5c2",
+   "PHASES.md": "3dab1aab3add6012e89cc94f1dd8b66d39fc8631770f130aad331e9aa6d1b2c0",
+   "RESPONSES.md": "e707d7b54f20acbf5d48126044bc2b08b82cb73023e9c3cd94c5a0416b334863",
+   "TASKS.md": "a1c3b0f35090a612338e5ea8a8ba1b9102b91d53e0db1653e7b24851aaa761a8",
+   "TECH_DEBT.md": "526ee2f7a94f73c37cfa9eac674460a9f20c4fe5da9c17fa4ba01b432ad32617",
+   "THESIS.md": "37178ec103921fa02f7f96987ab70ce6ee0d31e001de54d30cb4bda7cdcdbee0",
+   "TRACE.md": "3c1f5bd78acd4ab55f6d1627576e8e4c2d1659fe2e8ad8e7fba6d6ee898804bd"
+  }
+ },
+ "dashboard": {
+  "code": 0,
+  "output": "Wrote .praukron/compiled/dashboard.html\n",
+  "sha256": "cf1f7cafdf0fe1e40171e25f175aa5c8a1c6353d67719a2ce4c583ff99a823d1",
+  "bytes": 566839
+ }
+}

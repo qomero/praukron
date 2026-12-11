@@ -68,14 +68,37 @@ module and a conversion warning, and nothing invents a module for it (ADR-036).
 
 | File in `.praukron/compiled/` | Role |
 |---|---|
-| `project.json` | The whole compiled project, with provenance for every object |
+| `project.json` | The compiled project, with provenance for every object, except the task-code references and the search index: those are in `chronicle.db`, which `chronicleIndex` names with the count of each |
+| `chronicle.db` | A SQLite index derived from the Markdown: one row per record section, the relations between records, the task-code references and the search index |
 | `STATE.md` | Short snapshot of the project now |
 | `TASK_GRAPH.md` | Current dependency and eligibility view derived from tasks |
 | `*.mmd` | Mermaid views: task graph, critical path, phases, gates, timelines |
 | `dashboard.html` | The same state as one browsable page |
 
 Every compiled file is disposable. Deleting the directory and compiling again
-reproduces all of them byte for byte.
+reproduces all of them byte for byte, except `chronicle.db`, which it
+reproduces with the same content.
+
+The Markdown in `.praukron/chronicle/` is the only authority; `chronicle.db` is
+derived from it and never edited. It is written with the standard library's
+`sqlite3` and holds these tables:
+
+| Table | Rows |
+|---|---|
+| `records` | One per record section (`##` or `###` heading, or a whole file without one, such as an ADR): `file`, `id`, `kind`, `anchor`, `level`, `revision` (the hash the write commands use), `fields` (its `- Key: value` lines as JSON) and `body` |
+| `dependencies` | `task`, `depends_on` |
+| `governing` | `task`, `decision`, and `via`: `task` for the task's own field, `affects` for the decision's `Affects:` |
+| `criteria` | `contract`, `criterion`, `task`, `class`, `state`, `file` |
+| `refs` | One per compiled task-code reference, in the order project.json used to carry them, with the full object as JSON in `data` |
+| `search` | The search index entries; `search_fts` indexes their text with FTS5 where the platform's SQLite has it (`meta.search` says which) |
+| `files`, `meta` | The hash of each record file read, the schema version, the counts and the digests of each table |
+
+Compile and every structured write refresh it by file hash: a file whose bytes
+are unchanged is not parsed again, and the result equals a full rebuild. It is
+written to a temporary file and then replaced. An index that is missing, stale,
+corrupt or edited by hand is rebuilt from the Markdown; where SQLite cannot be
+used it is bypassed, and readers derive the same rows from the Markdown. No
+command refuses a write because of it.
 
 A project may name itself with a `Project:` line above the first heading of
 `PHASES.md`. Without one the directory name is used, which is what every

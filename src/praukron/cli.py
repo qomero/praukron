@@ -13,7 +13,7 @@ import json
 import sys
 from pathlib import Path
 
-from . import analytics, compile as compiler, dashboard, index, layout, mermaid, migrate, retrieve, validate
+from . import analytics, chronicle_index, compile as compiler, dashboard, index, layout, mermaid, migrate, retrieve, validate
 from .model import TYPED_VIA, Project
 from .parse import ParseError
 
@@ -110,9 +110,10 @@ def cmd_compile(root: Path, args: argparse.Namespace) -> int:
         return 1
     state = root / compiler.COMPILED_DIR / "project.json"
     before = state.read_bytes() if state.is_file() else None
+    indexed = chronicle_index.digest(root)
     target = compiler.write(root, project)
     print(f"Wrote {target.relative_to(root)}")
-    if state.is_file() and state.read_bytes() != before:
+    if state.is_file() and (state.read_bytes() != before or chronicle_index.digest(root) != indexed):
         # The page no longer matches the records; only `dashboard` renders it (ADR-086).
         dashboard.mark_stale(root / compiler.COMPILED_DIR / "dashboard.html", datetime.date.today().isoformat())
     return 0

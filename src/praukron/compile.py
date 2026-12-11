@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from . import analytics, domain, index, views
+from . import analytics, chronicle_index, domain, index, views
 from . import layout
 from .layout import AUTHORITY_DIR, COMPILED_DIR
 from .model import Project, Reference, Source, event_order, reference_path_problem
@@ -557,16 +557,40 @@ def assumption_json(project: Project, assumption) -> dict[str, object]:
     }
 
 
+# Held in the chronicle index, not in project.json.
+INDEXED = ("references", "searchIndex")
+
+
+def stored(data: dict[str, object]) -> dict[str, object]:
+    """project.json: the compiled project without the task-code references and
+    the search index, which the chronicle index holds. In their place it names
+    the index file and counts each; every other key is unchanged."""
+    out: dict[str, object] = {}
+    for key, value in data.items():
+        if key == "references":
+            out["chronicleIndex"] = {"file": f"{COMPILED_DIR}/{chronicle_index.FILE}",
+                                     "references": len(data.get("references", [])),
+                                     "searchIndex": len(data.get("searchIndex", []))}
+        if key not in INDEXED:
+            out[key] = value
+    return out
+
+
 def write(root: Path, project: Project) -> Path:
-    """Write project.json, the Markdown views, and the chronicle's INDEX.md.
+    """Write project.json, the chronicle index, the Markdown views, and the
+    chronicle's INDEX.md.
 
     INDEX.md is the one generated file inside the chronicle (ADR-047). It is
-    written here and nowhere else, and nothing ever reads it as authority.
+    written here and nowhere else, and nothing ever reads it as authority. The
+    chronicle index is derived too; a failure to write it is reported and
+    never stops the compile.
     """
     compiled = root / COMPILED_DIR
     compiled.mkdir(parents=True, exist_ok=True)
     target = compiled / "project.json"
-    target.write_text(json.dumps(as_json(project), indent=2, sort_keys=False) + "\n", encoding="utf-8")
+    data = as_json(project)
+    target.write_text(json.dumps(stored(data), indent=2, sort_keys=False) + "\n", encoding="utf-8")
+    chronicle_index.write(root, project, data)
     report = analytics.report(project)
     for name, text in views.render_all(project, report).items():
         (compiled / name).write_text(text, encoding="utf-8")

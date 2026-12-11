@@ -237,7 +237,11 @@ class TestOwnerReviewActions(OwnerCase):
         actions = data['mission']['review']['now']
         self.assertEqual(len(actions), 1)
         self.assertEqual((actions[0]['kind'], actions[0]['target']), ('validation', task.id))
-        page = self.render(data)
+        # project.json leaves the references and the search index to the chronicle index;
+        # the page embeds them from the compiled project, as `praukron dashboard` renders it.
+        full = compiler.as_json(self.project)
+        self.assertEqual(data, json.loads(json.dumps(compiler.stored(full))))
+        page = self.render(full)
         review = page.split('id="panel-review"', 1)[1].split('id="panel-audit"', 1)[0]
         card = review.split('id="review-' + actions[0]['id'] + '"', 1)[1].split('</details>', 1)[0]
         for command in recorded.owner_action:

@@ -1947,7 +1947,7 @@ were.
 
 ```sh
 praukron validate     # authority is internally consistent
-praukron compile      # rebuild project.json and the Markdown views
+praukron compile      # rebuild project.json, chronicle.db and the Markdown views
 praukron graph        # rebuild the six Mermaid views
 praukron dashboard    # rebuild the browsable page
 ```
@@ -2205,7 +2205,10 @@ actually needs.
 ## Rules worth knowing before you fight them
 
 - **`.praukron/chronicle/` is authority. `.praukron/compiled/` is output.** Delete
-  the second and rebuild it; never hand-edit it.
+  the second and rebuild it; never hand-edit it. That includes
+  `compiled/chronicle.db`, the SQLite index of the chronicle: it holds the
+  task-code references and the search index that `project.json` no longer
+  carries, and a missing, stale or corrupt one is rebuilt from the Markdown.
 - **A contract freezes when its task starts.** Changing it takes an Acceptance
   Change Request, not an edit. This is the rule that makes "done" mean anything.
 - **`DONE` is not `HUMAN_VERIFIED`.** Completion and confidence are separate
