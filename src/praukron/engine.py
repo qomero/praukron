@@ -434,7 +434,7 @@ def _command(root: Path, args: Any, report: Optional[Report] = None) -> int:
         where = locate(root)
         lines = _extend(state, None, report) if args.action == "status" else []
         if args.action == "status" and args.json:
-            print(json.dumps(state, indent=2))
+            print(json.dumps(state, indent=2, ensure_ascii=False))
         else:
             # Export keeps standard output for the JSON document alone.
             stream = sys.stderr if args.action == "export" else sys.stdout
@@ -448,7 +448,7 @@ def _command(root: Path, args: Any, report: Optional[Report] = None) -> int:
     if args.action == "index":
         result = index(library, root, full=args.full)
         if args.json:
-            print(json.dumps(result, indent=2))
+            print(json.dumps(result, indent=2, ensure_ascii=False))
         else:
             print(_index_line(root, result))
         return 0
@@ -464,7 +464,7 @@ def _status(root: Path, library: Library, state: Dict[str, Any], as_json: bool,
             state["index"]["status"] = store.status()
     lines = _extend(state, library.info, report)
     if as_json:
-        print(json.dumps(state, indent=2))
+        print(json.dumps(state, indent=2, ensure_ascii=False))
         return 0
     summary = state["library"]
     print("Graph library")

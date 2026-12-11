@@ -1014,5 +1014,5 @@ def capture(root: Path, task_id: str, base: str, until: str | None = None, *, dr
 
 def command(root: Path, args) -> int:
     result = capture(root, args.task, args.base, args.head, dry_run=args.dry_run)
-    print(json.dumps(result, separators=(",", ":")))
+    print(json.dumps(result, separators=(",", ":"), ensure_ascii=False))
     return 0 if result.get("ok") else 1
