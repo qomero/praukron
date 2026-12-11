@@ -40,7 +40,7 @@ from and what it affects. Summarize; never record secrets, credentials, or
 private reasoning.
 
 The files and Python symbols a task changes need nothing from you (TypeScript, TSX,
-JavaScript, Rust and Go symbols too when the graph library is present): in a Git
+JavaScript, Rust, Go, C and C++ symbols too when the graph library is present): in a Git
 repository, the claim notes the commit and the write that sets the task `DONE`
 records them as observed references. Read that reply's `capture` and say in
 your report when it was skipped, and why. Then `ref add` what it cannot know,

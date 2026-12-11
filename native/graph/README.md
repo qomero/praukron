@@ -35,8 +35,10 @@ Every call takes and returns UTF-8 JSON text.
 `praukron_graph_outline` needs no handle and no index. Its request is
 `{"path": "<path>"}`: the extension names the language, and only TypeScript
 (`.ts`, `.mts`, `.cts`), TSX (`.tsx`), JavaScript (`.js`, `.jsx`, `.mjs`,
-`.cjs`), Rust (`.rs`) and Go (`.go`) are outlined; any other path is an
-error. `text` is the file's bytes,
+`.cjs`), Rust (`.rs`), Go (`.go`), C (`.c`, `.h`) and C++ (`.cc`, `.cpp`,
+`.cxx`, `.c++`, `.hpp`, `.hh`, `.hxx`, `.h++`, `.ipp`, `.inl`) are outlined;
+any other path is an error. A `.h` file is read as C, as the engine reads it
+when it has no directory to look at. `text` is the file's bytes,
 read with the engine's own grammars and tag queries (`src/outline.rs`). The
 result is `{path, lang, lines, has_errors, limited, symbols}`, each symbol
 `{kind, name, qname, start_line, end_line, parent}`: `qname` is qualified
@@ -50,7 +52,22 @@ joins a method to its type with `.`: `Ledger.post` in `impl Ledger`,
 `Ledger.fmt` in `impl Display for Ledger` (a trait `impl`'s method is named
 after the implementing type, not the trait), `Account.balance` for a method
 `trait Account` declares, `audit::Check.pass` inside `mod audit`; an `impl`'s
-associated type is `Ledger.Unit`. `has_errors` says the grammar met a syntax
+associated type is `Ledger.Unit`. C and C++ follow Rust: namespaces and
+nested definitions keep `::` (`billing::audit::check`, `ledger_post::row`),
+and a C++ method is joined to its class with `.` (`billing::Ledger.post`),
+also when it is defined outside the class: `void Ledger::post()` inside
+`namespace billing` and `void billing::Ledger::post()` outside it are both
+`billing::Ledger.post`, `void Box<T>::put(T)` is `Box.put`. Such a definition
+is a method when the last name of its scope starts with a capital letter or
+names a type of the file, and otherwise a function of its namespace
+(`detail::twice`); a scope of several names is read from the definition's
+first line. Overloads, and a declaration in the class with its definition
+outside it, keep one `qname` each time they appear; the capture merges them
+into one symbol whose range spans them all. A typedef is no scope: in
+`typedef struct ledger {...} ledger_t;` the struct is `ledger`. A destructor
+is `~Ledger`, an operator `operator==`; a constructor declared in its class is
+not reported by the engine. A `#define` ends on the line after it, the
+grammar's node holding its newline. `has_errors` says the grammar met a syntax
 error, `limited` that the engine bounded its reading.
 
 A request is `{"op": "<operation>", ...}`:

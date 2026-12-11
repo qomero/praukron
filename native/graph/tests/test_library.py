@@ -478,6 +478,52 @@ EXPECTED_OUTLINES = {
         ("const", "Limit", 39, 39),
         ("var", "Default", 41, 41),
     ]),
+    # A `#define` ends on the next line: the grammar's node holds its newline.
+    # A typedef is no scope, so the struct it declares keeps its own name.
+    "ledger.h": ("c", [
+        ("const", "LEDGER_LIMIT", 4, 5),
+        ("macro", "LEDGER_MAX", 5, 6),
+        ("struct", "entry", 7, 10),
+        ("type", "ledger_t", 12, 15),
+        ("struct", "ledger", 12, 15),
+        ("type", "status_t", 17, 17),
+        ("struct", "value", 19, 22),
+    ]),
+    "ledger.c": ("c", [
+        ("function", "clamp", 3, 5),
+        ("function", "ledger_balance", 7, 9),
+        ("function", "ledger_memos", 11, 14),
+        ("function", "ledger_post", 16, 22),
+        ("struct", "ledger_post::row", 17, 19),
+    ]),
+    # Overloads and a declaration with its definition outside the class keep
+    # one name each; the capture merges them.
+    "ledger.cpp": ("cpp", [
+        ("module", "billing", 3, 45),
+        ("struct", "billing::Entry", 5, 8),
+        ("class", "billing::Ledger", 10, 23),
+        ("method", "billing::Ledger.post", 12, 14),
+        ("method", "billing::Ledger.post", 15, 15),
+        ("method", "billing::Ledger.balance", 16, 16),
+        ("method", "billing::Ledger.reset", 17, 17),
+        ("method", "billing::Ledger.~Ledger", 18, 18),
+        ("method", "billing::Ledger.operator==", 19, 19),
+        ("method", "billing::Ledger.post", 25, 27),
+        ("method", "billing::Ledger.balance", 29, 31),
+        ("enum", "billing::Status", 33, 33),
+        ("type", "billing::Amount", 35, 35),
+        ("module", "billing::audit", 37, 43),
+        ("function", "billing::audit::check", 39, 41),
+        ("method", "billing::Ledger.reset", 47, 49),
+        ("method", "billing::Ledger.operator==", 51, 53),
+        ("class", "Box", 56, 63),
+        ("method", "Box.get", 58, 58),
+        ("method", "Box.put", 59, 59),
+        ("method", "Box.put", 66, 68),
+        ("module", "detail", 70, 72),
+        ("function", "detail::twice", 74, 76),
+        ("function", "main", 78, 82),
+    ]),
 }
 
 
@@ -536,6 +582,23 @@ class OutlineTest(unittest.TestCase):
         self.assertEqual(symbols[by_name["Reader.Read"]["parent"]]["qname"], "Reader")
         self.assertIsNone(by_name["Store.Read"]["parent"])
 
+    def test_the_parent_of_a_c_or_cpp_definition(self):
+        symbols = outline(self.lib, "ledger.cpp", self.read("ledger.cpp"))["result"]["symbols"]
+        at = {(s["qname"], s["start_line"]): s for s in symbols}
+        self.assertEqual(symbols[at[("billing::Ledger.post", 12)]["parent"]]["qname"], "billing::Ledger")
+        self.assertEqual(symbols[at[("billing::Ledger.post", 15)]["parent"]]["qname"], "billing::Ledger")
+        # Defined outside its class: the parent is the namespace it sits in, or none.
+        self.assertEqual(symbols[at[("billing::Ledger.post", 25)]["parent"]]["qname"], "billing")
+        self.assertIsNone(at[("billing::Ledger.reset", 47)]["parent"])
+        self.assertIsNone(at[("Box.put", 66)]["parent"])
+        self.assertEqual(symbols[at[("billing::audit::check", 39)]["parent"]]["qname"], "billing::audit")
+        symbols = outline(self.lib, "ledger.h", self.read("ledger.h"))["result"]["symbols"]
+        by_name = {(s["kind"], s["qname"]): s for s in symbols}
+        self.assertEqual(symbols[by_name[("struct", "ledger")]["parent"]]["qname"], "ledger_t")
+        symbols = outline(self.lib, "ledger.c", self.read("ledger.c"))["result"]["symbols"]
+        by_name = {s["qname"]: s for s in symbols}
+        self.assertEqual(symbols[by_name["ledger_post::row"]["parent"]]["qname"], "ledger_post")
+
     def test_the_extension_names_the_language(self):
         source = b"export function f() {\n  return 1;\n}\n"
         for path, lang in (("a.mts", "typescript"), ("a.cts", "typescript"), ("a.jsx", "javascript"),
@@ -543,6 +606,16 @@ class OutlineTest(unittest.TestCase):
             with self.subTest(path=path):
                 result = outline(self.lib, path, source)["result"]
                 self.assertEqual(result["lang"], lang)
+                self.assertEqual([(s["kind"], s["qname"], s["start_line"], s["end_line"])
+                                  for s in result["symbols"]], [("function", "f", 1, 3)])
+        # C and C++: a `.h` file is read as C, as the engine reads it.
+        source = b"int f(void) {\n  return 1;\n}\n"
+        for path, lang in (("a.c", "c"), ("a.h", "c"), ("a.cc", "cpp"), ("a.cpp", "cpp"), ("a.cxx", "cpp"),
+                           ("a.hpp", "cpp"), ("a.hh", "cpp"), ("a.hxx", "cpp")):
+            with self.subTest(path=path):
+                result = outline(self.lib, path, source)["result"]
+                self.assertEqual(result["lang"], lang)
+                self.assertFalse(result["has_errors"])
                 self.assertEqual([(s["kind"], s["qname"], s["start_line"], s["end_line"])
                                   for s in result["symbols"]], [("function", "f", 1, 3)])
 
@@ -555,13 +628,23 @@ class OutlineTest(unittest.TestCase):
         result = outline(self.lib, "broken.go", b"package x\n\nfunc (s *S) {\n")
         self.assertTrue(result["ok"], result)
         self.assertTrue(result["result"]["has_errors"])
+        result = outline(self.lib, "broken.c", self.read("broken.c"))
+        self.assertTrue(result["ok"], result)
+        self.assertTrue(result["result"]["has_errors"])
+        result = outline(self.lib, "broken.cpp", b"class A {\n  void f(;\n};\n")
+        self.assertTrue(result["ok"], result)
+        self.assertTrue(result["result"]["has_errors"])
+        # A C++ class in a `.h` file is read as C, where it is a syntax error.
+        result = outline(self.lib, "box.h", b"class Box {\n public:\n  int get() const;\n};\n")
+        self.assertTrue(result["ok"], result)
+        self.assertTrue(result["result"]["has_errors"])
 
     def test_another_language_is_refused(self):
-        for path in ("lib.c", "lib.h", "app.cpp", "app.py", "README"):
+        for path in ("Main.java", "app.py", "lib.c.bak", "README"):
             with self.subTest(path=path):
                 response = outline(self.lib, path, b"int main(void) { return 0; }\n")
                 self.assertFalse(response["ok"])
-                self.assertIn("only TypeScript, TSX, JavaScript, Rust and Go", response["error"])
+                self.assertIn("only TypeScript, TSX, JavaScript, Rust, Go, C and C++", response["error"])
 
     def test_empty_text_and_a_malformed_request(self):
         empty = outline(self.lib, "a.ts", b"")

@@ -1534,7 +1534,7 @@ differently, are in `.praukron/wayfinder/TRACKER.md`.
 
 A task that is claimed and closed through `task update` (or `batch apply`) in
 a Git repository ends up with its files and Python symbols (and, with the
-graph library present, TypeScript, TSX, JavaScript, Rust and Go symbols) recorded in
+graph library present, TypeScript, TSX, JavaScript, Rust, Go, C and C++ symbols) recorded in
 `.praukron/chronicle/CODE.md`. You do not run anything for this. The rest of
 this section uses a small synthetic invoicing repository: `T-BILL-01` adds a
 discount to `src/billing/invoice.py`, changes `web/app.js` and adds a test;
@@ -1814,15 +1814,20 @@ The file record's evidence then reads `git diff 5be9fe2df06e to 6fa5a5fbe6ab
 **Limits.**
 
 - **Symbols are captured for Python, and for TypeScript, TSX, JavaScript,
-  Rust and Go only with the graph library.** Without the library: Python only
-  (`.py` and `.pyi`, parsed with the standard library, never imported or run).
-  With it: also `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs`, `.cjs`,
-  `.rs` and `.go`, read by the library's tree-sitter outline; their evidence
+  Rust, Go, C and C++ only with the graph library.** Without the library:
+  Python only (`.py` and `.pyi`, parsed with the standard library, never
+  imported or run). With it: also `.ts`, `.tsx`, `.mts`, `.cts`, `.js`,
+  `.jsx`, `.mjs`, `.cjs`, `.rs`, `.go`, `.c`, `.h`, `.cc`, `.cpp`, `.cxx`,
+  `.hpp`, `.hh` and `.hxx`, read by the library's tree-sitter outline; their evidence
   ends `(graph library outline)` instead of `(Python ast)`. A Go method is
   named after its receiver's type (`Store.Read`). A Rust method is named after
   the type of its `impl` block, also in a trait `impl` (`Ledger.fmt` for `fmt`
   in `impl Display for Ledger`), or after its trait when the trait declares
-  it; modules keep Rust's `::` (`audit::Check.pass`). Any other file keeps its file
+  it; modules keep Rust's `::` (`audit::Check.pass`). C++ namespaces keep
+  `::` and a method is named after its class, also when defined outside it
+  (`billing::Ledger.post` for `void billing::Ledger::post()`); overloads are
+  one symbol. A `.h` file is read as C, so a C++ class in one does not parse.
+  Any other file keeps its file
   reference, whose evidence ends `symbols unresolved: <reason>`, and the reply
   lists it under `symbolsUnresolved`. A file that does not parse, is
   larger than 512 KiB, or falls past a capture's limits (200 changed files

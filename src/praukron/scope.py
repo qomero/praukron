@@ -543,8 +543,8 @@ def changed_symbols(root: Path, found: list[Change], base: str, head_commit: str
                     working_tree: bool) -> tuple[dict[str, list[symbols.Changed]], dict[str, str]]:
     """The changed symbols of each changed file, and why a file's symbols are unresolved.
 
-    Python files are read with `ast`; TypeScript, TSX, JavaScript, Rust and
-    Go files through the graph library's outline when the library is present, and
+    Python files are read with `ast`; TypeScript, TSX, JavaScript, Rust, Go,
+    C and C++ files through the graph library's outline when the library is present, and
     otherwise have no extractor, as before. Only changed files are read, one
     only when it is within `symbols.MAX_FILE_BYTES` on each side it needs and
     the capture's reading stays within `symbols.MAX_CAPTURE_BYTES`, and none
@@ -562,7 +562,7 @@ def changed_symbols(root: Path, found: list[Change], base: str, head_commit: str
     unresolved = {c.path: (outline_fault if outline_fault and symbols.is_outlined(c.path) else symbols.NO_EXTRACTOR)
                   for c in found if not readable(c.path)}
     python = [c for c in found if readable(c.path)]
-    label = "Python" if outline is None else "Python, TypeScript, JavaScript, Rust and Go"
+    label = "Python" if outline is None else "Python, TypeScript, JavaScript, Rust, Go, C and C++"
     if len(python) > symbols.MAX_FILES:
         unresolved.update({c.path: f"more than {symbols.MAX_FILES} changed {label} files in one capture"
                            for c in python})
