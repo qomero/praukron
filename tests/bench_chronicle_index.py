@@ -142,15 +142,45 @@ def measure(name: str, root: Path, runs: int) -> dict:
     }
 
 
+def render(reports: list[dict]) -> str:
+    """One Markdown table of every measured result, before and after side by side."""
+    rows = {}
+    for report in reports:
+        for result in report["results"]:
+            rows.setdefault(result["chronicle"], {})[report["label"]] = result
+    head = ("| Chronicle | Authored | Write before | Write after | Validate before | Validate after "
+            "| Compile before | Compile after | project.json before | project.json after | chronicle.db after |")
+    lines = [head, "|" + "---|" * 11]
+
+    def mb(n: int) -> str:
+        return f"{n / 1_000_000:.2f} MB"
+
+    for name, by in rows.items():
+        b, a = by.get("before"), by.get("after")
+        if not (b and a):
+            continue
+        lines.append(f"| {name} | {mb(a['authoredBytes'])} | {b['writeSeconds']:.2f} s | {a['writeSeconds']:.2f} s "
+                     f"| {b['validateSeconds']:.2f} s | {a['validateSeconds']:.2f} s | {b['compileSeconds']:.2f} s "
+                     f"| {a['compileSeconds']:.2f} s | {mb(b['projectJsonBytes'])} | {mb(a['projectJsonBytes'])} "
+                     f"| {mb(a['indexBytes'])} |")
+    return "\n".join(lines) + "\n"
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--label", required=True)
-    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--label")
+    parser.add_argument("--out", type=Path)
+    parser.add_argument("--render", type=Path, nargs="+", help="print the table of these result files")
     parser.add_argument("--runs", type=int, default=3)
     parser.add_argument("--tasks", type=int, default=2000, help="tasks in the smaller synthetic chronicle")
     parser.add_argument("--source", type=Path, help="a .praukron folder to copy and time instead")
     parser.add_argument("--src", type=Path, help="the praukron sources to time (default: this checkout's)")
     args = parser.parse_args(argv)
+    if args.render:
+        print(render([json.loads(p.read_text(encoding="utf-8")) for p in args.render]), end="")
+        return 0
+    if not (args.label and args.out):
+        parser.error("--label and --out are required unless --render is given")
     if args.src:
         SOURCE[0] = args.src.resolve()
     results = []

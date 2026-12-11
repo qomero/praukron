@@ -452,6 +452,9 @@ class TestInstallation(ExtensionCase):
         renamed = renamed.replace(authority, authority + b'if [ "$had_chronicle" -eq 0 ]; then\n  copy_new '
                                                          b'"$source_dir/templates/chronicle/LAYERS.md" '
                                                          b'"$target/$chronicle/LAYERS.md"\nfi\n')
+        # The chronicle index added one more (T-CHRONICLE-INDEX-01).
+        renamed = renamed.replace(b" views index compile ", b" views index chronicle_index compile ")
+        self.assertIn(b" views index chronicle_index compile ", renamed)
         (previous / "install.sh").write_bytes(renamed)
         tree_current, printed_current = self.outputs(current)
         tree_previous, printed_previous = self.outputs(previous)
