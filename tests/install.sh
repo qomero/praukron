@@ -18,7 +18,7 @@ printf '# Keep agent rules\n' > "$fixture/AGENTS.md"
 printf '# Keep Claude rules\n' > "$fixture/CLAUDE.md"
 "$root/install.sh" existing "$fixture" --no-link > "$fixture/output"
 
-for file in README THESIS PHASES MODULES TASKS ACCEPTANCE INTENT HANDOFF JOURNAL TRACE TECH_DEBT ASSUMPTIONS RESPONSES COORDINATION CODE AUTHORITY; do
+for file in README THESIS PHASES MODULES TASKS ACCEPTANCE INTENT HANDOFF JOURNAL TRACE TECH_DEBT ASSUMPTIONS RESPONSES COORDINATION CODE AUTHORITY LAYERS; do
   test -f "$fixture/.praukron/chronicle/$file.md"
 done
 # Every installed surface describes the same hierarchy (ADR-035).

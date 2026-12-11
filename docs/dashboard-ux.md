@@ -75,8 +75,16 @@ canvas, with no library and no network; the canvas is hidden from screen
 readers, and the text view and the relations list cover every node and line it
 shows.
 
-**Not built.** There is no view of the code and no view of architecture
-layers in the dashboard. The code graph is read with `praukron engine map` and
+**The architecture map** is a section of Audit › Records: the code grouped
+under the layers the project records in `LAYERS.md`, in their order, with the
+paths no layer claims as unassigned, or under layers derived from imports when
+none are recorded; the section says which. Dependencies between layers are
+counted, and one from a lower layer to a higher one, or a cycle between
+layers, is listed with the files and lines that cause it, as a finding to
+read, not a verdict. It is derived from the graph index and never authority.
+
+**Not built.** There is no view of the code around one task in the
+dashboard. The code graph is read with `praukron engine map` and
 `praukron engine impact`; a view of it in the page is planned, and `c` is kept
 for it.
 

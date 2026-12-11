@@ -19,7 +19,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from praukron import analytics, compile as compiler, dashboard, review, serve  # noqa: E402
+from praukron import analytics, compile as compiler, dashboard, layers, review, serve  # noqa: E402
 from test_assumptions import AssumptionCase  # noqa: E402
 
 
@@ -100,8 +100,10 @@ class TestServe(ServeCase):
         project = compiler.load(self.dir)
         report = analytics.report(project)
         compiled = compiler.as_json(project)
-        static = dashboard.render(project, report, compiled)
-        self.assertEqual(static, dashboard.render(project, report, compiled))
+        # The served page carries the architecture map, as `praukron dashboard` writes it.
+        architecture = layers.architecture(project, self.dir, layers.index_path(self.dir))
+        static = dashboard.render(project, report, compiled, architecture=architecture)
+        self.assertEqual(static, dashboard.render(project, report, compiled, architecture=architecture))
         self.assertNotIn("fetch(", static)
         served = serve.page(self.dir)
 

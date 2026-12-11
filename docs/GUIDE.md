@@ -1021,6 +1021,56 @@ large codebases.
 [How the code relates to itself](code-graph.md#how-the-code-relates-to-itself)
 shows the layers in the order a question will fall through them.
 
+### Architecture layers
+
+A project may name the layers of its own architecture in
+`.praukron/chronicle/LAYERS.md`. The file is optional: a new installation
+adds it with no layer in it, and an upgrade neither adds nor replaces it.
+Record a layer by hand, one section each:
+
+```markdown
+## L-ENTRY: Entry points
+- Order: 1
+- Paths: src/app/cli.py, src/app/server.py
+
+## L-CORE: Core
+- Order: 2
+- Paths: src/app/core/, src/app/*_service.py
+```
+
+`Order` is a whole number, 1 the top layer, and no two layers share one; a
+layer is meant to depend only on layers with a larger order. Each entry of
+`Paths` is repository relative: without `*`, `?` or `[` it claims that file
+or everything under that directory; otherwise it is a pattern over the whole
+path, in which `*` also crosses `/`. A file two layers claim belongs to the
+first in order. `praukron validate` reports, as warnings naming the layer and
+the path, a path two layers claim and a path that matches no file; an
+unreadable `Order`, a repeated one or a layer with no `Paths` is an error of
+the record.
+
+```sh
+praukron engine layers [--json]   # the architecture map, as text or JSON
+```
+
+`praukron engine layers` and the Architecture map section of the dashboard's
+Audit › Records draw the same map from the graph index, read with `sqlite3`
+as `engine map` reads it; no library is loaded. The code is grouped under the
+recorded layers in their order, each layer split into parts by directory, and
+a file no layer claims is shown as unassigned. Without a recorded layer the
+layers are derived from the resolved imports: files are grouped by
+directory, parts that import each other in a cycle share a layer, and a
+part's layer is the longest chain of imports below it. The map says whether
+its layers were recorded or derived. Without an index it holds no code and
+says so.
+
+The map is derived and never authority. Imports between layers are counted.
+A dependency from a lower layer to a higher one, and a cycle between layers,
+are listed as findings with each importing file and line and the file it
+imports. A finding is for a reader to judge, not a verdict: it is never an
+error of `validate` and never blocks a write. An import the engine resolved
+only to a package's `__init__.py` counts as an import of the modules it binds
+by name, marked `binding`.
+
 ### Planning with a map
 
 Some work cannot be planned yet, because the questions that decide it are
@@ -1947,8 +1997,9 @@ reduced motion). Below the graph a switch picks a diagram: critical path,
 phases, gates or calendar Gantt, each with its Mermaid source. **Work › List**
 holds the state board, root blockers, the next gate, the critical path and the
 full task registry; **Work › Breakdown** holds the phases, the product
-hierarchy and the execution breakdown. A view of the code or of architecture
-layers is not built; `praukron engine map` and `engine impact` answer as text.
+hierarchy and the execution breakdown. **Audit › Records** holds the
+architecture map (see "Architecture layers" below). A view of the code around
+one task is not built; `praukron engine map` and `engine impact` answer as text.
 **Review** separates current owner decisions from
 future obligations, assumptions and answered items. **Audit** preserves acceptance
 evidence, governance, operations, ADRs and history. Search everything (Ctrl/Cmd+K

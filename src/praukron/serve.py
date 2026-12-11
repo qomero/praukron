@@ -30,8 +30,11 @@ def page(root: Path, lang: str | None = None) -> str:
         reviewer = respond.identity()
     except respond.RespondError:
         reviewer = ""
+    from . import layers
+
     return dashboard.render(project, analytics.report(project), compiler.as_json(project), interactive=True,
-                            reviewer=reviewer, lang=lang)
+                            reviewer=reviewer, lang=lang,
+                            architecture=layers.architecture(project, root, layers.index_path(root)))
 
 
 def make_server(root: Path, port: int = 0, lang: str | None = None) -> tuple[HTTPServer, str, str]:

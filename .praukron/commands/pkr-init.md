@@ -3,8 +3,10 @@
 Create `.praukron/chronicle/` with `README.md`, `THESIS.md`, `PHASES.md`, `MODULES.md`,
 `TASKS.md`, `ACCEPTANCE.md`,
 `ADR/`, `INTENT.md`, `HANDOFF.md`, `JOURNAL.md`, `ASSUMPTIONS.md`,
-`RESPONSES.md`, and `COORDINATION.md` if absent, and `.praukron/compiled/`
-for compiled views.
+`RESPONSES.md`, `COORDINATION.md`, and `LAYERS.md` if absent, and
+`.praukron/compiled/` for compiled views. `LAYERS.md` starts with no layer:
+the architecture map then derives its layers from imports. Record the
+project's own layers there only when the owner names them.
 
 If the chronicle already contains tasks, decisions, intent, or journal entries,
 preserve them all and follow `.praukron/commands/pkr-resume.md`. Neither `new` nor
