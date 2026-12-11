@@ -24,6 +24,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import sys
 import tempfile
 from pathlib import Path
@@ -94,15 +95,27 @@ def _generated(data: bytes) -> bytes:
     return data.replace(os.linesep.encode("ascii"), b"\n")
 
 
+def _unversioned(data: bytes) -> bytes:
+    """A generated file with the release that generated it left out.
+
+    INDEX.md and the dashboard page name the version of praukron that wrote
+    them, which every release changes; the baseline compares what they say,
+    not which release said it."""
+    from praukron import layout
+
+    return data.replace(layout.version().encode("ascii"), b"<version>")
+
+
 def _chronicle(root: Path) -> dict[str, str]:
-    # Every authored file byte for byte; only the generated INDEX.md is read as text.
+    # Every authored file byte for byte; only the generated INDEX.md is read as text,
+    # without the version that generated it.
     authority = root / ".praukron" / "chronicle"
     found = {}
     for file in sorted(authority.rglob("*")):
         if file.is_file():
             name = file.relative_to(authority).as_posix()
             data = file.read_bytes()
-            found[name] = hashlib.sha256(_generated(data) if name == "INDEX.md" else data).hexdigest()
+            found[name] = hashlib.sha256(_unversioned(_generated(data)) if name == "INDEX.md" else data).hexdigest()
     return found
 
 
@@ -169,7 +182,7 @@ def run() -> dict:
             code, out = _cli(root, *argv)
             results["questions"].append({"argv": list(argv), "code": code, "output": out})
         code, out = _cli(root, "dashboard")
-        page = _generated((root / ".praukron" / "compiled" / "dashboard.html").read_bytes())
+        page = _unversioned(_generated((root / ".praukron" / "compiled" / "dashboard.html").read_bytes()))
         # The reply names the page with this system's path separator.
         results["dashboard"] = {"code": code, "output": out.replace(os.sep, "/"),
                                 "sha256": hashlib.sha256(page).hexdigest(),

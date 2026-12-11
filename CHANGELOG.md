@@ -10,6 +10,131 @@ something people depend on. Earlier numbers were not always chosen that way;
 4.4.0, for one, removed the old workflow names. The rule is in
 [`CONTRIBUTING.md`](CONTRIBUTING.md#choosing-the-version-number).
 
+## 4.7.0 — 2026-12-12
+
+- A project can name the layers of its architecture in an optional
+  `LAYERS.md` in the chronicle: one `## L-<id>: <name>` section per layer
+  with `Order:` (1 is the top) and `Paths:` (files, directories or patterns).
+  A new installation adds the file with no layer in it; an upgrade neither
+  adds nor replaces it.
+  `validate` warns about a path two layers claim and a path that matches no
+  file; a malformed layer is an error of the record.
+- `praukron engine layers` and a new Architecture map section in the
+  dashboard's Audit › Records draw the indexed code by those layers, in
+  order, with the paths no layer claims as unassigned, or by layers derived
+  from imports when none are recorded, and say which. A dependency from a
+  lower layer to a higher one, or a cycle between layers, is listed with the
+  files and lines that cause it, as a finding to read: never a validate error
+  and never a block on a write. The map is derived and never authority.
+- `compile` and every structured write now also write
+  `.praukron/compiled/chronicle.db`, a SQLite index derived from the chronicle:
+  one row per record section, the relations between records (dependencies,
+  governing decisions, criteria, references), the task-code references and the
+  search index, with full-text search where the platform's SQLite has FTS5. It
+  is refreshed by file hash and replaced atomically; a missing, stale or
+  corrupt index is rebuilt from the Markdown, which stays the only authority.
+- `project.json` no longer carries `references` and `searchIndex`. They are in
+  `chronicle.db` (tables `refs` and `search`), and a new `chronicleIndex` key
+  in their place names the file and counts each. Every other key is unchanged.
+  A tool that read either key from `project.json` reads it from the index.
+- A pull request that changes documentation only (Markdown, files under
+  `docs/` or `changelog.d/`, never `AGENTS.md` or the guidance the installer
+  delivers) now runs one CI job on Ubuntu, the unit suite and a check that
+  every relative link in the changed files resolves, instead of the full
+  platform matrix. Every other pull request, and every push to `main`, runs
+  the full matrix as before. `scripts/ci_docs.py` classifies the changed
+  files and checks the links, with the standard library only.
+- A `/pkr-dashboard` workflow opens the dashboard from an agent host, installed
+  beside the other workflows for Claude Code, OpenCode and Codex on a new
+  installation and an upgrade. With no argument the agent runs
+  `praukron dashboard --serve --open --port 0` in the background, records the
+  server's process, and reports the address with its token, that the server
+  listens on 127.0.0.1 only, that the token is not to be shared, and how to
+  stop it. `static` writes and opens the page without a server, `stop` stops
+  only the server the workflow recorded, and `--lang <code>` is passed to the
+  command. `AGENTS.md` lists it within its size budget.
+- A `/pkr-help` workflow and a `praukron help [name]` command list every
+  installed `/pkr-` workflow and every `praukron` command with a one-line
+  description, grouped as workflows, reading, writing and maintenance; with a
+  name, they show that workflow's or command's description and usage. The
+  list is read from the installed workflow files, which now carry a
+  `description` and `usage` in their front matter, and from the command-line
+  parser, so it follows any workflow or command added, removed or renamed.
+  `/pkr-help` is installed for every host on a new installation and an
+  upgrade, and `AGENTS.md` lists it within its size budget.
+- The documentation names C and C++ among the languages whose symbols a
+  task's close records with the graph library present. The README's limits,
+  the code graph document, the guide and the `/pkr-work` workflow no longer
+  list C and C++ as planned or as file references only.
+- The documentation now matches 4.7.0. The README's limits say that a
+  task's close records Python symbols, and with the graph library those of
+  TypeScript, TSX, JavaScript, Rust and Go, while C and C++ keep file
+  references. The code graph document and the guide list C and C++ symbols
+  as what is planned, the guide describes path alias resolution under the
+  engine's limits, and the overview of what lives where names `LAYERS.md`
+  and `compiled/chronicle.db`.
+- The counts that the embedded graph reports after `engine index` and a
+  refresh (`symbols`, `edges`, `resolved_edges` and each changed repository's
+  `resolve`) now describe the graph after path alias imports are resolved.
+  Before, they were taken before that step and left out the calls resolved
+  through a path alias, so they could be lower than what `engine status` and
+  `engine export` report for the same graph.
+- With the optional graph library present, a task's close now also records
+  the changed functions, methods, classes, structs, unions, enums and type
+  aliases of C (`.c`, `.h`) and C++ (`.cc`, `.cpp`, `.cxx`, `.hpp`, `.hh`,
+  `.hxx`) files, by the same rules, limits and unresolved reasons as the
+  other outlined languages. The library's outline (`praukron_graph_outline`)
+  reads both languages; a `.h` file is read as C. Namespaces keep `::` and a
+  method is joined to its class with `.` (`billing::Ledger.post`), whether it
+  is defined in its class or outside it (`void billing::Ledger::post()`).
+  Overloads, and a method declared in its class and defined outside it, are
+  one symbol whose range spans every definition. Without the library the
+  capture is unchanged.
+- With the optional graph library present, a task's close now also records
+  the changed functions, methods, structs, enums, traits, interfaces and type
+  aliases of Rust (`.rs`) and Go (`.go`) files, by the same rules, limits and
+  unresolved reasons as TypeScript. The library's outline
+  (`praukron_graph_outline`) reads both languages. A Go method is named
+  `Receiver.method`; a Rust method `Type.method` after its `impl` block's
+  type, trait `impl`s included, or `Trait.method` when a trait declares it,
+  with Rust modules kept as `module::Item`. Without the library the capture
+  is unchanged.
+- A task's close now records the changed functions, methods, classes,
+  interfaces, type aliases and enums of TypeScript, TSX and JavaScript files
+  (`.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs`, `.cjs`) when the
+  optional graph library is present, by the same rules and limits as Python
+  symbols. The library gains an outline of one file, read with its own
+  tree-sitter grammars and no index (`praukron_graph_outline`). A file the
+  grammar cannot parse is listed under `symbolsUnresolved` with the reason,
+  and the close goes on. Without the library the capture is unchanged:
+  Python symbols only.
+- The embedded graph resolves TypeScript and JavaScript imports written through
+  a path alias, such as `from "@/lib/auth"`. It reads `compilerOptions.paths`
+  and `baseUrl` from the nearest `tsconfig.json` or `jsconfig.json` above each
+  file, follows `extends` by relative path, and accepts comments and trailing
+  commas. A call through such an import now gets the same edge as a call
+  through a relative import, so `engine query callers` finds it. A project
+  without such a file is indexed as before.
+- `context`, `retrieve --json`, `explain --json`, `engine`, `scope`, `ref`,
+  `archive --json` and the JSON replies of every structured write, including
+  `--schema` and `--dry-run`, now print non-ASCII text as written in UTF-8
+  instead of `\u` escapes, so Vietnamese titles, responses and journal entries
+  cost agents their plain size. The JSON parses to the same values. Standard
+  output is still switched to UTF-8 when the console or pipe uses another
+  encoding, as on Windows. Files whose bytes are pinned (`project.json`, the
+  compiled views and the dashboard) are unchanged.
+- What an owner response records is narrower. The owner's decisions,
+  approvals, refusals, choices and feedback on the product or the work, given
+  outside `RESPONSES.md`, are still recorded there verbatim, attached to the
+  task, assumption or decision they concern. An operational instruction
+  (report progress, checkpoint, stop the machine, read CI, clean up) is
+  carried out and noted in the journal when it matters, not recorded as a
+  response, so it no longer rides in the packet every later agent on a task
+  reads. When unsure, the agent records it. `AGENTS.md`, the coordinate and
+  checkpoint workflows, the skill, the `RESPONSES.md` template, the guide and
+  the specification say so; `AGENTS.md` stays within its byte budget, and no
+  existing response changes.
+
 ## 4.6.0 — 2026-12-09
 
 - The dashboard has one right panel with two tabs, **Waiting for you** and
