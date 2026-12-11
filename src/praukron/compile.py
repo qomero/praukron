@@ -160,8 +160,12 @@ def _chronological(events: list) -> list:
 
 def load(root: Path, *, authority: Path | SnapshotPath | None = None) -> Project:
     """Load disk authority, or a captured read-only view through the same parsers."""
+    stamp = None
     if authority is None:
         authority = root / AUTHORITY_DIR
+        # Taken before parsing, so the chronicle index stores this project only
+        # when no file changed while it was parsed.
+        stamp = chronicle_index.fingerprint(root)[0]
     from . import mission
     phases, gates, milestones = parse_phases(authority / "PHASES.md")
     modules = parse_modules(authority / "MODULES.md")
@@ -231,6 +235,7 @@ def load(root: Path, *, authority: Path | SnapshotPath | None = None) -> Project
         if standing:
             project.current_phase = standing[-1].id
             break
+    project.fingerprint = stamp
     return project
 
 

@@ -2208,7 +2208,10 @@ actually needs.
   the second and rebuild it; never hand-edit it. That includes
   `compiled/chronicle.db`, the SQLite index of the chronicle: it holds the
   task-code references and the search index that `project.json` no longer
-  carries, and a missing, stale or corrupt one is rebuilt from the Markdown.
+  carries, and the parsed records `context`, `retrieve` and `explain` read
+  instead of parsing the chronicle again. A missing, stale or corrupt one is
+  rebuilt from the Markdown by the next compile or write; until then those
+  commands parse the Markdown and answer the same.
 - **A contract freezes when its task starts.** Changing it takes an Acceptance
   Change Request, not an edit. This is the rule that makes "done" mean anything.
 - **`DONE` is not `HUMAN_VERIFIED`.** Completion and confidence are separate

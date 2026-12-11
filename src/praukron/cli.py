@@ -24,6 +24,15 @@ def _load(root: Path) -> Project:
     return compiler.load(root)
 
 
+def _read(root: Path) -> Project:
+    """The project for a command that only reads: `context`, `retrieve` and
+    `explain` take it from the chronicle index when the index was built from the
+    files as they are now, and parse the Markdown otherwise. Both give the same
+    records, so the answer is the same either way."""
+    project = chronicle_index.project(root)
+    return project if project is not None else compiler.load(root)
+
+
 def _fail(message: str) -> int:
     print(message, file=sys.stderr)
     return 1
@@ -275,7 +284,7 @@ def cmd_status(root: Path, args: argparse.Namespace) -> int:
 
 
 def cmd_explain(root: Path, args: argparse.Namespace) -> int:
-    project = _load(root)
+    project = _read(root)
     try:
         detail = analytics.explain(project, args.task)
     except KeyError:
@@ -316,7 +325,7 @@ def cmd_explain(root: Path, args: argparse.Namespace) -> int:
 
 
 def cmd_context(root: Path, args: argparse.Namespace) -> int:
-    project = _load(root)
+    project = _read(root)
     if args.module:
         if args.task:
             return _fail("give a task or --module, not both")
@@ -590,7 +599,7 @@ def cmd_authority(root: Path, args: argparse.Namespace) -> int:
 
 
 def cmd_retrieve(root: Path, args: argparse.Namespace) -> int:
-    project = _load(root)
+    project = _read(root)
     if args.budget < 0:
         return _fail("--budget must be 0 (no budget) or a positive number of tokens")
     if args.package:

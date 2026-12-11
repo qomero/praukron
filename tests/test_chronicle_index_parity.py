@@ -2,7 +2,9 @@
 
 The baseline was recorded on the code before the index existed. A difference
 here means a write command, or how context, retrieve or explain choose and
-print records, changed.
+print records, changed. Since T-CHRONICLE-INDEX-02 those three take their
+parsed records from the index, so the same baseline also holds the index path
+to the Markdown path's answers.
 """
 
 from __future__ import annotations
@@ -17,13 +19,16 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import parity_chronicle  # noqa: E402
+from praukron import chronicle_index  # noqa: E402
 
 
 class ParityTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.baseline = json.loads(parity_chronicle.BASELINE.read_text(encoding="utf-8"))
+        del chronicle_index.ANSWERED[:]
         cls.results = parity_chronicle.run()
+        cls.answered = list(chronicle_index.ANSWERED)
 
     def test_compile_leaves_the_same_chronicle(self):
         self.assertEqual(self.baseline["compile"], self.results["compile"])
@@ -39,6 +44,10 @@ class ParityTests(unittest.TestCase):
         for before, after in zip(self.baseline["questions"], self.results["questions"]):
             with self.subTest(question=" ".join(before["argv"])):
                 self.assertEqual(before, after)
+
+    def test_context_retrieve_and_explain_answered_from_the_index(self):
+        asked = [q for q in parity_chronicle.QUESTIONS if q[0] in ("context", "retrieve", "explain")]
+        self.assertEqual(self.answered, ["index"] * len(asked))
 
     def test_the_dashboard_page_renders_the_same(self):
         self.assertEqual(self.baseline["dashboard"], self.results["dashboard"])

@@ -15,13 +15,18 @@ the Markdown in memory. It is never authority, and a write never fails on it.
 
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 import json
 import os
 import re
 import sys
+import types
+import typing
+import zlib
+from contextlib import closing
 from pathlib import Path, PurePosixPath
-from typing import Any, Iterable
+from typing import Any, Callable, Iterable
 
 try:
     import sqlite3
@@ -31,7 +36,7 @@ except ImportError:  # a Python built without it: every reader bypasses the inde
 from .layout import AUTHORITY_DIR, COMPILED_DIR
 
 FILE = "chronicle.db"
-SCHEMA = "1"
+SCHEMA = "2"
 
 # Record files by name, at the chronicle's top or in an archived phase.
 KINDS = {
@@ -60,6 +65,7 @@ CREATE TABLE refs(seq INTEGER PRIMARY KEY, id TEXT NOT NULL, task TEXT NOT NULL,
 CREATE INDEX refs_task ON refs(task);
 CREATE TABLE search(seq INTEGER PRIMARY KEY, kind TEXT NOT NULL, id TEXT NOT NULL, title TEXT NOT NULL,
   destination TEXT NOT NULL, source TEXT NOT NULL, text TEXT NOT NULL);
+CREATE TABLE project(fingerprint TEXT NOT NULL, sha256 TEXT NOT NULL, data BLOB NOT NULL);
 """
 _FTS = "CREATE VIRTUAL TABLE search_fts USING fts5(text, content='search', content_rowid='seq')"
 # The relation tables, each rewritten only when its rows change.
@@ -306,6 +312,7 @@ def write(root: Path, project, data: dict) -> Path | None:
             else:
                 _quick(con)
             _refresh(con, authority, getattr(project, "record_bytes", {}) or {}, rows, counts)
+            _store(con, project, root)
             con.commit()
         finally:
             if con is not None:
@@ -456,3 +463,203 @@ def content(file: Path) -> dict[str, list[tuple]]:
         return {t: con.execute(f"SELECT * FROM {t} ORDER BY {order.get(t, 'seq')}").fetchall() for t in tables}
     finally:
         con.close()
+
+
+# ---------------------------------------------------------------- the parsed project
+#
+# `context`, `retrieve` and `explain` take their parsed records from here: the
+# project compile loaded, stored with a fingerprint of everything it was parsed
+# from. A reader that finds the fingerprint unchanged decodes the project
+# instead of parsing the Markdown again; any other reader parses the Markdown.
+# Either way the records are the same, so routing, selection and output are too.
+
+
+def fingerprint(root: Path) -> tuple[str, dict[str, bytes]]:
+    """A digest of every file the parsers read, of where the project is, and of
+    the code that parses it; with the bytes of each file, by chronicle path.
+
+    Every file under the chronicle counts, archives and their order files
+    included; only the generated INDEX.md, which nothing parses, is left out."""
+    authority = root / AUTHORITY_DIR
+    sha = hashlib.sha256()
+    for part in (SCHEMA, str(root), _code_digest()):
+        sha.update(part.encode("utf-8") + b"\0")
+    found: dict[str, bytes] = {}
+    if authority.is_dir():
+        for item in sorted(authority.rglob("*")):
+            relative = item.relative_to(authority).as_posix()
+            if relative == "INDEX.md" or not item.is_file():
+                continue
+            data = item.read_bytes()
+            found[relative] = data
+            sha.update(relative.encode("utf-8") + b"\0" + str(len(data)).encode("ascii") + b"\0")
+            sha.update(data)
+    return sha.hexdigest(), found
+
+
+_CODE: list[str] = []
+
+
+def _code_digest() -> str:
+    # A change to any parser invalidates every stored project.
+    if not _CODE:
+        sha = hashlib.sha256()
+        here = Path(__file__).resolve().parent
+        for item in sorted(here.glob("*.py")):
+            sha.update(item.name.encode("utf-8") + b"\0" + item.read_bytes())
+        _CODE.append(sha.hexdigest())
+    return _CODE[0]
+
+
+# Fields of the project that are not stored: the bytes are read back from the
+# files the fingerprint covers, and the fingerprint is the reader's own.
+_UNSTORED = ("record_bytes", "fingerprint")
+
+
+def _encode(value: Any) -> Any:
+    if dataclasses.is_dataclass(value) and not isinstance(value, type):
+        return [_encode(getattr(value, f.name)) for f in dataclasses.fields(value) if f.name not in _UNSTORED]
+    if isinstance(value, (list, tuple)):
+        return [_encode(item) for item in value]
+    if isinstance(value, dict):
+        if not all(isinstance(key, str) for key in value):
+            raise ValueError("a mapping with a key that is not text cannot be stored")
+        return {key: _encode(item) for key, item in value.items()}
+    if value is None or isinstance(value, (str, int, float, bool)):
+        return value
+    raise ValueError(f"a {type(value).__name__} cannot be stored")
+
+
+_DECODERS: dict[Any, Callable[[Any], Any]] = {}
+
+
+def _same(value: Any) -> Any:
+    return value
+
+
+def _decoder(hint: Any) -> Callable[[Any], Any]:
+    """A function that rebuilds a value of type `hint` from its stored form."""
+    try:
+        return _DECODERS[hint]
+    except (KeyError, TypeError):
+        pass
+    origin, args = typing.get_origin(hint), typing.get_args(hint)
+    if dataclasses.is_dataclass(hint):
+        hints = typing.get_type_hints(hint)
+        names = [f.name for f in dataclasses.fields(hint) if f.name not in _UNSTORED]
+        parts = [_decoder(hints[name]) for name in names]
+        plain = [n for n, part in enumerate(parts) if part is not _same]
+        if not plain:
+            def build(value: Any, cls=hint, names=names) -> Any:
+                return cls(**dict(zip(names, value)))
+        else:
+            def build(value: Any, cls=hint, names=names, parts=parts) -> Any:
+                return cls(**{name: part(item) for name, part, item in zip(names, parts, value)})
+        found = build
+    elif origin in (typing.Union, types.UnionType):
+        options = [a for a in args if a is not type(None)]
+        inner = _decoder(options[0]) if len(options) == 1 else None
+        if inner is None:
+            if any(_decoder(a) is not _same for a in options):
+                raise ValueError(f"cannot store a value of type {hint}")
+            found = _same
+        elif inner is _same:
+            found = _same
+        else:
+            found = lambda value, inner=inner: None if value is None else inner(value)  # noqa: E731
+    elif origin is list:
+        inner = _decoder(args[0]) if args else _same
+        found = _same if inner is _same else (lambda value, inner=inner: [inner(v) for v in value])
+    elif origin is tuple:
+        inner = _decoder(args[0]) if args else _same
+        found = lambda value, inner=inner: tuple(inner(v) for v in value)  # noqa: E731
+    elif origin is dict:
+        inner = _decoder(args[1]) if args else _same
+        found = _same if inner is _same else (
+            lambda value, inner=inner: {k: inner(v) for k, v in value.items()})
+    elif origin is typing.Literal or hint in (str, int, float, bool, dict, list, Any, type(None)):
+        found = _same
+    else:
+        raise ValueError(f"cannot store a value of type {hint}")
+    _DECODERS[hint] = found
+    return found
+
+
+def _pack(project) -> bytes:
+    from .model import Project
+
+    stored = {"project": _encode(project), "bytes": sorted(project.record_bytes)}
+    data = zlib.compress(_dump(stored).encode("utf-8"), 1)
+    # Stored only when it decodes to the very project it came from.
+    again = _unpack(data, dict(project.record_bytes), Project)
+    if again != project or again.journal_validation != project.journal_validation:
+        raise ValueError("the project does not decode to itself")
+    return data
+
+
+def _unpack(data: bytes, contents: dict[str, bytes], cls):
+    stored = json.loads(zlib.decompress(data))
+    project = _decoder(cls)(stored["project"])
+    project.record_bytes = {name: contents[name] for name in stored["bytes"]}
+    return project
+
+
+def _store(con, project, root: Path) -> None:
+    """Store the parsed project, when it was parsed from the files as they are
+    now: the fingerprint taken before parsing must still hold."""
+    con.execute("DELETE FROM project")
+    stamp = getattr(project, "fingerprint", None)
+    if not stamp or fingerprint(root)[0] != stamp:
+        return
+    try:
+        data = _pack(project)
+    except (ValueError, TypeError, KeyError) as error:
+        print(f"praukron: the parsed project was not stored in the chronicle index ({error}); "
+              f"context, retrieve and explain parse the Markdown instead.", file=sys.stderr)
+        return
+    con.execute("INSERT INTO project(fingerprint, sha256, data) VALUES (?, ?, ?)",
+                (stamp, hashlib.sha256(data).hexdigest(), data))
+
+
+# How the last `project()` call was answered, for tests and the benchmark.
+ANSWERED: list[str] = []
+
+
+def project(root: Path):
+    """The parsed project the index holds, when it was parsed from the files
+    exactly as they are now; None otherwise, and then the caller parses the
+    Markdown. Never rebuilds the index, and never fails on it: a missing, stale
+    or corrupt index only means the Markdown is parsed."""
+    from .model import Project
+
+    file = path(root)
+    if sqlite3 is None or not file.is_file():
+        ANSWERED.append("markdown: no index")
+        return None
+    try:
+        with closing(sqlite3.connect(f"{file.as_uri()}?mode=ro", uri=True)) as con:
+            schema = con.execute("SELECT value FROM meta WHERE key = 'schema'").fetchone()
+            row = con.execute("SELECT fingerprint, sha256, data FROM project").fetchone() \
+                if schema and schema[0] == SCHEMA else None
+    except sqlite3.Error:
+        ANSWERED.append("markdown: unreadable index")
+        return None
+    if row is None:
+        ANSWERED.append("markdown: no stored project")
+        return None
+    stamp, digest_, data = row
+    current, contents = fingerprint(root)
+    if stamp != current:
+        ANSWERED.append("markdown: stale index")
+        return None
+    if not isinstance(data, bytes) or hashlib.sha256(data).hexdigest() != digest_:
+        ANSWERED.append("markdown: corrupt index")
+        return None
+    try:
+        found = _unpack(data, contents, Project)
+    except (ValueError, TypeError, KeyError, IndexError, zlib.error):
+        ANSWERED.append("markdown: corrupt index")
+        return None
+    found.fingerprint = current
+    ANSWERED.append("index")
+    return found

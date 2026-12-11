@@ -816,6 +816,9 @@ class Project:
     # Exact bytes parsed for writable records; never serialized into compiled views.
     record_bytes: dict[str, bytes] = field(default_factory=dict, repr=False, compare=False)
     journal_validation: list[Finding] | None = field(default=None, repr=False, compare=False)
+    # The chronicle index's digest of the files this project was parsed from,
+    # taken before parsing; None for a captured view (chronicle_index.py).
+    fingerprint: str | None = field(default=None, repr=False, compare=False)
 
     @property
     def policy(self) -> Policy:

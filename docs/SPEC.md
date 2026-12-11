@@ -91,6 +91,7 @@ derived from it and never edited. It is written with the standard library's
 | `criteria` | `contract`, `criterion`, `task`, `class`, `state`, `file` |
 | `refs` | One per compiled task-code reference, in the order project.json used to carry them, with the full object as JSON in `data` |
 | `search` | The search index entries; `search_fts` indexes their text with FTS5 where the platform's SQLite has it (`meta.search` says which) |
+| `project` | The parsed project compile loaded, compressed, with the SHA-256 of its stored bytes and a `fingerprint` of every chronicle file (all but the generated `INDEX.md`), of the project's path and of the code that parses it |
 | `files`, `meta` | The hash of each record file read, the schema version, the counts and the digests of each table |
 
 Compile and every structured write refresh it by file hash: a file whose bytes
@@ -99,6 +100,13 @@ written to a temporary file and then replaced. An index that is missing, stale,
 corrupt or edited by hand is rebuilt from the Markdown; where SQLite cannot be
 used it is bypassed, and readers derive the same rows from the Markdown. No
 command refuses a write because of it.
+
+`context`, `retrieve` and `explain` take their parsed records from the
+`project` table when its fingerprint matches the files as they are now, and
+parse the Markdown otherwise: when the index is missing, stale, corrupt or of
+an older schema, or the project was not stored (a file changed while compile
+parsed it). They never rebuild the index. Either way the records are the same,
+so routing, selection, ranking and every answer are byte for byte the same.
 
 A project may name itself with a `Project:` line above the first heading of
 `PHASES.md`. Without one the directory name is used, which is what every
