@@ -205,8 +205,8 @@ Where Praukron is the weaker choice:
   `AGENTS.md` and a context packet before it starts work.
 - **Symbols are captured for some languages only.** A task's close records
   Python symbols, and with the graph library those of TypeScript, TSX,
-  JavaScript, Rust and Go. Other languages, C and C++ among them, get file
-  references, and their symbols by hand.
+  JavaScript, Rust, Go, C and C++. Other languages get file references, and
+  their symbols by hand.
 - **There is no semantic search over memories.** Retrieval follows the
   generated index and record identifiers, not embeddings.
 

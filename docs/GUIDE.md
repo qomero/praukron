@@ -1018,8 +1018,7 @@ the chronicle alone. The second is answered by `praukron engine impact <task>`
 (above), which lists what a change must be checked against; whether it
 conflicts stays a judgment the reader makes and records.
 
-The following are planned and not in `main`, in this order: symbols for
-C and C++, the other bundled languages, recorded at a task's close; a view of the task
+The following are planned and not in `main`, in this order: a view of the task
 map in the dashboard; the library delivered by the
 installer and the release; and a container fallback and a PostgreSQL store for
 large codebases.
