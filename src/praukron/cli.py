@@ -972,6 +972,114 @@ def cmd_migrate(root: Path, args: argparse.Namespace) -> int:
     return 0
 
 
+# `praukron help` groups every command by what it does to the project. A
+# command missing here fails the test that compares this with the parser.
+COMMAND_GROUPS = {
+    "Reading": ("status", "explain", "context", "retrieve", "refs", "why", "preflight", "domains", "dashboard"),
+    "Writing": ("journal", "handoff", "batch", "task", "contract", "criterion", "module", "acr", "ref",
+                "scope", "respond", "authority"),
+    "Maintenance": ("validate", "compile", "graph", "migrate", "codegraph", "engine", "archive", "help"),
+}
+
+
+def _front_matter(text: str) -> dict[str, str]:
+    """The `key: value` lines between a file's opening `---` lines."""
+    lines = text.splitlines()
+    if not lines or lines[0].strip() != "---":
+        return {}
+    fields: dict[str, str] = {}
+    for line in lines[1:]:
+        if line.strip() == "---":
+            return fields
+        key, sep, value = line.partition(":")
+        if sep:
+            fields[key.strip()] = value.strip()
+    return {}
+
+
+def workflows(root: Path) -> list[dict[str, str]]:
+    """Every installed `/pkr-` workflow, with its description and usage, read from its file."""
+    found = []
+    for path in sorted((root / layout.COMMANDS_DIR).glob("pkr-*.md")):
+        fields = _front_matter(path.read_text(encoding="utf-8"))
+        name = "/" + path.stem
+        found.append({"name": name, "description": fields.get("description", ""),
+                      "usage": fields.get("usage", name), "file": f"{layout.COMMANDS_DIR}/{path.name}"})
+    return found
+
+
+def _subcommands(parser: argparse.ArgumentParser) -> argparse._SubParsersAction | None:
+    return next((a for a in parser._actions if isinstance(a, argparse._SubParsersAction)), None)
+
+
+def commands() -> list[dict]:
+    """Every `praukron` command, with its one-line help and subcommands, read from the parser."""
+    action = _subcommands(build_parser())
+    helps = {choice.dest: choice.help or "" for choice in action._choices_actions}
+    found = []
+    for name, sub in action.choices.items():
+        nested = _subcommands(sub)
+        found.append({"name": name, "description": helps.get(name, ""), "parser": sub,
+                      "subcommands": list(nested.choices) if nested else []})
+    return found
+
+
+def _describe(wanted: str, flows: list[dict[str, str]], cmds: list[dict]) -> str | None:
+    """The description and usage of every workflow and command with that name, or None."""
+    bare = wanted.lstrip("/")
+    shown = [f"{f['name']}: {f['description']}\nUsage: {f['usage']}\nFollow {f['file']}."
+             for f in flows if f["name"] in ("/" + bare, "/pkr-" + bare)]
+    words = wanted.split()
+    if words[:1] == ["praukron"]:
+        words = words[1:]
+    cmd = next((c for c in cmds if words and c["name"] == words[0]), None)
+    if cmd is not None and not wanted.startswith(("/", "pkr-")):
+        parser, description = cmd["parser"], cmd["description"]
+        for word in words[1:]:
+            nested = _subcommands(parser)
+            if nested is None or word not in nested.choices:
+                parser = None
+                break
+            description = next((c.help or "" for c in nested._choices_actions if c.dest == word), "")
+            parser = nested.choices[word]
+        if parser is not None:
+            shown.append(f"praukron {' '.join(words)}: {description}\n{parser.format_help().rstrip()}")
+    return "\n\n".join(shown) if shown else None
+
+
+def cmd_help(root: Path, args: argparse.Namespace) -> int:
+    flows, cmds = workflows(root), commands()
+    wanted = " ".join(args.name).strip()
+    if wanted:
+        found = _describe(wanted, flows, cmds)
+        if found is not None:
+            print(found)
+            return 0
+        print(f"No workflow or command named {wanted!r}.\n", file=sys.stderr)
+    rows: list[tuple[str, list[tuple[str, str]]]] = [
+        ("Workflows", [(f["usage"], f["description"]) for f in flows])]
+    by_name = {c["name"]: c for c in cmds}
+    for group, names in COMMAND_GROUPS.items():
+        entries = []
+        for name in names:
+            if name in by_name:
+                cmd = by_name.pop(name)
+                description, subs = cmd["description"], cmd["subcommands"]
+                if subs and not all(sub in description for sub in subs):
+                    description += f" ({', '.join(subs)})"
+                entries.append((name, description))
+        rows.append((group, entries))
+    if by_name:
+        rows.append(("Other", [(c["name"], c["description"]) for c in by_name.values()]))
+    width = max(len(label) for _, entries in rows for label, _ in entries)
+    for number, (group, entries) in enumerate(rows):
+        print(("\n" if number else "") + group)
+        for label, description in entries:
+            print(f"  {label.ljust(width)}  {description}")
+    print("\nRun `praukron help <name>` for one workflow or command.")
+    return 1 if wanted else 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="praukron",
@@ -1328,6 +1436,11 @@ def build_parser() -> argparse.ArgumentParser:
     packet.add_argument("--pretty", action="store_true", help="indent the JSON for reading")
     packet.set_defaults(handler=cmd_context)
 
+    guide = subparsers.add_parser(
+        "help", help="list every workflow and command with a one-line description, or describe one")
+    guide.add_argument("name", nargs="*", help="a workflow such as pkr-work, or a command such as task add")
+    guide.set_defaults(handler=cmd_help)
+
     return parser
 
 
@@ -1346,7 +1459,10 @@ def main(argv: list[str] | None = None) -> int:
         return args.handler(Path.cwd(), args)
     try:
         start = (Path(args.directory) if args.directory else Path.cwd()).resolve()
-        if args.command == "archive":
+        if args.command == "help":
+            # Help needs the installed workflows, not a chronicle.
+            root = next((p for p in (start, *start.parents) if (p / layout.COMMANDS_DIR).is_dir()), start)
+        elif args.command == "archive":
             # A stale apply must reach the locked check even if TASKS.md was removed.
             root = next((p for p in (start, *start.parents) if (p / layout.AUTHORITY_DIR).is_dir()), None)
             if root is None:

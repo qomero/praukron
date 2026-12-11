@@ -1,3 +1,8 @@
+---
+description: Resume work from the Praukron chronicle
+usage: /pkr-resume
+---
+
 # /pkr-resume
 
 Recover the project from the chronicle alone. Start with
