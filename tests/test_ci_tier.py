@@ -117,6 +117,34 @@ class SensitiveAreas(unittest.TestCase):
                         ci_tier.sensitive_area(f"src/praukron/{path.name}"),
                         f"{path.name} uses {sorted(used)}: add it to SENSITIVE_AREAS in scripts/ci_tier.py")
 
+    # Each builds temporary Git repositories and runs git as a child process.
+    FULL_SCOPE_TESTS = {"tests/test_scope_attribution.py", "tests/test_scope_capture.py",
+                        "tests/test_scope_reflog.py", "tests/test_scope_symbols.py"}
+    # Compares records in a fixture: no Git or child process. Its writes go through
+    # mutate.py, which is in SENSITIVE_AREAS itself.
+    LIGHT_SCOPE_TESTS = {"tests/test_scope_compare.py"}
+
+    def test_a_change_to_the_scope_comparison_gets_the_light_tier(self):
+        """AC-T-CI-TIERS-SCOPE-01-01."""
+        self.assertEqual(tier("src/praukron/scope_compare.py", "tests/test_scope_compare.py",
+                              "changelog.d/T-X-01.md"), "light")
+
+    def test_each_scope_test_that_runs_git_gets_the_full_matrix(self):
+        """AC-T-CI-TIERS-SCOPE-01-02."""
+        for path in sorted(self.FULL_SCOPE_TESTS):
+            with self.subTest(path=path):
+                self.assertEqual(tier(path), "full")
+
+    def test_every_scope_test_module_is_in_one_of_the_two_lists(self):
+        found = {f"tests/{path.name}" for path in (ROOT / "tests").glob("test_scope*.py")}
+        self.assertEqual(
+            found, self.FULL_SCOPE_TESTS | self.LIGHT_SCOPE_TESTS,
+            "a scope test that runs Git, child processes or platform file handling goes in SENSITIVE_AREAS "
+            "of scripts/ci_tier.py and FULL_SCOPE_TESTS; any other goes in LIGHT_SCOPE_TESTS")
+        for path in sorted(self.LIGHT_SCOPE_TESTS):
+            with self.subTest(path=path):
+                self.assertEqual(tier(path), "light")
+
     def test_a_name_git_quotes_and_an_empty_change_get_the_full_matrix(self):
         self.assertEqual(tier('"native/a\\tb.rs"', "src/praukron/why.py"), "full")
         self.assertEqual(tier(), "full")
