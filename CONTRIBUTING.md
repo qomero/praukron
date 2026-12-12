@@ -48,7 +48,7 @@ To see the tool on a real chronicle, install it into a scratch repository with
 | classify changed files | Which tier the run gets, and why (`scripts/ci_tier.py`); the reason is in the run's summary |
 | documentation only | The unit suite on Ubuntu with Python 3.13, and every relative link in the changed files resolves (`scripts/ci_docs.py links`) |
 | light tier | The unit and installer suites pass on Ubuntu with Python 3.9, the oldest supported |
-| tests | The full matrix: the unit and installer suites pass on Linux, macOS and Windows, across supported Python versions |
+| tests | The full matrix: the unit and installer suites pass on Linux, macOS and Windows, across supported Python versions. Windows takes four jobs: the unit suite in three parts (`scripts/ci_parts.py`) and the installer suite alone |
 | no network, no dependencies | The runtime imports nothing outside the standard library |
 
 The supported Python floor is whatever the matrix proves, not what this file
