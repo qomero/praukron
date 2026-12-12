@@ -690,6 +690,16 @@ extract_block() {
   if [ "$(wc -l < "$1")" -lt "${lines#* }" ]; then printf '\n'; fi
 }
 
+as_block() {
+  # $1 file, $2 the first line of its block: standard input, in the line
+  # endings of that line.
+  if [ "$(tail -n "+$2" "$1" | head -n 1 | tr -dc '\r' | wc -c)" -gt 0 ]; then
+    to_crlf
+  else
+    tr -d '\r'
+  fi
+}
+
 replace_block() {
   # $1 file, $2 start marker, $3 end marker, $4 new block: the file with the
   # new block, in the line endings of the old one, in place of its first block.
@@ -698,55 +708,59 @@ replace_block() {
   first=${lines% *}
   last=${lines#* }
   if [ "$first" -gt 1 ]; then head -n $((first - 1)) "$1"; fi
-  if [ "$(tail -n "+$first" "$1" | head -n 1 | tr -dc '\r' | wc -c)" -gt 0 ]; then
-    to_crlf < "$4"
-  else
-    tr -d '\r' < "$4"
-  fi
+  as_block "$1" "$first" < "$4"
   tail -n "+$((last + 1))" "$1"
 }
 
 # The Agent skills pointer of the Wayfinder extension. In a kept, edited block,
-# `insert` adds it just before the end marker when the block has no
-# `## Agent skills` line, and `remove` deletes its lines only when they equal
-# the shipped pointer byte for byte. Status 0 only when the file changed.
+# `insert` adds it, in the line endings of the block, just before the end
+# marker when the block has no `## Agent skills` line, and `remove` deletes its
+# lines only when they equal the shipped pointer byte for byte, with LF or with
+# CRLF endings. Status 0 only when the file changed.
 pointer="$source_dir/templates/wayfinder/agent-skills.md"
 pointer_action=
 edit_pointer() {
-  # $1 file, $2 start marker, $3 end marker.
-  [ -n "$pointer_action" ] && [ -f "$pointer" ] || return 1
-  # A file whose last line has no newline keeps it that way.
-  final_newline=1
-  [ -z "$(tail -c 1 "$1")" ] || final_newline=0
-  awk -v s="$2" -v e="$3" -v src="$pointer" -v action="$pointer_action" -v nl="$final_newline" '
-    BEGIN { while ((getline line < src) > 0) p[++n] = line }
-    { l[++m] = $0 }
-    END {
-      if (!n) exit 1
-      for (i = 1; i <= m; i++) {
-        if (!start && index(l[i], s)) start = i
-        if (start && !end && index(l[i], e)) end = i
-      }
-      if (!end) exit 1
-      if (action == "insert") {
-        for (i = start; i < end; i++) if (l[i] == "## Agent skills" || l[i] == "## Agent skills\r") exit 1
-        for (i = 1; i <= m; i++) {
-          if (i == end) for (j = 1; j <= n; j++) o[++k] = p[j]
-          o[++k] = l[i]
-        }
-      } else {
-        for (i = start + 1; i + n <= end; i++) {
+  # $1 file, $2 start marker, $3 end marker. As in replace_block, awk only
+  # finds the lines, and every byte around the pointer is copied as it is.
+  [ -n "$pointer_action" ] && [ -s "$pointer" ] || return 1
+  lines=$(block_lines "$1" "$2" "$3") || return 1
+  first=${lines% *}
+  last=${lines#* }
+  if [ "$pointer_action" = insert ]; then
+    awk -v first="$first" -v last="$last" '
+      NR >= first && NR < last && ($0 == "## Agent skills" || $0 == "## Agent skills\r") { exit 1 }
+    ' "$1" || return 1
+    {
+      if [ "$last" -gt 1 ]; then head -n $((last - 1)) "$1"; fi
+      as_block "$1" "$first" < "$pointer"
+      tail -n "+$last" "$1"
+    } > "$1.praukron-new"
+  else
+    # awk names the places where the lines of the pointer stand, whatever
+    # their CRs; cmp then decides on the bytes.
+    count=$(awk 'END { print NR }' "$pointer")
+    at=
+    for line in $(awk -v first="$first" -v last="$last" -v src="$pointer" '
+      BEGIN { while ((getline text < src) > 0) { gsub(/\r/, "", text); p[++n] = text } }
+      NR > first && NR < last { gsub(/\r/, ""); l[NR] = $0 }
+      END {
+        for (i = first + 1; i + n <= last; i++) {
           same = 1
           for (j = 1; j <= n && same; j++) if (l[i + j - 1] != p[j]) same = 0
-          if (same) { at = i; break }
+          if (same) print i
         }
-        if (!at) exit 1
-        for (i = 1; i <= m; i++) if (i < at || i >= at + n) o[++k] = l[i]
       }
-      for (i = 1; i < k; i++) print o[i]
-      if (nl) print o[k]; else printf "%s", o[k]
-    }
-  ' "$1" > "$1.praukron-new" || { rm -f "$1.praukron-new"; return 1; }
+    ' "$1"); do
+      tail -n "+$line" "$1" | head -n "$count" > "$1.praukron-new"
+      if tr -d '\r' < "$pointer" | cmp -s - "$1.praukron-new" ||
+        to_crlf < "$pointer" | cmp -s - "$1.praukron-new"; then
+        at=$line
+        break
+      fi
+    done
+    [ -n "$at" ] || { rm -f "$1.praukron-new"; return 1; }
+    { head -n $((at - 1)) "$1"; tail -n "+$((at + count))" "$1"; } > "$1.praukron-new"
+  fi
   cat "$1.praukron-new" > "$1"
   rm -f "$1.praukron-new"
 }
@@ -789,9 +803,9 @@ install_block() {
 "
       else
         if [ "$complete" -eq 1 ] && edit_pointer "$file" "$3" "$4" &&
-          extract_block "$file" "$3" "$4" > "$block" && cmp -s "$2" "$block"; then
+          extract_block "$file" "$3" "$4" > "$block" && same_text "$2" "$block"; then
           # The pointer was all that differed: the kept block is now the new one.
-          record "$(sum_of "$block")" "$5"
+          record "$(sum_of "$2")" "$5"
         else
           stage "$2" "$1" "$5"
         fi
