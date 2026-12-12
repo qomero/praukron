@@ -916,6 +916,7 @@ PY
   printf '# My rules\n' >> "$upgrade/AGENTS.md"
   each_guidance_file crlf "$upgrade"
   endings crlf "$upgrade/.praukron/runtime/GUIDANCE" "$upgrade/.praukron/runtime/VERSION"
+  cp -R "$upgrade" "$upgrade-awk"
   "$root/install.sh" existing "$upgrade" --no-link > "$upgrade/output"
   # The block in AGENTS.md keeps the line endings of its file.
   { cat "$root/AGENTS.md"; printf '# My rules\n'; } > "$fixture/expected-agents"
@@ -923,6 +924,33 @@ PY
   cmp "$fixture/expected-agents" "$upgrade/AGENTS.md"
   cp "$root/AGENTS.md" "$upgrade/AGENTS.md"
   nothing_staged "$upgrade" "2.3.0, recorded as LF, checked out as CRLF"
+  # The same with an awk that drops every CR it reads, as in Git for Windows,
+  # and with a CR inside a line, which such an awk must not hide.
+  upgrade="$upgrade-awk"
+  mkdir "$fixture/awk-bin"
+  cat > "$fixture/awk-bin/awk" <<SH
+#!/bin/sh
+for last; do :; done
+if [ \$# -gt 1 ] && [ -f "\$last" ]; then
+  tr -d '\\r' < "\$last" > "$fixture/awk-input.\$\$"
+  n=\$#
+  while [ "\$n" -gt 1 ]; do set -- "\$@" "\$1"; shift; n=\$((n - 1)); done
+  shift
+  "$(command -v awk)" "\$@" "$fixture/awk-input.\$\$"
+else
+  tr -d '\\r' | "$(command -v awk)" "\$@"
+fi
+SH
+  chmod +x "$fixture/awk-bin/awk"
+  test "$(printf 'a\r\n' | PATH="$fixture/awk-bin:$PATH" awk '{ print length($0) }')" = 1
+  printf 'one\rtwo\r\n' >> "$upgrade/.praukron/commands/praukron-work.md"
+  cp "$upgrade/.praukron/commands/praukron-work.md" "$fixture/inner-cr"
+  printf '# No newline at the end' >> "$upgrade/AGENTS.md"
+  printf '# No newline at the end' >> "$fixture/expected-agents"
+  PATH="$fixture/awk-bin:$PATH" "$root/install.sh" existing "$upgrade" --no-link > "$upgrade/output"
+  cmp "$fixture/expected-agents" "$upgrade/AGENTS.md"
+  cmp "$fixture/inner-cr" "$upgrade/.praukron/commands/praukron-work.md"
+  test "$(staged_by "$upgrade/output")" = '  .praukron/commands/praukron-work.md'
 
   # A file whose record is out of date. Upgrading the CRLF project from 2.2.4 to
   # 2.3.0 staged what had changed and kept the old checksum; the person then
