@@ -83,7 +83,12 @@ SENSITIVE_AREAS = {
         "tests/test_archive*.py",
         "tests/test_preflight.py",
         "tests/test_respond.py",
-        "tests/test_scope*.py",
+        # The scope tests that run Git. A new tests/test_scope*.py goes here or
+        # in LIGHT_SCOPE_TESTS of tests/test_ci_tier.py.
+        "tests/test_scope_attribution.py",
+        "tests/test_scope_capture.py",
+        "tests/test_scope_reflog.py",
+        "tests/test_scope_symbols.py",
     ),
     # Shell tools differ between systems; the launchers start Python on each.
     "installer": (
