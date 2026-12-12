@@ -98,7 +98,7 @@ jobs:
         run: sh tests/install.sh
 
   tests:
-    name: tests · ${{ matrix.os }} · python ${{ matrix.python }}
+    name: tests · ${{ matrix.os }} · python ${{ matrix.python }}${{ matrix.only && format(' · {0}', matrix.only) }}
     needs: changes
     if: needs.changes.outputs.tier == 'full'
     runs-on: ${{ matrix.os }}
@@ -114,10 +114,25 @@ jobs:
         include:
           - os: ubuntu-24.04
             python: "3.9"
-          # One Windows job, with Git for Windows' default configuration
-          # (core.autocrlf true); .gitattributes keeps the checkout LF.
+          # Windows, with Git for Windows' default configuration (core.autocrlf
+          # true); .gitattributes keeps the checkout LF. It is several times
+          # slower than the others, so its suites are divided over parallel
+          # jobs: scripts/ci_parts.py puts each test module in one part.
           - os: windows-latest
             python: "3.13"
+            only: unit suite 1/3
+            part: 1/3
+          - os: windows-latest
+            python: "3.13"
+            only: unit suite 2/3
+            part: 2/3
+          - os: windows-latest
+            python: "3.13"
+            only: unit suite 3/3
+            part: 3/3
+          - os: windows-latest
+            python: "3.13"
+            only: installer suite
     steps:
       - uses: actions/checkout@v4
         with:
@@ -132,18 +147,27 @@ jobs:
       # package installed, something has gone wrong with ADR-016.
       # The README states no version and no count of tests by hand. Each run
       # publishes both here instead: the version in VERSION and the number of
-      # tests unittest ran, in the run's summary and as a notice.
+      # tests unittest ran, in the run's summary and as a notice. A job that
+      # runs one part of the suite says which.
       - name: Unit suite
+        if: matrix.only != 'installer suite'
         shell: bash
+        env:
+          PART: ${{ matrix.part }}
         run: |
-          python -m unittest discover -s tests 2>&1 | tee unit-suite.log
+          if [ -n "$PART" ]; then
+            python scripts/ci_parts.py "$PART" 2>&1 | tee unit-suite.log
+          else
+            python -m unittest discover -s tests 2>&1 | tee unit-suite.log
+          fi
           ran=$(grep -m1 -E '^Ran [0-9]+ tests? ' unit-suite.log | cut -d' ' -f2)
           version=$(cat VERSION)
-          line="Praukron ${version} at ${GITHUB_SHA::7}: ${ran} unit tests passed on ${{ matrix.os }}, Python ${{ matrix.python }}."
+          line="Praukron ${version} at ${GITHUB_SHA::7}: ${ran} unit tests passed on ${{ matrix.os }}, Python ${{ matrix.python }}${PART:+, part $PART of the suite}."
           echo "::notice title=Unit suite::${line}"
           echo "${line}" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Installer suite
+        if: ${{ !matrix.part }}
         shell: bash
         run: sh tests/install.sh
 
