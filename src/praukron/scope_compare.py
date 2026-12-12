@@ -281,7 +281,8 @@ def _collapsed(findings: list[dict], side: str) -> list[dict]:
 
 def _deletion_reason(exact: list[Reference], named: list[Reference]) -> str:
     if exact:
-        return "the plan " + ", ".join(sorted({r.relation for r in exact})) + " it, and it was deleted"
+        # A `Files:` anchor records no relation: it only names the file.
+        return "the plan " + ", ".join(sorted({r.relation or "names" for r in exact})) + " it, and it was deleted"
     if named:
         return "the plan names it only as " + ", ".join(sorted({r.relation or "no relation" for r in named}))
     return "the plan does not name it or its file"

@@ -230,6 +230,11 @@ copy_new() {
 # checksum of each guidance file it wrote; a file that still matches was never
 # touched and is replaced, and one that differs is kept and the new version is
 # staged beside it for review.
+#
+# Git may check a file out with other line endings than the installer wrote:
+# a Windows checkout of a release before 4.6.0 held CRLF, so its installer
+# recorded CRLF text that other checkouts hold as LF. Line endings alone are
+# therefore not an edit.
 manifest="$target/$runtime/GUIDANCE"
 previous=
 previous_manifest=$manifest
@@ -237,17 +242,80 @@ if [ "$rename_install" -eq 1 ]; then
   previous_manifest="$target/.prokron/runtime/GUIDANCE"
 fi
 if [ -f "$previous_manifest" ] && [ ! -L "$previous_manifest" ]; then
-  previous=$(cat "$previous_manifest")
+  previous=$(tr -d '\r' < "$previous_manifest")
 fi
 recorded=
+# What each release up to 4.7.0 installed, written by scripts/guidance_sums.py.
+# Those releases kept the old checksum of a file whose staged version a person
+# then accepted, so their record alone cannot show that it is unedited.
+releases="$source_dir/templates/guidance-releases.txt"
+present=$(printf '%s' "$present" | tr -d '\r')
+
+digest() {
+  cksum | awk '{ print $1 "-" $2 }'
+}
 
 sum_of() {
-  cksum < "$1" | awk '{ print $1 "-" $2 }'
+  digest < "$1"
+}
+
+to_crlf() {
+  # Standard input with CRLF line endings. Its own CRs all end a line, and it
+  # holds no \001.
+  tr -d '\r' | LC_ALL=C awk '{ print $0 "\001" }' | tr '\001' '\r'
+}
+
+lf_sum() {
+  # The checksum of $1 with LF line endings. Fails unless its CRs are all part
+  # of a CRLF ending and it is text that awk copies exactly (no NUL, a newline
+  # at the end): the two checksums then differ, and nothing is proven. awk gets
+  # each CR as \001, because awk in Git for Windows drops a CR as it reads.
+  as_lf=$(tr '\r' '\001' < "$1" | LC_ALL=C awk '{ sub(/\001$/, ""); print }' | digest)
+  [ "$as_lf" = "$(tr -d '\r' < "$1" | digest)" ] && printf '%s' "$as_lf"
+}
+
+same_text() {
+  # True when the two files are equal, or differ only by line endings.
+  if cmp -s "$1" "$2"; then return 0; fi
+  one=$(lf_sum "$1") && two=$(lf_sum "$2") && [ "$one" = "$two" ]
 }
 
 previous_sum() {
+  # What the installer last wrote at this key. A line with a third field is a
+  # version it only staged.
   old_key=$(printf '%s' "$1" | sed 's/praukron/prokron/g')
-  printf '%s\n' "$previous" | awk -v key="$1" -v old="$old_key" '$2 == key || $2 == old { print $1; exit }'
+  printf '%s\n' "$previous" | awk -v key="$1" -v old="$old_key" \
+    '($2 == key || $2 == old) && NF == 2 { print $1; exit }'
+}
+
+known_sums() {
+  # Every text at this key that is Praukron's own: what the installer last
+  # wrote, what it last staged, and what the installed release shipped. An
+  # installation with no record proves nothing (ADR-040).
+  [ -n "$previous" ] || return 0
+  old_key=$(printf '%s' "$1" | sed 's/praukron/prokron/g')
+  printf '%s\n' "$previous" | awk -v key="$1" -v old="$old_key" '$2 == key || $2 == old { print $1 }'
+  if [ -n "$present" ] && [ -f "$releases" ]; then
+    awk -v key="$1" -v old="$old_key" -v release="$present" '
+      $2 == key || $2 == old { for (i = 3; i <= NF; i++) if ($i == release) print $1 }
+    ' "$releases"
+  fi
+}
+
+unedited() {
+  # $1 file, $2 key: true only when the file is proven to be text Praukron
+  # wrote, as it is or with other line endings.
+  known=$(known_sums "$2")
+  [ -n "$known" ] || return 1
+  forms=$(sum_of "$1")
+  if as_lf=$(lf_sum "$1"); then
+    as_crlf=$(to_crlf < "$1" | digest)
+    forms="$forms $as_lf $as_crlf"
+  fi
+  for sum in $known; do
+    case " $forms " in *" $sum "*) return 0 ;; esac
+  done
+  return 1
 }
 
 record() {
@@ -256,11 +324,16 @@ record() {
 }
 
 stage() {
-  # $1 source, $2 key: the new version, at the key's path under upgrade/.
+  # $1 source, $2 file to keep, $3 key: the new version goes to the file's
+  # path under upgrade/. Its checksum is recorded as staged, so a person who
+  # accepts it whole has an unedited file at the next upgrade.
   mkdir -p "$(dirname "$target/$home/upgrade/$2")"
   cp "$1" "$target/$home/upgrade/$2"
   staged="$staged  $2
 "
+  was=$(previous_sum "$3")
+  [ -z "$was" ] || record "$was" "$3"
+  record "$(sum_of "$1")" "$3 staged"
 }
 
 install_guidance() {
@@ -274,19 +347,15 @@ install_guidance() {
     mkdir -p "$(dirname "$target_file")"
     cp "$source_file" "$target_file"
     record "$(sum_of "$source_file")" "$key"
-  elif cmp -s "$source_file" "$target_file"; then
-    record "$(sum_of "$target_file")" "$key"
-  else
-    was=$(previous_sum "$key")
-    if [ -n "$was" ] && [ "$was" = "$(sum_of "$target_file")" ]; then
-      cp "$source_file" "$target_file"
-      record "$(sum_of "$source_file")" "$key"
-      upgraded="$upgraded  $key
+  elif same_text "$source_file" "$target_file"; then
+    record "$(sum_of "$source_file")" "$key"
+  elif unedited "$target_file" "$key"; then
+    cp "$source_file" "$target_file"
+    record "$(sum_of "$source_file")" "$key"
+    upgraded="$upgraded  $key
 "
-    else
-      stage "$source_file" "$key"
-      [ -z "$was" ] || record "$was" "$key"
-    fi
+  else
+    stage "$source_file" "$key" "$key"
   fi
 }
 
@@ -327,7 +396,7 @@ if [ "$wayfinder" = without-wayfinder ]; then
   edited=
   for key in $wayfinder_keys; do
     was=$(previous_sum "$key")
-    if [ -n "$was" ] && { [ -L "$target/$key" ] || { [ -e "$target/$key" ] && { [ ! -f "$target/$key" ] || [ "$was" != "$(sum_of "$target/$key")" ]; }; }; }; then
+    if [ -n "$was" ] && { [ -L "$target/$key" ] || { [ -e "$target/$key" ] && { [ ! -f "$target/$key" ] || ! unedited "$target/$key" "$key"; }; }; }; then
       edited="$edited  $key
 "
     fi
@@ -416,15 +485,12 @@ retire_guidance() {
   key=$2
   target_file="$target/$key"
   [ -e "$target_file" ] || [ -L "$target_file" ] || return 0
-  was=$(previous_sum "$key")
-  if [ -f "$target_file" ] && [ ! -L "$target_file" ] && [ -n "$was" ] &&
-    [ "$was" = "$(sum_of "$target_file")" ]; then
+  if [ -f "$target_file" ] && [ ! -L "$target_file" ] && unedited "$target_file" "$key"; then
     rm -f "$target_file"
     upgraded="$upgraded  $key, replaced by $3
 "
   else
-    stage "$1" "$key"
-    [ -z "$was" ] || record "$was" "$key"
+    stage "$1" "$key" "$key"
   fi
 }
 
@@ -605,15 +671,39 @@ fi
 # A Praukron block shares a file with the project's own rules: AGENTS.md for
 # every agent, CLAUDE.md for Claude Code. Only the text between the markers is
 # ever compared or replaced; everything around it is left exactly as it was.
-extract_block() {
-  # $1 file, $2 start marker, $3 end marker: the first block, markers included;
-  # status 3 when it has no end marker.
+block_lines() {
+  # $1 file, $2 start marker, $3 end marker: the numbers of the first and last
+  # line of the first block; status 3 when it has no end marker.
   awk -v s="$2" -v e="$3" '
-    index($0, s) && !seen { on = 1; seen = 1 }
-    on { print }
-    on && index($0, e) { on = 0; closed = 1 }
-    END { if (!closed) exit 3 }
+    index($0, s) && !start { start = NR }
+    start && !end && index($0, e) { end = NR }
+    END { if (!end) exit 3; print start, end }
   ' "$1"
+}
+
+extract_block() {
+  # $1 file, $2 start marker, $3 end marker: the first block, markers included
+  # and ended by a newline; status 3 when it has no end marker. awk only finds
+  # the lines: in Git for Windows it would drop the CRs it copies.
+  lines=$(block_lines "$1" "$2" "$3") || return 3
+  tail -n "+${lines% *}" "$1" | head -n $((${lines#* } - ${lines% *} + 1))
+  if [ "$(wc -l < "$1")" -lt "${lines#* }" ]; then printf '\n'; fi
+}
+
+replace_block() {
+  # $1 file, $2 start marker, $3 end marker, $4 new block: the file with the
+  # new block, in the line endings of the old one, in place of its first block.
+  # Every byte around the block is copied as it is.
+  lines=$(block_lines "$1" "$2" "$3") || return 3
+  first=${lines% *}
+  last=${lines#* }
+  if [ "$first" -gt 1 ]; then head -n $((first - 1)) "$1"; fi
+  if [ "$(tail -n "+$first" "$1" | head -n 1 | tr -dc '\r' | wc -c)" -gt 0 ]; then
+    to_crlf < "$4"
+  else
+    tr -d '\r' < "$4"
+  fi
+  tail -n "+$((last + 1))" "$1"
 }
 
 # The Agent skills pointer of the Wayfinder extension. In a kept, edited block,
@@ -687,16 +777,11 @@ install_block() {
   else
     block="$target/$runtime/block.tmp"
     extract_block "$file" "$3" "$4" > "$block" && complete=1 || complete=0
-    if [ "$complete" -eq 1 ] && cmp -s "$2" "$block"; then
-      record "$(sum_of "$block")" "$5"
+    if [ "$complete" -eq 1 ] && same_text "$2" "$block"; then
+      record "$(sum_of "$2")" "$5"
     else
-      was=$(previous_sum "$5")
-      if [ "$complete" -eq 1 ] && [ -n "$was" ] && [ "$was" = "$(sum_of "$block")" ]; then
-        awk -v s="$3" -v e="$4" -v src="$2" '
-          index($0, s) && !done { while ((getline line < src) > 0) print line; skip = 1; done = 1; next }
-          skip { if (index($0, e)) skip = 0; next }
-          { print }
-        ' "$file" > "$file.praukron-new"
+      if [ "$complete" -eq 1 ] && unedited "$block" "$5"; then
+        replace_block "$file" "$3" "$4" "$2" > "$file.praukron-new"
         cat "$file.praukron-new" > "$file"
         rm -f "$file.praukron-new"
         record "$(sum_of "$2")" "$5"
@@ -708,8 +793,7 @@ install_block() {
           # The pointer was all that differed: the kept block is now the new one.
           record "$(sum_of "$block")" "$5"
         else
-          stage "$2" "$1"
-          [ -z "$was" ] || record "$was" "$5"
+          stage "$2" "$1" "$5"
         fi
       fi
     fi
@@ -742,7 +826,7 @@ pointer_action=
 # Claude-specific entry order (ADR-047).
 if [ ! -f "$target/CLAUDE.md" ]; then
   printf '@AGENTS.md\n' > "$target/CLAUDE.md"
-elif ! grep -Fxq '@AGENTS.md' "$target/CLAUDE.md"; then
+elif ! tr -d '\r' < "$target/CLAUDE.md" | grep -Fxq '@AGENTS.md'; then
   printf '\n@AGENTS.md\n' >> "$target/CLAUDE.md"
 fi
 if [ -f "$source_dir/templates/claude/CLAUDE.md" ]; then

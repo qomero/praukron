@@ -605,6 +605,9 @@ never touches a chronicle record. For guidance — the workflows in
 - anything you edited is kept exactly, and the new version is written beside
   it under `.praukron/upgrade/`. Merge what you want, then delete that folder.
 
+A change of line endings alone, such as Git checking a file out with CRLF on
+Windows and LF elsewhere, does not count as an edit.
+
 The installer lists every file it replaced or staged. It will not install an
 older runtime over a newer one unless you pass `--allow-downgrade`, and
 `--ref <tag>` installs a specific release. After a downgrade the records are
