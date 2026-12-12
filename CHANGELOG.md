@@ -10,6 +10,38 @@ something people depend on. Earlier numbers were not always chosen that way;
 4.4.0, for one, removed the old workflow names. The rule is in
 [`CONTRIBUTING.md`](CONTRIBUTING.md#choosing-the-version-number).
 
+## 4.7.1 — 2026-12-12
+
+- CI runs in two tiers. A pull request whose code is outside the
+  platform-sensitive areas runs one Ubuntu job, the unit and installer suites
+  on Python 3.9, instead of the full platform matrix. The full matrix runs on a
+  pull request that touches the native library, the dashboard server, SQLite,
+  file system or process handling, the installer or CI, on a release pull
+  request, on `integration/**` branches and on `main`. A documentation-only
+  pull request keeps its one job. `scripts/ci_tier.py` chooses the tier and
+  holds the list of areas; `CONTRIBUTING.md` says how pull requests are batched
+  on an integration branch and how a failing job is traced to its task.
+- An upgrade no longer keeps unedited guidance as edited because of line
+  endings. A release before 4.6.0 installed from a Windows checkout recorded
+  checksums of CRLF text, which did not match the same files checked out with
+  LF, so every guidance file was staged under `.praukron/upgrade/` and the old
+  `praukron-<name>` workflows stayed. A change of line endings alone, in either
+  direction, now counts as unedited. The block in `AGENTS.md` and `CLAUDE.md`
+  keeps the line endings of its file.
+- A staged version that a person accepts whole is unedited at the next upgrade.
+  The installer now records what it stages; for releases up to 4.7.0, which did
+  not, it compares the file with what the installed release shipped. A file a
+  person edited is still kept byte for byte, with the new version beside it.
+- `compile`, and so every structured write, no longer slows down with tasks
+  times code references: the comparison of planned and observed scope now
+  indexes the references once instead of reading all of them for each task.
+  Its output is unchanged.
+- `compile`, and so every structured write, no longer fails with a `TypeError`
+  when a task names a file in `Files:` and the same file is recorded as
+  deleted by that task. The scope comparison now reports the deletion:
+  unexpected, unless the task also has a planned reference that deletes the
+  file.
+
 ## 4.7.0 — 2026-12-12
 
 - A project can name the layers of its architecture in an optional
