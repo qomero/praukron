@@ -259,11 +259,18 @@ sum_of() {
   digest < "$1"
 }
 
+to_crlf() {
+  # Standard input with CRLF line endings. Its own CRs all end a line, and it
+  # holds no \001.
+  tr -d '\r' | LC_ALL=C awk '{ print $0 "\001" }' | tr '\001' '\r'
+}
+
 lf_sum() {
   # The checksum of $1 with LF line endings. Fails unless its CRs are all part
   # of a CRLF ending and it is text that awk copies exactly (no NUL, a newline
-  # at the end): the two checksums then differ, and nothing is proven.
-  as_lf=$(LC_ALL=C awk '{ sub(/\r$/, ""); print }' "$1" | digest)
+  # at the end): the two checksums then differ, and nothing is proven. awk gets
+  # each CR as \001, because awk in Git for Windows drops a CR as it reads.
+  as_lf=$(tr '\r' '\001' < "$1" | LC_ALL=C awk '{ sub(/\001$/, ""); print }' | digest)
   [ "$as_lf" = "$(tr -d '\r' < "$1" | digest)" ] && printf '%s' "$as_lf"
 }
 
@@ -302,7 +309,7 @@ unedited() {
   [ -n "$known" ] || return 1
   forms=$(sum_of "$1")
   if as_lf=$(lf_sum "$1"); then
-    as_crlf=$(LC_ALL=C awk '{ sub(/\r$/, ""); printf "%s\r\n", $0 }' "$1" | digest)
+    as_crlf=$(to_crlf < "$1" | digest)
     forms="$forms $as_lf $as_crlf"
   fi
   for sum in $known; do
@@ -664,15 +671,39 @@ fi
 # A Praukron block shares a file with the project's own rules: AGENTS.md for
 # every agent, CLAUDE.md for Claude Code. Only the text between the markers is
 # ever compared or replaced; everything around it is left exactly as it was.
-extract_block() {
-  # $1 file, $2 start marker, $3 end marker: the first block, markers included;
-  # status 3 when it has no end marker.
+block_lines() {
+  # $1 file, $2 start marker, $3 end marker: the numbers of the first and last
+  # line of the first block; status 3 when it has no end marker.
   awk -v s="$2" -v e="$3" '
-    index($0, s) && !seen { on = 1; seen = 1 }
-    on { print }
-    on && index($0, e) { on = 0; closed = 1 }
-    END { if (!closed) exit 3 }
+    index($0, s) && !start { start = NR }
+    start && !end && index($0, e) { end = NR }
+    END { if (!end) exit 3; print start, end }
   ' "$1"
+}
+
+extract_block() {
+  # $1 file, $2 start marker, $3 end marker: the first block, markers included
+  # and ended by a newline; status 3 when it has no end marker. awk only finds
+  # the lines: in Git for Windows it would drop the CRs it copies.
+  lines=$(block_lines "$1" "$2" "$3") || return 3
+  tail -n "+${lines% *}" "$1" | head -n $((${lines#* } - ${lines% *} + 1))
+  if [ "$(wc -l < "$1")" -lt "${lines#* }" ]; then printf '\n'; fi
+}
+
+replace_block() {
+  # $1 file, $2 start marker, $3 end marker, $4 new block: the file with the
+  # new block, in the line endings of the old one, in place of its first block.
+  # Every byte around the block is copied as it is.
+  lines=$(block_lines "$1" "$2" "$3") || return 3
+  first=${lines% *}
+  last=${lines#* }
+  if [ "$first" -gt 1 ]; then head -n $((first - 1)) "$1"; fi
+  if [ "$(tail -n "+$first" "$1" | head -n 1 | tr -dc '\r' | wc -c)" -gt 0 ]; then
+    to_crlf < "$4"
+  else
+    tr -d '\r' < "$4"
+  fi
+  tail -n "+$((last + 1))" "$1"
 }
 
 # The Agent skills pointer of the Wayfinder extension. In a kept, edited block,
@@ -750,16 +781,7 @@ install_block() {
       record "$(sum_of "$2")" "$5"
     else
       if [ "$complete" -eq 1 ] && unedited "$block" "$5"; then
-        # The new block takes the line endings of the one it replaces.
-        awk -v s="$3" -v e="$4" -v src="$2" '
-          index($0, s) && !done {
-            cr = ($0 ~ /\r$/) ? "\r" : ""
-            while ((getline line < src) > 0) { sub(/\r$/, "", line); print line cr }
-            skip = 1; done = 1; next
-          }
-          skip { if (index($0, e)) skip = 0; next }
-          { print }
-        ' "$file" > "$file.praukron-new"
+        replace_block "$file" "$3" "$4" "$2" > "$file.praukron-new"
         cat "$file.praukron-new" > "$file"
         rm -f "$file.praukron-new"
         record "$(sum_of "$2")" "$5"
