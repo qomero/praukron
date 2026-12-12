@@ -2003,6 +2003,18 @@ guidance that was edited is kept byte for byte with the new version staged
 under `.praukron/upgrade/` for review (ADR-040). The Praukron block in
 `AGENTS.md` is treated the same way, and text around it is never touched.
 
+Guidance is unedited when its text, as it is or with every line ending changed
+to LF or to CRLF, has one of these checksums: the one the installer recorded
+when it last wrote the file; the one it recorded, on a line marked `staged`,
+when it last staged a new version beside it, so a version accepted whole is
+unedited again; or the one the installed release shipped. Releases up to 4.7.0
+did not record what they staged, so the last comes from a table in the source,
+`templates/guidance-releases.txt`, which `scripts/guidance_sums.py` writes from
+their tags and checks against them. Anything else is kept as edited: another
+release's text, a file whose last newline is gone or that holds a carriage
+return inside a line and, where the installation has no record at all, every
+file that differs.
+
 One extension is installed only on request. `--with-wayfinder`
 installs three upstream skills, `wayfinder`, `grilling` and `research`, kept
 byte-identical at a pinned commit in `vendor/wayfinder/`, into

@@ -263,6 +263,15 @@ grep -Fxq '  .praukron/chronicle/README.md' "$guide/output"
 grep -Fq 'NEW GUIDANCE three' "$guide/.praukron/commands/pkr-init.md"
 records_of "$guide" | cmp "$fixture/records-before" -
 
+# A person who accepts the staged version whole has an unedited file again, and
+# a later release replaces it.
+cp "$guide/.praukron/upgrade/.praukron/chronicle/README.md" "$guide/.praukron/chronicle/README.md"
+make_source "$fixture/source-accepted" accepted
+"$fixture/source-accepted/install.sh" "$guide" --no-link > "$guide/output"
+cmp "$fixture/source-accepted/templates/chronicle/README.md" "$guide/.praukron/chronicle/README.md"
+cmp "$fixture/custom-agents" "$guide/AGENTS.md"
+cmp "$fixture/custom-work" "$guide/.praukron/commands/pkr-work.md"
+
 # With no record of what was installed, a difference can only mean an edit.
 rm "$guide/.praukron/runtime/GUIDANCE"
 cp "$guide/.praukron/commands/pkr-init.md" "$fixture/unrecorded-init"
@@ -793,8 +802,159 @@ if [ -e "$root/.git" ]; then
   "$root/install.sh" existing "$upgrade" --no-link > "$upgrade/output"
   test ! -e "$upgrade/.praukron/commands/praukron-work.md"
   grep -Fq '.praukron/commands/praukron-work.md, replaced by .praukron/commands/pkr-work.md' "$upgrade/output"
+
+  # Upgrades from older releases (T-INSTALL-EDITED-01). A release before 4.6.0
+  # had CRLF text in a Windows checkout, so its installer recorded checksums of
+  # CRLF text, while Git gives other checkouts of the project LF.
+  endings() {
+    # $1 lf|crlf, then files: rewrite each with those line endings.
+    "$real_python" - "$@" <<'PY'
+import sys
+from pathlib import Path
+for name in sys.argv[2:]:
+    data = Path(name).read_bytes().replace(b"\r\n", b"\n")
+    Path(name).write_bytes(data.replace(b"\n", b"\r\n") if sys.argv[1] == "crlf" else data)
+PY
+  }
+  guidance_files() {
+    # The files of $1, a release or a project, that hold guidance.
+    find "$1/AGENTS.md" "$1/CLAUDE.md" "$1/templates/claude/CLAUDE.md" "$1/templates/chronicle/README.md" \
+      "$1/.praukron/chronicle/README.md" "$1/.praukron/commands" "$1/.claude" "$1/.opencode" "$1/.agents" \
+      -type f 2>/dev/null || true
+  }
+  each_guidance_file() {
+    # $1 lf|crlf, $2 a release or a project. The paths hold no newline.
+    guidance_files "$2" | (
+      endings_to=$1
+      set --
+      while IFS= read -r file; do set -- "$@" "$file"; done
+      endings "$endings_to" "$@"
+    )
+  }
+  release_source() {
+    # $1 release, $2 lf|crlf: its source at $fixture/release-$1-$2.
+    git -C "$root" rev-parse -q --verify "v$1^{commit}" >/dev/null || {
+      echo "tag v$1 is missing; fetch the tags (git fetch --tags) to test the upgrade from it" >&2
+      exit 1
+    }
+    mkdir "$fixture/release-$1-$2"
+    git -C "$root" -c core.autocrlf=false archive "v$1" | tar -xf - -C "$fixture/release-$1-$2"
+    each_guidance_file "$2" "$fixture/release-$1-$2"
+  }
+  staged_by() {
+    # The files the installer said it kept as edited, from its output.
+    awk '/^Guidance kept because it was edited/ { on = 1; next } /^Merge what you want/ { on = 0 } on' "$1"
+  }
+  nothing_staged() {
+    # $1 project, $2 what was upgraded.
+    test ! -e "$1/.praukron/upgrade" && test -z "$(staged_by "$1/output")" || {
+      echo "unedited guidance was staged as edited: $2" >&2
+      staged_by "$1/output" >&2
+      exit 1
+    }
+    test -z "$(find "$1" -name 'praukron-*.md' -not -path '*/runtime/*')" || {
+      echo "an unedited workflow kept its old name: $2" >&2; exit 1; }
+    cmp "$root/templates/chronicle/README.md" "$1/.praukron/chronicle/README.md"
+    cmp "$root/.agents/skills/praukron/SKILL.md" "$1/.agents/skills/praukron/SKILL.md"
+    cmp "$root/AGENTS.md" "$1/AGENTS.md"
+    test "$(tr -d '\r' < "$1/CLAUDE.md" | grep -Fxc '@AGENTS.md')" -eq 1
+  }
+  for release in 1.2.2 2.3.0; do
+    release_source "$release" crlf
+    upgrade="$fixture/windows-$release"
+    mkdir "$upgrade"
+    sh "$fixture/release-$release-crlf/install.sh" new "$upgrade" --no-link >/dev/null
+    each_guidance_file lf "$upgrade"
+    cp -R "$upgrade" "$upgrade-edited"
+    "$root/install.sh" existing "$upgrade" --no-link > "$upgrade/output"
+    nothing_staged "$upgrade" "$release, recorded as CRLF, checked out as LF"
+
+    # Beside it, the same project with files a person edited: one with LF, one
+    # with CRLF, one with its last newline gone, one with a CR that is no line
+    # ending, and the AGENTS.md block. Each is kept byte for byte.
+    upgrade="$upgrade-edited"
+    printf 'MY OWN RULE\n' >> "$upgrade/.praukron/commands/praukron-work.md"
+    printf 'MY OWN RULE\n' >> "$upgrade/.agents/skills/praukron/SKILL.md"
+    endings crlf "$upgrade/.agents/skills/praukron/SKILL.md"
+    "$real_python" - "$upgrade" <<'PY'
+import sys
+from pathlib import Path
+root = Path(sys.argv[1])
+path = root / ".praukron/commands/praukron-init.md"
+path.write_bytes(path.read_bytes().rstrip(b"\n"))
+path = root / ".praukron/commands/praukron-decide.md"
+path.write_bytes(path.read_bytes().replace(b" ", b" \r", 1))
+path = root / "AGENTS.md"
+path.write_bytes(path.read_bytes().replace(b"<!-- project-praukron:end", b"MY OWN RULE\n<!-- project-praukron:end"))
+PY
+    mkdir "$fixture/edited-$release"
+    edited_files='.praukron/commands/praukron-init.md .praukron/commands/praukron-work.md
+.praukron/commands/praukron-decide.md .agents/skills/praukron/SKILL.md AGENTS.md'
+    for file in $edited_files; do cp "$upgrade/$file" "$fixture/edited-$release/$(basename "$file")"; done
+    # A second run decides the same.
+    for run in first second; do
+      "$root/install.sh" existing "$upgrade" --no-link > "$upgrade/output"
+      for file in $edited_files; do
+        cmp "$fixture/edited-$release/$(basename "$file")" "$upgrade/$file"
+        test -f "$upgrade/.praukron/upgrade/$file"
+        staged_by "$upgrade/output" | grep -Fxq "  $file"
+      done
+      test "$(staged_by "$upgrade/output" | grep -c .)" -eq 5 || {
+        echo "the $run upgrade from $release staged other files than the edited ones" >&2
+        staged_by "$upgrade/output" >&2
+        exit 1
+      }
+    done
+  done
+
+  # The other way round: recorded as LF, and the whole project, its record
+  # included, checked out as CRLF.
+  release_source 2.3.0 lf
+  upgrade="$fixture/checked-out-crlf"
+  mkdir "$upgrade"
+  sh "$fixture/release-2.3.0-lf/install.sh" new "$upgrade" --no-link >/dev/null
+  printf '# My rules\n' >> "$upgrade/AGENTS.md"
+  each_guidance_file crlf "$upgrade"
+  endings crlf "$upgrade/.praukron/runtime/GUIDANCE" "$upgrade/.praukron/runtime/VERSION"
+  "$root/install.sh" existing "$upgrade" --no-link > "$upgrade/output"
+  # The block in AGENTS.md keeps the line endings of its file.
+  { cat "$root/AGENTS.md"; printf '# My rules\n'; } > "$fixture/expected-agents"
+  endings crlf "$fixture/expected-agents"
+  cmp "$fixture/expected-agents" "$upgrade/AGENTS.md"
+  cp "$root/AGENTS.md" "$upgrade/AGENTS.md"
+  nothing_staged "$upgrade" "2.3.0, recorded as LF, checked out as CRLF"
+
+  # A file whose record is out of date. Upgrading the CRLF project from 2.2.4 to
+  # 2.3.0 staged what had changed and kept the old checksum; the person then
+  # accepted the staged text, so the files are exactly what 2.3.0 ships.
+  release_source 2.2.4 crlf
+  upgrade="$fixture/accepted"
+  mkdir "$upgrade"
+  sh "$fixture/release-2.2.4-crlf/install.sh" new "$upgrade" --no-link >/dev/null
+  each_guidance_file lf "$upgrade"
+  sh "$fixture/release-2.3.0-lf/install.sh" existing "$upgrade" --no-link > "$upgrade/output"
+  staged_by "$upgrade/output" | grep -Fq 'AGENTS.md'
+  (cd "$upgrade/.praukron/upgrade" && tar -cf - .) | (cd "$upgrade" && tar -xf -)
+  rm -r "$upgrade/.praukron/upgrade"
+  cmp "$fixture/release-2.3.0-lf/AGENTS.md" "$upgrade/AGENTS.md"
+  cp -R "$upgrade" "$upgrade-older"
+  "$root/install.sh" existing "$upgrade" --no-link > "$upgrade/output"
+  nothing_staged "$upgrade" "2.3.0, accepted from the staged files"
+  # The text of a release that is not the installed one is a person's choice.
+  upgrade="$upgrade-older"
+  cp "$fixture/release-2.2.4-crlf/templates/chronicle/README.md" "$upgrade/.praukron/chronicle/README.md"
+  cp "$fixture/release-1.2.2-crlf/AGENTS.md" "$upgrade/AGENTS.md"
+  "$root/install.sh" existing "$upgrade" --no-link > "$upgrade/output"
+  cmp "$fixture/release-1.2.2-crlf/AGENTS.md" "$upgrade/AGENTS.md"
+  cmp "$root/AGENTS.md" "$upgrade/.praukron/upgrade/AGENTS.md"
+
+  # The table of what older releases installed is the one their tags produce.
+  # It is the same on every system, and Windows starts processes slowly.
+  if [ "${OS:-}" != Windows_NT ]; then
+    "$real_python" "$root/scripts/guidance_sums.py" check
+  fi
 else
-  echo 'installer smoke: no Git checkout, the upgrade from 4.3.0 was not tested' >&2
+  echo 'installer smoke: no Git checkout, the upgrade from older releases was not tested' >&2
 fi
 
 echo 'installer smoke: pass'

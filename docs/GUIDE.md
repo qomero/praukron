@@ -44,7 +44,8 @@ record, and refreshes the generated views. Guidance — workflows, host
 commands, the skill, the chronicle README, and the Praukron block in
 `AGENTS.md` — is replaced if you never edited it; if you did, yours is kept and
 the new version is written under `.praukron/upgrade/` for you to merge. The
-output lists both. It refuses to install an older runtime over a newer one
+output lists both. Other line endings, LF or CRLF, are not an edit, and
+neither is accepting a staged version whole. It refuses to install an older runtime over a newer one
 unless you pass `--allow-downgrade`.
 
 After a downgrade every record is kept as it was, but the generated views are
