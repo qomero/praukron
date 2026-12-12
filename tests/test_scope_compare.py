@@ -16,7 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from praukron import analytics, cli, compile as compiler, dashboard, i18n, layout, ref, scope_compare, validate  # noqa: E402
-from test_code_references import reference  # noqa: E402
+from test_code_references import anchored, reference  # noqa: E402
 from test_dashboard_code import record, visible  # noqa: E402
 from test_praukron import FixtureCase  # noqa: E402
 
@@ -225,6 +225,42 @@ class TestComparison(ScopeCase):
         self.assertEqual(compiled["scope"]["T-TWO"], self.compare())
         # Only tasks with authored references are carried.
         self.assertEqual(list(compiled["scope"]), ["T-TWO"])
+
+
+class TestDeletedAnchor(ScopeCase):
+    """AC-T-SCOPE-DELETE-ANCHOR-01-01."""
+
+    def deleted(self, *plan: str) -> dict:
+        """What `compile` states for a file T-TWO names in `Files:` and was observed to delete."""
+        self.write("# Code references\n\n" + "\n".join([
+            *plan, observed("CR-T-TWO-02", "src/app/core.py", Relation="deletes", Lifecycle="deleted")]))
+        self.assertEqual(validate.errors(validate.check(self.project)), [])
+        code, _ = self.run_cli("compile")
+        self.assertEqual(code, 0)
+        compiled = json.loads((self.root / layout.COMPILED_DIR / "project.json").read_text(encoding="utf-8"))
+        [finding] = compiled["scope"]["T-TWO"]["findings"]
+        self.assertEqual(finding["artifact"], {"path": "src/app/core.py"})
+        return finding
+
+    def setUp(self) -> None:
+        super().setUp()
+        anchored(self.root)
+
+    def test_compile_states_the_deletion_of_a_file_only_an_anchor_names(self) -> None:
+        finding = self.deleted()
+        self.assertEqual(finding["kind"], "unexpected-deletion")
+        self.assertEqual(finding["reason"], "the plan names it, and it was deleted")
+        self.assertEqual([r["id"] for r in finding["planned"]], ["T-TWO#Files:src/app/core.py"])
+        self.assertIn('data-scope-kind="unexpected-deletion"', self.page())
+
+    def test_compile_states_it_when_a_planned_reference_names_the_file_too(self) -> None:
+        finding = self.deleted(planned("CR-T-TWO-01", "src/app/core.py"))
+        self.assertEqual(finding["kind"], "unexpected-deletion")
+        self.assertEqual(finding["reason"], "the plan modifies, names it, and it was deleted")
+        self.assertEqual([r["id"] for r in finding["planned"]], ["CR-T-TWO-01", "T-TWO#Files:src/app/core.py"])
+        # A plan that deletes the file expects the deletion, anchor or not.
+        finding = self.deleted(planned("CR-T-TWO-01", "src/app/core.py", Relation="deletes"))
+        self.assertEqual(finding["kind"], "expected-modification")
 
 
 class TestDeviationIsNotViolation(ScopeCase):
