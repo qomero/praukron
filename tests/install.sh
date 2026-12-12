@@ -952,6 +952,87 @@ SH
   cmp "$fixture/inner-cr" "$upgrade/.praukron/commands/praukron-work.md"
   test "$(staged_by "$upgrade/output")" = '  .praukron/commands/praukron-work.md'
 
+  # The Agent skills pointer in an edited block of a CRLF AGENTS.md
+  # (T-INSTALL-POINTER-CRLF-01). Adding or removing it leaves every other byte
+  # as it was, with either awk, with and without a last newline. The pointer
+  # takes the line endings of the block.
+  pointer_files() {
+    # $1 project, $2 newline|none: edit its block, give AGENTS.md CRLF endings
+    # and text around the block, and write beside it what each step must give.
+    "$real_python" - "$1" "$2" "$pointer" <<'PY'
+import sys
+from pathlib import Path
+project, ending, pointer = Path(sys.argv[1]), sys.argv[2], Path(sys.argv[3]).read_bytes()
+end = b"<!-- project-praukron:end -->"
+text = (project / "AGENTS.md").read_bytes()
+assert text.count(end) == 1 and b"\r" not in text and b"\r" not in pointer
+text = text.replace(end, b"MY OWN RULE\n" + end) + b"\n# After\n"
+before = text.replace(b"\n", b"\r\n")
+if ending == "none":
+    before = before[:-2]
+crlf = pointer.replace(b"\n", b"\r\n")
+(project / "AGENTS.md").write_bytes(before)
+for name, block in (
+    ("before", b""),
+    ("with", crlf),
+    # A pointer with LF endings, as an awk that keeps CRs wrote it before.
+    ("lf", pointer),
+    # A pointer a person changed by one CR that ends no line: it is theirs.
+    ("own", crlf.replace(b"Upstream text", b"Upstream\r text")),
+):
+    Path(f"{project}-{name}").write_bytes(before.replace(end, block + end))
+assert crlf.count(b"Upstream text") == 1
+PY
+  }
+  pointer_case=0
+  for awk_path in "$PATH" "$fixture/awk-bin:$PATH"; do
+    for ending in newline none; do
+      pointer_case=$((pointer_case + 1))
+      upgrade="$fixture/pointer-$pointer_case"
+      mkdir "$upgrade"
+      printf '# Before\n' > "$upgrade/AGENTS.md"
+      "$root/install.sh" existing "$upgrade" --no-link >/dev/null
+      pointer_files "$upgrade" "$ending"
+      for run in first second; do
+        PATH="$awk_path" "$root/install.sh" existing "$upgrade" --no-link --with-wayfinder > "$upgrade/output"
+        cmp "$upgrade-with" "$upgrade/AGENTS.md" || {
+          echo "adding the pointer changed other bytes of a CRLF AGENTS.md (case $pointer_case, $run run)" >&2; exit 1; }
+      done
+      PATH="$awk_path" "$root/install.sh" existing "$upgrade" --no-link --without-wayfinder > "$upgrade/output"
+      cmp "$upgrade-before" "$upgrade/AGENTS.md" || {
+        echo "removing the pointer changed other bytes of a CRLF AGENTS.md (case $pointer_case)" >&2; exit 1; }
+      # A block that already holds a pointer gains no second one, and the
+      # extension must be installed for its removal to look for the pointer.
+      cp "$upgrade-lf" "$upgrade/AGENTS.md"
+      PATH="$awk_path" "$root/install.sh" existing "$upgrade" --no-link --with-wayfinder > "$upgrade/output"
+      cmp "$upgrade-lf" "$upgrade/AGENTS.md" || {
+        echo "a CRLF block with an LF pointer changed when the extension was added (case $pointer_case)" >&2; exit 1; }
+      PATH="$awk_path" "$root/install.sh" existing "$upgrade" --no-link --without-wayfinder > "$upgrade/output"
+      cmp "$upgrade-before" "$upgrade/AGENTS.md" || {
+        echo "a pointer with LF endings stayed in a CRLF AGENTS.md (case $pointer_case)" >&2; exit 1; }
+      cp "$upgrade-own" "$upgrade/AGENTS.md"
+      for flag in --with-wayfinder --without-wayfinder; do
+        PATH="$awk_path" "$root/install.sh" existing "$upgrade" --no-link "$flag" > "$upgrade/output"
+        cmp "$upgrade-own" "$upgrade/AGENTS.md" || {
+          echo "$flag changed a pointer edited by one CR (case $pointer_case)" >&2; exit 1; }
+      done
+    done
+    # A CRLF block with no record that lacks only the pointer becomes the new
+    # block, and nothing is staged.
+    upgrade="$fixture/pointer-only-$pointer_case"
+    mkdir "$upgrade"
+    { cat "$root/AGENTS.md"; printf '# My rules\n'; } > "$upgrade/AGENTS.md"
+    endings crlf "$upgrade/AGENTS.md"
+    PATH="$awk_path" "$root/install.sh" existing "$upgrade" --no-link --with-wayfinder > "$upgrade/output"
+    { awk '/<!-- project-praukron:end -->/ { while ((getline line < src) > 0) print line } { print }' \
+      src="$pointer" "$root/AGENTS.md"; printf '# My rules\n'; } > "$upgrade-expected"
+    endings crlf "$upgrade-expected"
+    cmp "$upgrade-expected" "$upgrade/AGENTS.md" || {
+      echo "a CRLF block that lacked only the pointer did not become the new block" >&2; exit 1; }
+    test ! -e "$upgrade/.praukron/upgrade/AGENTS.md" || {
+      echo "a CRLF block that lacked only the pointer was staged as edited" >&2; exit 1; }
+  done
+
   # A file whose record is out of date. Upgrading the CRLF project from 2.2.4 to
   # 2.3.0 staged what had changed and kept the old checksum; the person then
   # accepted the staged text, so the files are exactly what 2.3.0 ships.
